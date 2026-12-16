@@ -1,0 +1,32 @@
+[package]
+name = "deepsuki-qqnt"
+version = "0.0.0" # Development manifest only; application version is in version.hpp.
+standard = "c++23"
+platforms = ["linux", "macos", "windows"]
+license = "AGPL-3.0-only"
+
+[build]
+sources = ["qqnt/src/**/*.cpp"]
+include_dirs = ["qqnt/include"]
+compile_commands = "target/compile_commands.json"
+cache = "local"
+cxx_runtime = "host-coupled"
+
+[targets.deepsuki_qqnt]
+kind = "lib"
+
+[targets.qqnt_onebot]
+kind = "bin"
+main = "qqnt/tools/qqnt_onebot.cpp"
+
+[targets.qqnt_probe]
+kind = "bin"
+main = "qqnt/tools/qqnt_probe.cpp"
+
+[features]
+catch2 = {}
+
+[test]
+discover = ["qqnt/tests/test_*.cpp"]
+programs = "package"
+features = ["catch2"]
