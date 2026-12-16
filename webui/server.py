@@ -15,6 +15,7 @@ import re
 import secrets
 import sqlite3
 import time
+from typing import NamedTuple
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, WSMsgType, web
@@ -37,18 +38,18 @@ SESSION_SECONDS = 12 * 60 * 60
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
 MAX_PARTS = 40
 MAX_TEXT = 4000
+DB_LOCK_WAIT_MS = 50
+EVENT_DB_RETRY_DELAYS = (0.05, 0.15, 0.45)
 
 
 def sequence_of(value):
-    if isinstance(value, bool):
-        return None
-    try:
+    if type(value) is int:
+        number = value
+    elif isinstance(value, str) and value.isascii() and value.isdecimal() and len(value) <= 19:
         number = int(value)
-    except (TypeError, ValueError):
+    else:
         return None
-    if number <= 0 or number > 2**63 - 1:
-        return None
-    return number
+    return number if 0 < number <= 2**63 - 1 else None
 
 
 def load_faces():
@@ -178,10 +179,13 @@ def lookup_quote(db, account, kind, peer, reply_id, cache):
     key = ("quote", account, kind, peer, reply_id)
     if key in cache:
         return cache[key]
-    row = db.execute("""SELECT id, display_name, segments, timestamp FROM messages
+    matches = db.execute("""SELECT id, display_name, segments, timestamp FROM messages
         WHERE account=? AND kind=? AND peer=? AND source_message_id=?
-        ORDER BY id DESC LIMIT 1""", (account, kind, peer, reply_id)).fetchone()
-    if not row:
+        ORDER BY id DESC LIMIT 2""", (account, kind, peer, reply_id)).fetchall()
+    row = matches[0] if len(matches) == 1 else None
+    # With multiple local cache addresses, showing no preview is safer than
+    # arbitrarily attributing the quote to the most recently saved message.
+    if not matches:
         sequence = sequence_of(reply_id)
         if sequence:
             row = db.execute("""SELECT id, display_name, segments, timestamp FROM messages
@@ -337,11 +341,14 @@ def reply_segment(db, account, kind, peer, reply_to):
     reply_to = str(reply_to).strip()
     if not reply_to.isdigit() or reply_to == "0" or len(reply_to) > 20:
         raise web.HTTPBadRequest(text="回复目标无效")
-    row = db.execute("""SELECT sender, timestamp, segments FROM messages
+    matches = db.execute("""SELECT sender, timestamp, segments FROM messages
         WHERE account=? AND kind=? AND peer=? AND source_message_id=?
-        ORDER BY id DESC LIMIT 1""", (account, kind, peer, reply_to)).fetchone()
-    if not row:
+        ORDER BY id DESC LIMIT 2""", (account, kind, peer, reply_to)).fetchall()
+    if not matches:
         raise web.HTTPBadRequest(text="只能回复本会话里已保存的消息")
+    if len(matches) > 1:
+        raise web.HTTPConflict(text="该消息编号已被复用，无法确认要回复的消息")
+    row = matches[0]
     payload = {"id": reply_to}
     if isinstance(row[0], str) and row[0].isdigit():
         payload["qq"] = row[0]
@@ -371,7 +378,7 @@ def decode_image(value):
 
 def database():
     DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
-    db = sqlite3.connect(DATA / "messages.sqlite3")
+    db = sqlite3.connect(DATA / "messages.sqlite3", timeout=DB_LOCK_WAIT_MS / 1000)
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("""CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY, event_key TEXT UNIQUE, account TEXT NOT NULL,
@@ -379,16 +386,21 @@ def database():
         display_name TEXT NOT NULL, timestamp INTEGER NOT NULL,
         segments TEXT NOT NULL, direction TEXT NOT NULL,
         delivery TEXT NOT NULL DEFAULT 'received', source_message_id TEXT,
-        sequence INTEGER
+        sequence INTEGER, source_scope TEXT
     )""")
     columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
     if "source_message_id" not in columns:
         db.execute("ALTER TABLE messages ADD COLUMN source_message_id TEXT")
     if "sequence" not in columns:
         db.execute("ALTER TABLE messages ADD COLUMN sequence INTEGER")
-    db.execute("CREATE INDEX IF NOT EXISTS messages_conversation ON messages(account, kind, peer, id)")
+    if "source_scope" not in columns:
+        db.execute("ALTER TABLE messages ADD COLUMN source_scope TEXT")
+    db.execute("""CREATE INDEX IF NOT EXISTS messages_conversation_time
+        ON messages(account, kind, peer, timestamp DESC, id DESC)""")
     db.execute("CREATE INDEX IF NOT EXISTS messages_source ON messages(account, kind, peer, source_message_id)")
     db.execute("CREATE INDEX IF NOT EXISTS messages_sequence ON messages(account, kind, peer, sequence)")
+    db.execute("""CREATE INDEX IF NOT EXISTS messages_scoped_source
+        ON messages(account, kind, peer, source_scope, source_message_id)""")
     backfill_sequences(db)
     db.execute("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     db.execute("""CREATE TABLE IF NOT EXISTS contacts (
@@ -401,47 +413,103 @@ def database():
     return db
 
 
-def message_parts(event):
-    kind = event.get("message_type")
-    if kind not in ("private", "group") or not event.get("self_id"):
+class StoredMessage(NamedTuple):
+    account: str
+    kind: str
+    peer: str
+    sender: str
+    name: str
+    timestamp: int
+    segments: str
+    direction: str
+    source_id: str | None
+    sequence: int | None
+
+
+def message_parts(event, *, context=None):
+    if not isinstance(event, dict):
         return None
-    sender = str(event.get("user_id", ""))
-    if kind == "private" and sender == str(event["self_id"]):
-        # QQNT self events do not currently include the private peer.
-        return None
-    peer = str(event.get("group_id") if kind == "group" else sender)
-    if not sender or not peer or peer == "None":
-        return None
-    account = str(event["self_id"])
-    msgid = str(event.get("message_id", ""))
-    sequence = sequence_of(event.get("real_id"))
-    key = (f"{account}:{kind}:{peer}:seq:{sequence}" if sequence
-           else f"{account}:{kind}:{peer}:id:{msgid}" if msgid else None)
-    sender_info = event.get("sender") or {}
+    if context is None:
+        kind = event.get("message_type")
+        account_id = sequence_of(event.get("self_id"))
+        sender_id = sequence_of(event.get("user_id"))
+        if kind not in ("private", "group") or account_id is None or sender_id is None:
+            return None
+        if kind == "private" and sender_id == account_id:
+            # QQNT self events do not currently include the private peer.
+            return None
+        peer_id = sequence_of(event.get("group_id")) if kind == "group" else sender_id
+        if peer_id is None:
+            return None
+        account, peer = str(account_id), str(peer_id)
+    else:
+        account, kind, peer = context
+        sender = event.get("sender")
+        sender_id = sequence_of(sender.get("user_id")) if isinstance(sender, dict) else None
+        sender_id = sender_id or sequence_of(event.get("user_id"))
+        if sender_id is None:
+            return None
+    sender = str(sender_id)
+    sender_info = event.get("sender")
+    if not isinstance(sender_info, dict):
+        sender_info = {}
     segments = event.get("message", [])
     if isinstance(segments, str):
         segments = [{"type": "text", "data": {"text": segments}}]
     if not isinstance(segments, list):
-        segments = []
-    return (key, account, kind, peer, sender,
-            str(sender_info.get("card") or sender_info.get("nickname") or sender),
-            int(event.get("time") or time.time()), json.dumps(segments, ensure_ascii=False),
-            "out" if sender == account else "in", msgid or None, sequence)
+        return None
+    msgid = sequence_of(event.get("message_id"))
+    return StoredMessage(account, kind, peer, sender,
+                         str(sender_info.get("card") or sender_info.get("nickname") or sender),
+                         sequence_of(event.get("time")) or (0 if context else int(time.time())),
+                         json.dumps(segments, ensure_ascii=False), "out" if sender == account else "in",
+                         str(msgid) if msgid else None, sequence_of(event.get("real_id")))
 
 
-def save_event(db, event):
-    parts = message_parts(event)
-    if not parts:
+# A QQNT message_id is a cache address, not a persistent message identity.
+# Sessions lacking real_id may deduplicate only within an observed upstream epoch.
+_DEFAULT_SOURCE_SCOPE = secrets.token_hex(12)
+
+
+def store_message(db, message, source_scope, delivery="received"):
+    """Store one message inside the caller's transaction; return only a new row ID."""
+    prefix = f"{message.account}:{message.kind}:{message.peer}"
+    seq_key = f"{prefix}:seq:{message.sequence}" if message.sequence else None
+    provisional = None
+    if message.source_id:
+        scoped = db.execute("""SELECT id,sequence FROM messages
+            WHERE account=? AND kind=? AND peer=? AND source_scope=? AND source_message_id=?
+              AND sender=? AND direction=?
+            ORDER BY id DESC LIMIT 1""",
+            (message.account, message.kind, message.peer, source_scope, message.source_id,
+             message.sender, message.direction)).fetchone()
+        if scoped:
+            if not message.sequence or scoped[1] == message.sequence:
+                return None
+            if scoped[1] is None:
+                provisional = scoped[0]
+    if seq_key:
+        known = db.execute("SELECT id FROM messages WHERE event_key=?", (seq_key,)).fetchone()
+        if known:
+            return None
+        if provisional is not None:
+            # Preserve an existing row (and its cached media) written before real_id was known.
+            db.execute("UPDATE messages SET event_key=?,sequence=? WHERE id=?",
+                       (seq_key, message.sequence, provisional))
+            return None
+    cursor = db.execute("""INSERT INTO messages
+        (event_key,account,kind,peer,sender,display_name,timestamp,segments,direction,
+         source_message_id,sequence,source_scope,delivery) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (seq_key, *message, source_scope, delivery))
+    return cursor.lastrowid
+
+
+def save_event(db, event, source_scope=_DEFAULT_SOURCE_SCOPE):
+    message = message_parts(event)
+    if not message:
         return False
-    source_id = parts[9]
-    if source_id and db.execute("""SELECT 1 FROM messages WHERE account=? AND kind=? AND peer=?
-        AND source_message_id=?""", (parts[1], parts[2], parts[3], source_id)).fetchone():
-        return False
-    cur = db.execute("""INSERT OR IGNORE INTO messages
-        (event_key,account,kind,peer,sender,display_name,timestamp,segments,direction,source_message_id,sequence)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?)""", parts)
-    db.commit()
-    return cur.rowcount > 0
+    with db:
+        return store_message(db, message, source_scope) is not None
 
 
 def authorized(request):
@@ -808,6 +876,11 @@ async def fetch_image(app, ref):
     return raw
 
 
+def cache_image_bytes(db, message_id, index, raw):
+    db.execute("""INSERT OR IGNORE INTO message_media(message_id,segment_index,content_type,data)
+        VALUES(?,?,?,?)""", (message_id, index, image_type(raw), raw))
+
+
 async def cache_message_images(app, message_id):
     row = app["db"].execute("SELECT segments FROM messages WHERE id=?", (message_id,)).fetchone()
     if not row:
@@ -825,9 +898,8 @@ async def cache_message_images(app, message_id):
             raw = await fetch_image(app, data.get("url") or data.get("file") or "")
         except web.HTTPException:
             continue
-        app["db"].execute("INSERT OR IGNORE INTO message_media(message_id,segment_index,content_type,data) VALUES(?,?,?,?)",
-                          (message_id, index, image_type(raw), raw))
-        app["db"].commit()
+        with app["db"] as db:
+            cache_image_bytes(db, message_id, index, raw)
 
 
 def queue_media(app, message_id):
@@ -872,67 +944,71 @@ async def message_image(request):
         if not isinstance(data, dict):
             raise web.HTTPNotFound()
         raw = await fetch_image(request.app, data.get("url") or data.get("file") or "")
-        request.app["db"].execute("INSERT OR IGNORE INTO message_media(message_id,segment_index,content_type,data) VALUES(?,?,?,?)",
-                                  (message_id, index, image_type(raw), raw))
-        request.app["db"].commit()
+        with request.app["db"] as db:
+            cache_image_bytes(db, message_id, index, raw)
     return web.Response(body=raw, content_type=image_type(raw), headers={"Cache-Control": "private, no-store"})
+
+
+async def group_history_sequence(app, account, peer):
+    db = app["db"]
+    stable = db.execute("""SELECT sequence FROM messages
+        WHERE account=? AND kind='group' AND peer=? AND sequence > 0
+        ORDER BY timestamp DESC,id DESC LIMIT 1""", (account, peer)).fetchone()
+    if stable:
+        return stable[0]
+    latest = db.execute("""SELECT source_message_id,sender,timestamp FROM messages
+        WHERE account=? AND kind='group' AND peer=? AND source_message_id IS NOT NULL
+        ORDER BY timestamp DESC,id DESC LIMIT 1""", (account, peer)).fetchone()
+    if not latest:
+        raise web.HTTPConflict(text="尚无可定位的群消息，无法确定历史序号")
+    invalid = "群消息序号不可用；收到新消息后可重试"
+    msgid = sequence_of(latest[0])
+    if msgid is None:
+        raise web.HTTPConflict(text=invalid)
+    try:
+        detail = await action(app, "get_msg", {"message_id": msgid})
+    except web.HTTPException:
+        raise web.HTTPConflict(text=invalid) from None
+    if not isinstance(detail, dict) or detail.get("message_type") != "group" \
+            or sequence_of(detail.get("group_id")) != sequence_of(peer) \
+            or sequence_of(detail.get("message_id")) != msgid:
+        raise web.HTTPConflict(text=invalid)
+    sender = detail.get("sender")
+    sequence = sequence_of(detail.get("real_id"))
+    if not sequence or not isinstance(sender, dict) or sequence_of(sender.get("user_id")) != sequence_of(latest[1]) \
+            or sequence_of(detail.get("time")) != sequence_of(latest[2]):
+        raise web.HTTPConflict(text=invalid)
+    return sequence
 
 
 async def sync_history(request):
     kind, peer = request.match_info["kind"], request.match_info["peer"]
     if kind not in ("private", "group") or not peer.isdigit():
         raise web.HTTPBadRequest(text="会话无效")
-    login_data = await action(request.app, "get_login_info")
+    app = request.app
+    login_data = await action(app, "get_login_info")
     if not login_data or not login_data.get("user_id"):
         raise web.HTTPConflict(text="QQ 未在线")
     account = str(login_data["user_id"])
     params = {"user_id" if kind == "private" else "group_id": int(peer), "count": 20}
     if kind == "group":
-        latest = request.app["db"].execute("""SELECT source_message_id FROM messages
-            WHERE account=? AND kind='group' AND peer=? AND source_message_id IS NOT NULL
-            ORDER BY timestamp DESC,id DESC LIMIT 1""", (account, peer)).fetchone()
-        if not latest:
-            raise web.HTTPConflict(text="尚无可定位的群消息，无法确定历史序号")
-        try:
-            message_id = int(latest[0])
-            detail = await action(request.app, "get_msg", {"message_id": message_id})
-            sequence = int((detail or {}).get("real_id", 0))
-        except (ValueError, TypeError, web.HTTPException):
-            raise web.HTTPConflict(text="群消息序号不可用；收到新消息后可重试")
-        if sequence <= 0:
-            raise web.HTTPConflict(text="群消息序号不可用；收到新消息后可重试")
-        params["message_seq"] = sequence
-    result = await action(request.app, "get_friend_msg_history" if kind == "private" else "get_group_msg_history", params)
-    added = 0
-    for item in (result or {}).get("messages", []):
-        if not isinstance(item, dict) or not item.get("message_id"):
-            continue
-        sender = item.get("sender") or {}
-        sender_id = str(sender.get("user_id") or item.get("user_id") or "")
-        segments = item.get("message", [])
-        if isinstance(segments, str):
-            segments = [{"type": "text", "data": {"text": segments}}]
-        if not isinstance(segments, list):
-            continue
-        sequence = sequence_of(item.get("real_id"))
-        key = (f"{account}:{kind}:{peer}:seq:{sequence}" if sequence
-               else f"{account}:{kind}:{peer}:id:{item['message_id']}")
-        source_id = str(item["message_id"])
-        if request.app["db"].execute("""SELECT 1 FROM messages WHERE account=? AND kind=? AND peer=?
-            AND source_message_id=?""", (account, kind, peer, source_id)).fetchone():
-            continue
-        row = (key, account, kind, peer, sender_id,
-               str(sender.get("card") or sender.get("nickname") or sender_id),
-               int(item.get("time") or 0), json.dumps(segments, ensure_ascii=False),
-               "out" if sender_id == account else "in", source_id, sequence)
-        cursor = request.app["db"].execute("""INSERT OR IGNORE INTO messages
-            (event_key,account,kind,peer,sender,display_name,timestamp,segments,direction,source_message_id,sequence)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?)""", row)
-        added += cursor.rowcount
-        if cursor.rowcount:
-            queue_media(request.app, cursor.lastrowid)
-    request.app["db"].commit()
-    return web.json_response({"added": added})
+        params["message_seq"] = await group_history_sequence(app, account, peer)
+    source_scope = app["source_scope"]
+    result = await action(app, "get_friend_msg_history" if kind == "private" else "get_group_msg_history", params)
+    if source_scope != app["source_scope"]:
+        # A response spanning a reconnect must not share transient IDs with either endpoint epoch.
+        source_scope = secrets.token_hex(12)
+    rows = []
+    with app["db"] as db:
+        for item in (result or {}).get("messages", []):
+            message = message_parts(item, context=(account, kind, peer))
+            if message and (message.source_id or message.sequence):
+                row = store_message(db, message, source_scope)
+                if row is not None:
+                    rows.append(row)
+    for row in rows:
+        queue_media(app, row)
+    return web.json_response({"added": len(rows)})
 
 
 async def send_message(request):
@@ -958,22 +1034,25 @@ async def send_message(request):
         segments.append({"type": "image", "data": {"file": "base64://" + base64.b64encode(raw_image).decode("ascii")}})
     params = {"user_id" if kind == "private" else "group_id": int(peer),
               "message": segments}
-    result = await action(request.app, "send_private_msg" if kind == "private" else "send_group_msg", params)
-    event = {"self_id": login_data["user_id"], "user_id": login_data["user_id"],
-             "group_id": int(peer) if kind == "group" else None, "message_type": kind,
-             "message_id": (result or {}).get("message_id"), "time": int(time.time()),
-             "sender": {"nickname": "我"}, "message": params["message"]}
-    if kind == "private":
-        event["user_id"] = int(peer)
-    parts = message_parts(event)
-    if parts:
-        parts = (*parts[:8], "out", parts[9], parts[10])
-        cursor = request.app["db"].execute("""INSERT OR IGNORE INTO messages
-            (event_key,account,kind,peer,sender,display_name,timestamp,segments,direction,source_message_id,sequence,delivery)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,'sent')""", parts)
-        request.app["db"].commit()
-        if cursor.rowcount:
-            queue_media(request.app, cursor.lastrowid)
+    app = request.app
+    source_scope = app["source_scope"]
+    result = await action(app, "send_private_msg" if kind == "private" else "send_group_msg", params)
+    if source_scope != app["source_scope"]:
+        source_scope = secrets.token_hex(12)
+    raw_id = sequence_of((result or {}).get("message_id"))
+    stored_segments = segments if raw_image is None else [*segments[:-1], {"type": "image", "data": {}}]
+    message = StoredMessage(account, kind, peer, account, "我", int(time.time()),
+                            json.dumps(stored_segments, ensure_ascii=False), "out",
+                            str(raw_id) if raw_id else None, sequence_of((result or {}).get("real_id")))
+    try:
+        with app["db"] as db:
+            row = store_message(db, message, source_scope, "sent")
+            if row is not None and raw_image is not None:
+                cache_image_bytes(db, row, len(stored_segments) - 1, raw_image)
+    except sqlite3.Error:
+        # OneBot has already sent it. Do not report a send failure that invites a duplicate.
+        record_log(app, "warn", "webui", "消息已发送，但未能保存到本地记录")
+        return web.json_response({"ok": True, "saved": False})
     return web.json_response({"ok": True})
 
 
@@ -1387,32 +1466,72 @@ async def qzone_publish(request):
     return web.json_response({"ok": True, "data": result})
 
 
+def persist_event(app, message, source_scope):
+    db = app["db"]
+    change_account = app["account"] != message.account
+    with db:
+        if change_account:
+            write_account(db, message.account)
+        row = store_message(db, message, source_scope)
+    if change_account:
+        app["account"] = message.account
+    return row
+
+
+async def persist_event_with_retry(app, message, source_scope):
+    for delay in (*EVENT_DB_RETRY_DELAYS, None):
+        try:
+            return persist_event(app, message, source_scope)
+        except sqlite3.OperationalError as error:
+            code = getattr(error, "sqlite_errorcode", 0) or 0
+            if delay is None or (code & 0xFF) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise
+            await asyncio.sleep(delay)
+
+
 async def events_worker(app):
     parts = urlsplit(ONEBOT)
     ws_scheme = "wss" if parts.scheme == "https" else "ws"
     url = ONEBOT_WS_URL or f"{ws_scheme}://{parts.netloc}/event"
     headers = {"Authorization": f"Bearer {ONEBOT_TOKEN}"} if ONEBOT_TOKEN else {}
+    db_warning = False
     while True:
         try:
             async with app["http"].ws_connect(url, headers=headers, heartbeat=25) as ws:
+                source_scope = secrets.token_hex(12)
+                app["source_scope"] = source_scope
                 app["connected"] = True
                 record_log(app, "info", "onebot", "事件连接已建立")
                 async for msg in ws:
-                    if msg.type == WSMsgType.TEXT:
-                        try:
-                            event = json.loads(msg.data)
-                            if event.get("post_type") == "message":
-                                if event.get("self_id"):
-                                    remember_account(app, str(event["self_id"]))
-                                if save_event(app["db"], event):
-                                    queue_media(app, app["db"].execute("SELECT last_insert_rowid()").fetchone()[0])
-                        except (ValueError, TypeError):
-                            pass
+                    if msg.type != WSMsgType.TEXT:
+                        continue
+                    try:
+                        event = json.loads(msg.data)
+                        if not isinstance(event, dict) or event.get("post_type") != "message":
+                            continue
+                        message = message_parts(event)
+                    except (ValueError, TypeError, RecursionError):
+                        continue
+                    if message is None:
+                        continue
+                    try:
+                        row = await persist_event_with_retry(app, message, source_scope)
+                    except sqlite3.Error:
+                        if not db_warning:
+                            record_log(app, "warn", "webui", "本地消息写入失败，事件接收仍在运行；可能存在记录缺口")
+                        db_warning = True
+                        continue
+                    if db_warning:
+                        record_log(app, "info", "webui", "本地消息写入已恢复")
+                        db_warning = False
+                    if row is not None:
+                        queue_media(app, row)
         except (ClientError, OSError, asyncio.TimeoutError):
             pass
         finally:
             if app["connected"]:
                 record_log(app, "warn", "onebot", "事件连接已断开，可能存在消息缺口")
+                app["source_scope"] = secrets.token_hex(12)
             app["connected"] = False
         await asyncio.sleep(5)
 
@@ -1428,11 +1547,15 @@ async def start(app):
     app["worker"] = asyncio.create_task(events_worker(app))
 
 
+def write_account(db, account):
+    db.execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('account',?)", (account,))
+
+
 def remember_account(app, account):
     if app["account"] != account:
+        with app["db"] as db:
+            write_account(db, account)
         app["account"] = account
-        app["db"].execute("INSERT OR REPLACE INTO metadata(key,value) VALUES('account',?)", (account,))
-        app["db"].commit()
 
 
 async def cleanup(app):
@@ -1449,6 +1572,7 @@ async def cleanup(app):
 def create_app():
     app = web.Application(middlewares=[guard], client_max_size=6 * 1024 * 1024)
     app["sessions"], app["attempts"], app["connected"] = {}, {}, False
+    app["source_scope"] = secrets.token_hex(12)
     app["qzone_photos"] = {}
     app["avatars"] = {}
     app["avatar_lock"] = asyncio.Semaphore(4)

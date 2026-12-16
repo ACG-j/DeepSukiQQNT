@@ -164,6 +164,7 @@ struct MilkyServer::Impl {
     MilkyConfig config;
 
     std::atomic<bool> running{false};
+    std::atomic<uint64_t> historyEpoch{0};
     std::atomic<uint16_t> boundPort{0};
     std::unique_ptr<trantor::TcpServer> server;
     uint64_t listenerId{0};
@@ -343,9 +344,18 @@ struct MilkyServer::Impl {
                 reply(milkyErr(-400, "Only 'group' history with valid 'peer_id' is supported without start_message_seq"));
                 return;
             }
-            auto fetchWithEnd = [this, peerId, limit, reply](uint64_t endSeq) {
+            auto active = [weak = selfWeak, epoch = historyEpoch.load()]() {
+                auto self = weak.lock();
+                if (!self || !self->running.load() || self->historyEpoch.load() != epoch)
+                    return std::shared_ptr<Impl>{};
+                return self;
+            };
+            auto fetchWithEnd = [active, peerId, limit, reply](uint64_t endSeq) {
+                auto self = active();
+                if (!self) return;
                 const uint64_t startSeq = (endSeq >= limit) ? (endSeq - limit + 1) : 1;
-                client->getGroupHistory(peerId, startSeq, endSeq, [reply](auto res) {
+                self->client->getGroupHistory(peerId, startSeq, endSeq, [active, reply](auto res) {
+                    if (!active()) return;
                     if (!res.has_value()) { reply(milkyErr(-500, res.error())); return; }
                     nlohmann::json arr = nlohmann::json::array();
                     uint64_t minSeq = UINT64_MAX;
@@ -363,7 +373,8 @@ struct MilkyServer::Impl {
             if (req.contains("start_message_seq") && !req.at("start_message_seq").is_null()) {
                 fetchWithEnd(jU64(req, "start_message_seq"));
             } else {
-                client->fetchGroupExtra(peerId, [fetchWithEnd, reply](auto res) {
+                client->fetchGroupExtra(peerId, [active, fetchWithEnd, reply](auto res) {
+                    if (!active()) return;
                     if (!res.has_value()) { reply(milkyErr(-500, res.error())); return; }
                     fetchWithEnd(res->latestMessageSeq);
                 });
@@ -688,6 +699,7 @@ void MilkyServer::stop() {
     if (!impl_ || !impl_->running.exchange(false)) {
         return;
     }
+    ++impl_->historyEpoch;  // stop invalidates pending results, even after restart.
     if (impl_->client && impl_->listenerId != 0) {
         impl_->client->removeListener(impl_->listenerId);
         impl_->listenerId = 0;

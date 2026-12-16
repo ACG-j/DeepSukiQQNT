@@ -2,6 +2,11 @@
 
 #include "deepsuki/qqnt/session/credential_store.hpp"
 
+#include "deepsuki/qqnt/session/keystore_file.hpp"
+
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <algorithm>
 #include <array>
 #include <type_traits>
@@ -52,4 +57,44 @@ TEST_CASE("session credentials validate and retain the last accepted set", "[ses
     REQUIRE(store.a2().empty());
     REQUIRE(store.d2().empty());
     REQUIRE(store.d2Key().empty());
+}
+
+TEST_CASE("state replacement preserves previous paths and isolates staging files", "[session][files]") {
+    namespace fs = std::filesystem;
+    const auto dir = fs::temp_directory_path() /
+        ("deepsuki-state-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    REQUIRE(fs::create_directory(dir));
+    struct Cleanup {
+        fs::path path;
+        ~Cleanup() { std::error_code ignored; fs::remove_all(path, ignored); }
+    } cleanup{dir};
+
+    session::KeystoreSnapshot fixture;
+    fixture.uin = 1;
+    fixture.uid = "synthetic";
+    fixture.a2 = {1};
+    fixture.d2 = {2};
+    const auto dest = dir / "state.json";
+    const auto stale = dir / "state.json.tmp";
+    std::ofstream(stale) << "unchanged";
+    REQUIRE(session::saveKeystoreFile(dest.string(), fixture).has_value());
+    fixture.deviceName = "updated";
+    REQUIRE(session::saveKeystoreFile(dest.string(), fixture).has_value());
+    const auto saved = session::loadKeystoreFile(dest.string());
+    REQUIRE(saved.has_value());
+    CHECK(saved->deviceName == "updated");
+    std::string marker;
+    std::ifstream(stale) >> marker;
+    CHECK(marker == "unchanged");
+#ifndef _WIN32
+    CHECK((fs::status(dest).permissions() & (fs::perms::group_all | fs::perms::others_all)) == fs::perms::none);
+#endif
+
+    // The previous implementation deleted the target on any rename failure,
+    // including an empty directory. A failed save must preserve it.
+    const auto blocked = dir / "existing-directory";
+    REQUIRE(fs::create_directory(blocked));
+    CHECK_FALSE(session::saveKeystoreFile(blocked.string(), fixture).has_value());
+    CHECK(fs::is_directory(blocked));
+    CHECK(std::distance(fs::directory_iterator(dir), fs::directory_iterator{}) == 3);
 }

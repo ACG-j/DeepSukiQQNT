@@ -557,6 +557,7 @@ struct OneBot11Server::Impl {
     OneBot11Config config;
 
     std::atomic<bool> running{false};
+    std::atomic<uint64_t> historyEpoch{0};
     std::atomic<uint16_t> boundHttpPort{0};
     std::atomic<uint16_t> boundWsPort{0};
 
@@ -1373,15 +1374,22 @@ struct OneBot11Server::Impl {
                 groupId,
                 startSeq,
                 endSeq > 0 ? endSeq : 20,
-                [this, finish = std::move(finish), echo](
+                [weak = weakFromThis(), epoch = historyEpoch.load(), finish = std::move(finish), echo](
                     std::expected<std::vector<protocol::BotMessage>, std::string> res) {
+                    // Native callers also invoke actions without starting a listener.
+                    // Epoch comparison cancels old requests without rejecting this mode.
+                    auto self = weak.lock();
+                    if (!self || self->historyEpoch.load() != epoch) {
+                        finish(errResp(10003, "History request cancelled", echo));
+                        return;
+                    }
                     if (!res.has_value()) {
                         finish(errResp(10003, res.error(), echo));
                         return;
                     }
                     nlohmann::json arr = nlohmann::json::array();
                     for (const auto& msg : *res) {
-                        const auto storedId = client->messageStore().findIdBySeq(
+                        const auto storedId = self->client->messageStore().findIdBySeq(
                             msg.chatType, msg.peerUin, msg.sequence);
                         arr.push_back({
                             {"time", static_cast<int64_t>(msg.timestamp)},
@@ -1391,7 +1399,7 @@ struct OneBot11Server::Impl {
                             {"group_id", msg.peerUin},
                             {"user_id", msg.senderUin},
                             {"sender", {{"user_id", msg.senderUin}, {"nickname", msg.senderName}, {"card", msg.senderCard}}},
-                            {"message", buildMessagePayloadJson(nullptr, msg.segments, config.postFormat)},
+                            {"message", buildMessagePayloadJson(nullptr, msg.segments, self->config.postFormat)},
                             {"raw_message", segmentsToCqString(msg.segments)},
                         });
                     }
@@ -2828,6 +2836,7 @@ void OneBot11Server::stop() {
     if (!impl_ || !impl_->running.exchange(false)) {
         return;
     }
+    ++impl_->historyEpoch;  // stop invalidates pending results, even after restart.
 
     if (impl_->client && impl_->listenerId != 0) {
         impl_->client->removeListener(impl_->listenerId);

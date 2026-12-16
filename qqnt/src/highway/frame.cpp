@@ -20,7 +20,7 @@ void writeBe32(std::vector<std::uint8_t>& out, std::uint32_t value) {
 }
 
 bool readBe32(std::span<const std::uint8_t> data, std::size_t offset, std::uint32_t& out) {
-    if (offset + 4 > data.size()) {
+    if (offset > data.size() || data.size() - offset < 4) {
         return false;
     }
     out = (static_cast<std::uint32_t>(data[offset]) << 24) |
@@ -96,19 +96,18 @@ std::expected<HighwayResponse, std::string> decodeHighwayFrame(std::span<const s
     if (!readBe32(packet, 1, headLen) || !readBe32(packet, 5, bodyLen)) {
         return std::unexpected(std::string("Highway frame length fields are truncated"));
     }
-    const std::size_t need = 9ULL + static_cast<std::size_t>(headLen) + bodyLen + 1ULL;
-    if (need != packet.size()) {
+    const auto payload = packet.subspan(9, packet.size() - 10);
+    if (headLen > payload.size() || bodyLen != payload.size() - headLen) {
         return std::unexpected(std::string("Highway frame length does not match the packet"));
     }
-    const auto head = packet.subspan(9, headLen);
     HighwayResponse resp;
-    resp.body.assign(packet.begin() + static_cast<std::ptrdiff_t>(9 + headLen),
-                     packet.begin() + static_cast<std::ptrdiff_t>(9 + headLen + bodyLen));
-
-    ProtoReader reader(head);
+    ProtoReader reader(payload.first(headLen));
     std::uint32_t field = 0;
     std::uint32_t wt = 0;
-    while (!reader.done() && reader.nextField(field, wt)) {
+    while (!reader.done()) {
+        if (!reader.nextField(field, wt)) {
+            return std::unexpected(std::string("Highway response head is invalid"));
+        }
         if (field == 2 && wt == 2) {
             std::span<const std::uint8_t> seg;
             if (!reader.readBytes(seg)) {
@@ -117,7 +116,10 @@ std::expected<HighwayResponse, std::string> decodeHighwayFrame(std::span<const s
             ProtoReader segReader(seg);
             std::uint32_t sf = 0;
             std::uint32_t swt = 0;
-            while (!segReader.done() && segReader.nextField(sf, swt)) {
+            while (!segReader.done()) {
+                if (!segReader.nextField(sf, swt)) {
+                    return std::unexpected(std::string("Highway response segment head is invalid"));
+                }
                 if (sf == 5 && swt == 0) {
                     std::uint32_t ret = 0;
                     if (!segReader.readU32(ret)) {
@@ -137,6 +139,8 @@ std::expected<HighwayResponse, std::string> decodeHighwayFrame(std::span<const s
             return std::unexpected(std::string("Highway response head could not be skipped"));
         }
     }
+    const auto body = payload.subspan(headLen);
+    resp.body.assign(body.begin(), body.end());
     return resp;
 }
 
@@ -154,43 +158,36 @@ std::vector<std::vector<std::uint8_t>> buildUploadFrames(
     }
     const auto fileMd5 = crypto::md5(file);
     std::vector<std::vector<std::uint8_t>> frames;
-    std::uint32_t seq = 1;
+    const auto count = file.empty() ? 1 : 1 + (file.size() - 1) / chunkSize;
+    // Avoid repeated growth for ordinary uploads, without an immediate
+    // arbitrarily large vector allocation for pathological tiny chunks.
+    frames.reserve(std::min<std::size_t>(count, 4096));
+
+    HighwayRequestHead head;
+    head.uin = std::move(uin);
+    head.seq = 1;
+    head.appId = appId;
+    head.commandId = commandId;
+    head.fileSize = file.size();
+    head.serviceTicket.assign(serviceTicket.begin(), serviceTicket.end());
+    head.fileMd5.assign(fileMd5.begin(), fileMd5.end());
+    head.extendInfo.assign(extendInfo.begin(), extendInfo.end());
+    head.loginSig.assign(loginSig.begin(), loginSig.end());
+    head.loginAppId = appId;
     if (file.empty()) {
-        HighwayRequestHead head;
-        head.uin = std::move(uin);
-        head.seq = seq;
-        head.appId = appId;
-        head.commandId = commandId;
-        head.fileSize = 0;
-        head.dataOffset = 0;
-        head.dataLength = 0;
-        head.serviceTicket.assign(serviceTicket.begin(), serviceTicket.end());
-        head.fileMd5.assign(fileMd5.begin(), fileMd5.end());
-        head.extendInfo.assign(extendInfo.begin(), extendInfo.end());
-        head.loginSig.assign(loginSig.begin(), loginSig.end());
-        head.loginAppId = appId;
         frames.push_back(encodeHighwayFrame(head, {}));
         return frames;
     }
-    for (std::size_t offset = 0; offset < file.size(); offset += chunkSize) {
-        const std::size_t n = std::min<std::size_t>(chunkSize, file.size() - offset);
-        const auto chunk = file.subspan(offset, n);
+
+    for (std::size_t offset = 0; offset < file.size();) {
+        const auto chunk = file.subspan(offset, std::min<std::size_t>(chunkSize, file.size() - offset));
         const auto chunkMd5 = crypto::md5(chunk);
-        HighwayRequestHead head;
-        head.uin = uin;
-        head.seq = seq++;
-        head.appId = appId;
-        head.commandId = commandId;
-        head.fileSize = file.size();
         head.dataOffset = offset;
-        head.dataLength = static_cast<std::uint32_t>(n);
-        head.serviceTicket.assign(serviceTicket.begin(), serviceTicket.end());
+        head.dataLength = static_cast<std::uint32_t>(chunk.size());
         head.chunkMd5.assign(chunkMd5.begin(), chunkMd5.end());
-        head.fileMd5.assign(fileMd5.begin(), fileMd5.end());
-        head.extendInfo.assign(extendInfo.begin(), extendInfo.end());
-        head.loginSig.assign(loginSig.begin(), loginSig.end());
-        head.loginAppId = appId;
         frames.push_back(encodeHighwayFrame(head, chunk));
+        offset += chunk.size();
+        ++head.seq;
     }
     return frames;
 }

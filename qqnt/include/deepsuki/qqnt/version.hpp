@@ -4,6 +4,6 @@
 
 namespace deepsuki::qqnt {
 
-inline constexpr std::string_view kFrameworkVersion = "0.2.77";
+inline constexpr std::string_view kFrameworkVersion = "0.3.0";
 
 }  // namespace deepsuki::qqnt

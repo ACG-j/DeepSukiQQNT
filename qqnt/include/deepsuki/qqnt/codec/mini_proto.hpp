@@ -63,11 +63,20 @@ public:
     bool readFixed64(std::uint64_t& out);
     bool skipField(std::uint32_t wireType);
 
+    // Normal EOF is distinct from a failed field read. A malformed read
+    // prevents later calls from reinterpreting the incomplete value as a tag.
     [[nodiscard]] bool done() const noexcept { return pos_ >= data_.size(); }
+    [[nodiscard]] bool failed() const noexcept { return failed_; }
 
 private:
+    bool reject() noexcept {
+        failed_ = true;
+        return false;
+    }
+
     std::span<const std::uint8_t> data_;
     std::size_t pos_{0};
+    bool failed_{false};
 };
 
 } // namespace deepsuki::qqnt::codec
