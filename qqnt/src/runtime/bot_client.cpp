@@ -388,7 +388,7 @@ std::optional<MessageIdStore::CachedImage> MessageIdStore::findImage(std::string
         if (record.recalled) continue;
         for (const auto& segment : record.segments) {
             if (segment.kind == protocol::SegmentKind::Image && segment.fileId == fileId) {
-                return CachedImage{record.chatType, segment};
+                return CachedImage{record.chatType, record.peerUin, segment};
             }
         }
     }
@@ -2000,55 +2000,38 @@ std::string BotClient::imageDownloadUrl(std::string_view fileId, bool isGroup) c
 
 void BotClient::resolveImageDownloadUrl(
     bool isGroup,
+    uint64_t peerUin,
     protocol::MessageSegment segment,
     std::function<void(std::string url)> callback) {
-    if (!segment.url.empty() && segment.url.find("&rkey=") != std::string::npos) {
+    if (segment.ntv2IndexNode.empty() || segment.url.find("&rkey=") != std::string::npos ||
+        !impl_ || !impl_->session || !impl_->session->isOnline()) {
         if (callback) callback(std::move(segment.url));
         return;
     }
-    if (segment.fileId.empty() || !impl_ || !impl_->session || !impl_->session->isOnline()) {
-        if (callback) callback({});
-        return;
-    }
     const std::string selfUid = impl_->session->uid();
-    if (!isGroup && selfUid.empty()) {
-        logging::console().warn("image", "download url failed: self uid is empty");
-        if (callback) callback({});
+    if (isGroup ? peerUin == 0 : selfUid.empty()) {
+        logging::console().warn("image", isGroup ? "download url failed: group uin is empty"
+                                                 : "download url failed: self uid is empty");
+        if (callback) callback(std::move(segment.url));
         return;
     }
     const auto command = protocol::oidbTrpcCommand(
         protocol::richDownloadCommand(protocol::RichMediaKind::Image, isGroup), 200);
-    const auto fileSize = segment.fileSize > 0xffffffffull
-        ? 0u
-        : static_cast<uint32_t>(segment.fileSize);
     auto payload = protocol::buildRichDownloadOidb(
-        protocol::RichMediaKind::Image,
-        isGroup,
-        selfUid,
-        segment.fileId,
-        segment.fileMd5,
-        segment.fileSha1,
-        segment.fileName,
-        fileSize,
-        segment.storeId,
-        segment.subType);
+        protocol::RichMediaKind::Image, isGroup, peerUin, selfUid, segment.ntv2IndexNode);
     dispatchTypedSso(
         impl_->session,
         command,
         std::move(payload),
         protocol::parseRichDownloadOidb,
-        [callback = std::move(callback)](std::expected<protocol::DownloadUrl, std::string> res) {
+        [callback = std::move(callback), fallbackUrl = std::move(segment.url)](
+            std::expected<protocol::DownloadUrl, std::string> res) mutable {
             if (!callback) {
                 return;
             }
             if (!res.has_value()) {
                 logging::console().warn("image", "download url failed: " + res.error());
-                callback({});
-                return;
-            }
-            if (res->url.empty()) {
-                logging::console().warn("image", "download url missing");
-                callback({});
+                callback(std::move(fallbackUrl));
                 return;
             }
             logging::console().success("image", "download url ready");

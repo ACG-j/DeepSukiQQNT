@@ -750,7 +750,7 @@ struct OneBot11Server::Impl {
             for (std::size_t i = 0; i < resolvedSegs.size(); ++i) {
                 const auto& seg = resolvedSegs[i];
                 const bool signedUrl = seg.url.find("&rkey=") != std::string::npos;
-                if (seg.kind == protocol::SegmentKind::Image && !seg.fileId.empty() && !signedUrl) {
+                if (seg.kind == protocol::SegmentKind::Image && !seg.ntv2IndexNode.empty() && !signedUrl) {
                     imageIndexes.push_back(i);
                 }
             }
@@ -774,7 +774,7 @@ struct OneBot11Server::Impl {
                 };
                 for (const std::size_t index : imageIndexes) {
                     self->client->resolveImageDownloadUrl(
-                        isGroup, (*segments)[index],
+                        isGroup, msg.peerUin, (*segments)[index],
                         [segments, index, finishOne](std::string url) {
                             if (!url.empty()) {
                                 (*segments)[index].url = std::move(url);
@@ -1060,10 +1060,8 @@ struct OneBot11Server::Impl {
             nlohmann::json data = {{"file", file}, {"file_id", file}, {"file_name", seg.fileName},
                                    {"file_size", seg.fileSize}};
             const bool isGroup = image->chatType == protocol::ChatType::Group;
-            const auto originalUrl = seg.url;
-            client->resolveImageDownloadUrl(isGroup, std::move(image->segment),
-                [finish, echo, originalUrl, data = std::move(data)](std::string url) mutable {
-                    if (url.empty()) url = originalUrl;
+            client->resolveImageDownloadUrl(isGroup, image->peerUin, std::move(image->segment),
+                [finish, echo, data = std::move(data)](std::string url) mutable {
                     if (url.empty()) {
                         finish(errResp(10003, "Image download URL unavailable", echo));
                         return;

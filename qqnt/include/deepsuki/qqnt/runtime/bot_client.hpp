@@ -114,6 +114,7 @@ public:
 
     struct CachedImage {
         protocol::ChatType chatType;
+        uint64_t peerUin;
         protocol::MessageSegment segment;
     };
     [[nodiscard]] std::optional<CachedImage> findImage(std::string_view fileId) const;
@@ -375,6 +376,7 @@ public:
     [[nodiscard]] std::string imageDownloadUrl(std::string_view fileId, bool isGroup) const;
     void resolveImageDownloadUrl(
         bool isGroup,
+        uint64_t peerUin,
         protocol::MessageSegment segment,
         std::function<void(std::string url)> callback);
 

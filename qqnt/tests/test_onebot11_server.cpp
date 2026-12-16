@@ -55,6 +55,28 @@ std::vector<uint8_t> buildSsoReplyFrame(
         codec::ServiceProtocol::Protocol12, codec::EncryptType::D2Key, uin, seq, sso, d2Key, {});
 }
 
+// Synthetic nodes: the sticker's download subtype is distinct from its display subtype.
+std::vector<uint8_t> imageIndexNode(bool sticker) {
+    ProtoWriter index;
+    index.nestedField(1, [&](ProtoWriter& file) {
+        file.varintField(1, 4096);
+        file.stringField(4, sticker ? "sticker.gif" : "image.png");
+        file.nestedField(5, [&](ProtoWriter& type) {
+            type.varintField(1, 1);
+            type.varintField(2, sticker ? 2000 : 1001);
+        });
+        file.varintField(6, 64);
+        file.varintField(7, 48);
+    });
+    index.stringField(2, sticker ? "fixture-sticker" : "fixture-image");
+    index.varintField(3, sticker ? 0 : 1);
+    index.varintField(4, 1700000000);
+    index.varintField(5, 3600);
+    index.varintField(6, sticker ? 9 : 0);
+    if (sticker) index.varintField(99, 42);  // Unknown descriptor field survives the message decoder.
+    return index.take();
+}
+
 class Ob11MockMsf {
 public:
     explicit Ob11MockMsf(trantor::EventLoop* loop)
@@ -106,8 +128,10 @@ public:
     uint16_t msfPort() const { return msfServer_.address().toPort(); }
     uint16_t signPort() const { return signServer_.address().toPort(); }
     std::array<uint8_t, 16> d2Key{};
+    std::atomic<unsigned> imageDownloadCount{0};
 
-    void pushGroupMessage(uint64_t groupUin, uint64_t senderUin, uint64_t seq, std::string_view text) {
+    void pushGroupMessage(uint64_t groupUin, uint64_t senderUin, uint64_t seq, std::string_view text,
+                          bool withImages = false) {
         ProtoWriter msg;
         msg.nestedField(1, [&](ProtoWriter& rh) {
             rh.varintField(1, senderUin);
@@ -131,6 +155,39 @@ public:
                         t.stringFieldAlways(1, text);
                     });
                 });
+                if (withImages) {
+                    for (const bool sticker : {false, true}) {
+                        if (sticker) {
+                            rt.nestedField(2, [](ProtoWriter& elem) {
+                                elem.nestedField(8, [](ProtoWriter& compat) {
+                                    compat.stringField(2, "compat.gif");
+                                });
+                            });
+                        }
+                        rt.nestedField(2, [&](ProtoWriter& elem) {
+                            elem.nestedField(53, [&](ProtoWriter& common) {
+                                common.varintField(1, 48);
+                                common.nestedField(2, [&](ProtoWriter& msgInfo) {
+                                    msgInfo.nestedField(1, [&](ProtoWriter& image) {
+                                        image.bytesField(1, imageIndexNode(sticker));
+                                    });
+                                    if (sticker) {
+                                        msgInfo.nestedField(2, [](ProtoWriter& ext) {
+                                            ext.nestedField(1, [](ProtoWriter& pic) { pic.varintField(1, 7); });
+                                        });
+                                    }
+                                });
+                                common.varintField(3, 20);
+                            });
+                        });
+                    }
+                    rt.nestedField(2, [](ProtoWriter& elem) {
+                        elem.nestedField(8, [](ProtoWriter& compat) {
+                            compat.stringField(2, "legacy.jpg");
+                            compat.stringField(16, "https://example.invalid/legacy.jpg");
+                        });
+                    });
+                }
             });
         });
 
@@ -209,6 +266,54 @@ private:
             });
             auto oidb = protocol::encodeOidb(0xfe5, 2, body.data());
             auto rep = buildSsoReplyFrame(seq, cmd, 0, "", oidb, d2Key);
+            conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+        } else if (cmd == "OidbSvcTrpcTcp.0x11c4_200") {
+            ++imageDownloadCount;
+            const auto request = protocol::decodeOidb(bodySpan);
+            REQUIRE(request.has_value());
+            const auto expectedBody = [](bool sticker) {
+                ProtoWriter body;
+                body.nestedField(1, [](ProtoWriter& head) {
+                    head.nestedField(1, [](ProtoWriter& common) {
+                        common.varintField(1, 1);
+                        common.varintField(2, 200);
+                    });
+                    head.nestedField(2, [](ProtoWriter& scene) {
+                        scene.varintField(101, 2);
+                        scene.varintField(102, 1);
+                        scene.varintField(200, 2);
+                        scene.nestedField(202, [](ProtoWriter& group) { group.varintField(1, 666001); });
+                    });
+                    head.nestedField(3, [](ProtoWriter& client) { client.varintField(1, 2); });
+                });
+                body.nestedField(3, [&](ProtoWriter& download) {
+                    download.bytesField(1, imageIndexNode(sticker));
+                    download.nestedField(2, [](ProtoWriter& ext) {
+                        ext.nestedField(2, [](ProtoWriter&) {}, true);
+                    });
+                });
+                return body.take();
+            };
+            const bool sticker = request->body == expectedBody(true);
+            const bool accepted = request->command == 0x11c4 && request->service == 200 &&
+                request->reserved == 1 && (sticker || request->body == expectedBody(false));
+            ProtoWriter oidb;
+            oidb.varintField(1, 0x11c4);
+            oidb.varintField(2, 200);
+            if (accepted) {
+                ProtoWriter body;
+                body.nestedField(3, [&](ProtoWriter& download) {
+                    download.stringField(1, "&rkey=fixture");
+                    download.nestedField(3, [&](ProtoWriter& info) {
+                        info.stringField(1, "example.invalid");
+                        info.stringField(2, sticker ? "/sticker?id=2" : "/image?id=1");
+                    });
+                });
+                oidb.messageField(4, body.data());
+            } else {
+                oidb.varintField(3, 170019002);
+            }
+            auto rep = buildSsoReplyFrame(seq, cmd, 0, "", oidb.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
         } else if (cmd == "OidbSvcTrpcTcp.0xcd4_1") {
             auto request = protocol::decodeOidb(bodySpan);
@@ -669,7 +774,7 @@ TEST_CASE("OneBot11Server serves authenticated HTTP API, Forward WebSocket actio
 
     // Trigger inbound group push from Mock MSF -> check Forward WS receives OB11 message event
     loop->runInLoop([&]() {
-        mock.pushGroupMessage(666001, 20002, 888, "incoming hello");
+        mock.pushGroupMessage(666001, 20002, 888, "incoming hello", true);
     });
     REQUIRE(pushedMsgFuture.wait_for(5s) == std::future_status::ready);
     const auto pushed = pushedMsgFuture.get();
@@ -677,7 +782,23 @@ TEST_CASE("OneBot11Server serves authenticated HTTP API, Forward WebSocket actio
     CHECK(pushed.at("message_type") == "group");
     CHECK(pushed.at("group_id") == 666001);
     CHECK(pushed.at("user_id") == 20002);
-    CHECK(pushed.at("raw_message") == "incoming hello");
+    CHECK(pushed.at("raw_message").get<std::string>().starts_with("incoming hello"));
+    const auto& segments = pushed.at("message");
+    REQUIRE(segments.size() == 4);
+    const auto imageUrl = "https://example.invalid/image?id=1&rkey=fixture";
+    const auto stickerUrl = "https://example.invalid/sticker?id=2&rkey=fixture";
+    CHECK(segments[1].at("data").value("url", "") == imageUrl);
+    CHECK(segments[2].at("data").value("url", "") == stickerUrl);
+    CHECK(segments[3].at("data").value("url", "") == "https://example.invalid/legacy.jpg");
+    // Each configured OneBot endpoint resolves the two NTV2 images; neither resolves the legacy URL.
+    const auto sticker = getImage("file=fixture-sticker");
+    CHECK(sticker.at("retcode") == 0);
+    CHECK(sticker.at("data").is_object());
+    if (sticker.at("data").is_object()) {
+        CHECK(sticker.at("data").at("url") == stickerUrl);
+    }
+    CHECK(getImage("file=legacy.jpg").at("data").at("url") == "https://example.invalid/legacy.jpg");
+    CHECK(mock.imageDownloadCount.load() == 5);
 
     // Clean teardown on loop
     std::promise<void> stopPromise;

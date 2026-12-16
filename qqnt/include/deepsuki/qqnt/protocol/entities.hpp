@@ -202,6 +202,7 @@ struct MessageSegment {
     std::string key;
     std::string appPayload;
     std::string coverRef;
+    std::vector<uint8_t> ntv2IndexNode;  // Original download descriptor, separate from display metadata.
     std::vector<uint8_t> rawElem;
     std::vector<std::vector<uint8_t>> preparedElems;
 

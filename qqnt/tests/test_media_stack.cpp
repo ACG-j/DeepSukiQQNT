@@ -198,6 +198,32 @@ std::span<const std::uint8_t> messageField(std::span<const std::uint8_t> data, s
 
 } // namespace
 
+TEST_CASE("NTV2 private image download uses the self UID and the original index node") {
+    codec::ProtoWriter index;
+    index.stringField(2, "fixture-private-image");
+    index.varintField(3, 0);
+    index.varintField(99, 42);  // An extension the local decoder need not understand.
+    const auto packet = protocol::buildRichDownloadOidb(
+        protocol::RichMediaKind::Image, false, 12345, "u_self", index.data());
+    const auto oidb = protocol::decodeOidb(packet);
+    REQUIRE(oidb.has_value());
+    CHECK(oidb->command == 0x11c5);
+    CHECK(oidb->service == 200);
+    CHECK(oidb->reserved == 1);
+    const auto scene = messageField(messageField(oidb->body, 1), 2);
+    codec::ProtoWriter expected;
+    expected.varintField(101, 2);
+    expected.varintField(102, 1);
+    expected.varintField(200, 1);
+    expected.nestedField(201, [](codec::ProtoWriter& user) {
+        user.varintField(1, 2);
+        user.stringField(2, "u_self");
+    });
+    CHECK(std::vector<uint8_t>(scene.begin(), scene.end()) == expected.data());
+    const auto node = messageField(messageField(oidb->body, 3), 1);
+    CHECK(std::vector<uint8_t>(node.begin(), node.end()) == index.data());
+}
+
 TEST_CASE("inline image names come from their decoded format", "[image-filename]") {
     // The OneBot 11 PNG example is also the public reproducer in issue #10.
     const std::string pngRef =
