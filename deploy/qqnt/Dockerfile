@@ -15,7 +15,8 @@ RUN curl -fsSL -o /tmp/trantor.tar.gz \
 WORKDIR /src
 COPY CMakeLists.txt ./
 COPY qqnt ./qqnt
-RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDEEPSUKI_QQNT_BUILD_TESTS=OFF \
+ARG DEEPSUKI_CXX_STANDARD=23
+RUN cmake -S . -B build -G Ninja -DCMAKE_CXX_STANDARD="${DEEPSUKI_CXX_STANDARD}" -DCMAKE_BUILD_TYPE=Release -DDEEPSUKI_QQNT_BUILD_TESTS=OFF \
     && cmake --build build --target qqnt_onebot -j"$(nproc)"
 
 FROM debian:trixie-slim

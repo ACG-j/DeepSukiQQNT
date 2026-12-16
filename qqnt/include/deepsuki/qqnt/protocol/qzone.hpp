@@ -62,7 +62,7 @@ void qzonePublish(trantor::EventLoop* loop, std::uint64_t uin, std::string pskey
     QzonePostTransport transport = {});
 
 // The group feed request schema is not yet verified.
-[[nodiscard]] inline constexpr std::string_view kQunFeedsSchemaGap =
+inline constexpr std::string_view kQunFeedsSchemaGap =
     "trpc.qzone.webapp_qun_feeds protobuf fields are not verified";
 
 void qzoneHttpGet(

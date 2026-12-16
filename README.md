@@ -1,12 +1,12 @@
 <div align="center">
   <img src="webui/src/assets/qqnt-icon.png" alt="DeepSuki QQNT" width="88" />
   <h1>DeepSuki QQNT</h1>
-  <p>独立运行的开源 QQNT 协议框架 · <strong>C++23</strong> 运行时 · <strong>OneBot 11</strong> / <strong>Milky</strong> · <strong>WebUI</strong></p>
+  <p>独立运行的开源 QQNT 协议框架 · <strong>C++26 / C++23</strong> 运行时 · <strong>OneBot 11</strong> / <strong>Milky</strong> · <strong>WebUI</strong></p>
 
   <p>
     <a href="https://github.com/xiaojiang233/DeepSukiQQNT/releases"><img src="https://img.shields.io/github/v/release/xiaojiang233/DeepSukiQQNT?style=flat-square&color=c2457e" alt="Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="License" /></a>
-    <img src="https://img.shields.io/badge/C%2B%2B-23-00599C?style=flat-square&logo=cplusplus" alt="C++23" />
+    <img src="https://img.shields.io/badge/C%2B%2B-26%20%2F%2023-00599C?style=flat-square&logo=cplusplus" alt="C++26 / C++23" />
     <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20%7C%20Docker-lightgrey?style=flat-square" alt="Platform" />
     <a href="https://discord.gg/bUs8cE58R"><img src="https://img.shields.io/badge/Discord-Community-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord" /></a>
     <img src="https://img.shields.io/badge/QQ%E7%BE%A4-1138937540-12B7F5?style=flat-square" alt="QQ 交流群 1138937540" />
@@ -39,7 +39,7 @@ DeepSuki QQNT 是一个不依赖官方客户端进程的独立 QQNT 实现，通
 
 ## 特性
 
-- **纯独立 C++23 运行时**：完整实现客户端传输与加解密链路，支持扫码登录、`keystore.json` 凭据恢复、断线重连与安全通道协同，内存凭据销毁自动擦除。
+- **独立 C++ 运行时**：完整实现客户端传输与加解密链路，支持扫码登录、`keystore.json` 凭据恢复、断线重连与安全通道协同，内存凭据销毁自动擦除。
 - **多协议与多端点**：支持单实例同时配置多路 OneBot 11（`http`、`ws`、`http_ws`、`reverse_ws`、`reverse_http`），每条端点独立配置令牌与消息格式（`array` / `cq`）；另提供 Milky 适配器与纯 C 接口 `ds_qqnt_*`。
 - **完整富媒体管道**：支持文本、@、回复、表情、图片与语音/文件收发，`base64://`、`file://`、`http(s)://` 自动解析，内置 Highway 分块上传与合并转发。
 - **独立 WebUI 控制台**：基于 React + Python `aiohttp` + SQLite，提供扫码登录、实时对话收发、好友/群浏览、端点/签名在线配置与 QQ 空间扩展面板。
@@ -135,7 +135,9 @@ qqnt_onebot --config config.json
 
 #### 从源码编译
 
-需要 **CMake 3.25+**、C++23 编译器、OpenSSL 3、zlib、`nlohmann_json`、`c-ares`、Trantor `1.5.28`（测试需 Catch2 3）：
+CMake 开发构建优先使用工具链已识别的 C++26 模式；显式指定 `-DCMAKE_CXX_STANDARD=26` 时不降级。发布包、Docker 和 mcpp 默认仍走 C++23，详见[迁移和回滚指南](docs/cpp26.md)。
+
+需要 **CMake 3.25+**、支持 `std::expected` 的 C++23 或更新的编译器与标准库、OpenSSL 3、zlib、`nlohmann_json`、`c-ares`、Trantor `1.5.28`（测试需 Catch2 3）：
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
