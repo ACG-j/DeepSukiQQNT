@@ -1,6 +1,7 @@
 #include "deepsuki/qqnt/runtime/media_pipeline.hpp"
 
 #include "forward_images.hpp"
+#include "outbound_image.hpp"
 
 #include "deepsuki/qqnt/crypto/hash.hpp"
 #include "deepsuki/qqnt/net/resource_loader.hpp"
@@ -20,6 +21,7 @@
 namespace deepsuki::qqnt::runtime {
 namespace {
 
+using detail::fileNameOf;
 using protocol::RichMediaFile;
 using protocol::RichMediaKind;
 
@@ -71,16 +73,6 @@ void sso(
             }
             callback(std::move(resp->payload));
         });
-}
-
-std::string fileNameOf(std::string_view ref) {
-    const auto slash = ref.find_last_of("/\\");
-    std::string name = slash == std::string_view::npos ? std::string(ref) : std::string(ref.substr(slash + 1));
-    const auto q = name.find('?');
-    if (q != std::string::npos) {
-        name.erase(q);
-    }
-    return name.empty() ? "file.bin" : name;
 }
 
 std::span<const std::uint8_t> first10m(const std::vector<std::uint8_t>& bytes) {
@@ -152,12 +144,7 @@ void uploadRich(
         std::expected<RichMediaFile, std::string> main = std::unexpected(std::string("unsupported media"));
         std::optional<RichMediaFile> thumb;
         if (kind == RichMediaKind::Image) {
-            auto probed = protocol::probeImage(*loaded);
-            if (!probed.has_value()) {
-                callback(std::unexpected(probed.error()));
-                return;
-            }
-            main = protocol::describeImage(std::move(*loaded), fileNameOf(ref));
+            main = detail::describeOutboundImage(std::move(*loaded), ref);
         } else if (kind == RichMediaKind::Record) {
             main = protocol::describeRecord(std::move(*loaded), fileNameOf(ref));
             if (!main.has_value()) {

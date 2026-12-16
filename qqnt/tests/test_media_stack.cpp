@@ -1,4 +1,5 @@
 #include "../src/runtime/forward_images.hpp"
+#include "../src/runtime/outbound_image.hpp"
 
 #include "deepsuki/qqnt/crypto/hash.hpp"
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
@@ -196,6 +197,50 @@ std::span<const std::uint8_t> messageField(std::span<const std::uint8_t> data, s
 }
 
 } // namespace
+
+TEST_CASE("inline image names come from their decoded format", "[image-filename]") {
+    // The OneBot 11 PNG example is also the public reproducer in issue #10.
+    const std::string pngRef =
+        "base64://iVBORw0KGgoAAAANSUhEUgAAABQAAAAVCAIAAADJt1n/AAAAKElEQVQ4EWPk5+RmIBcwkasRpG9UM4mhNxpgowFGMARGEwnBIEJVAAAdBgBNAZf+QAAAAABJRU5ErkJggg==";
+    const auto png = net::decodeResourceBase64(std::string_view(pngRef).substr(9));
+    REQUIRE(png.has_value());
+    const auto image = runtime::detail::describeOutboundImage(*png, pngRef);
+    REQUIRE(image.has_value());
+    CHECK(image->fileName == "image.png");
+    CHECK(image->picFormat == 1001);
+    CHECK(image->width == 20);
+    CHECK(image->height == 21);
+
+    for (const auto ref : {"file:///fixtures/original.png", "https://example.invalid/original.png?x=1"}) {
+        const auto named = runtime::detail::describeOutboundImage(*png, ref);
+        REQUIRE(named.has_value());
+        CHECK(named->fileName == "original.png");
+        CHECK(named->picFormat == image->picFormat);
+        CHECK(named->bytes == image->bytes);
+        CHECK(named->md5Hex == image->md5Hex);
+        CHECK(named->sha1Hex == image->sha1Hex);
+    }
+
+    for (const bool isGroup : {false, true}) {
+        const auto upload = protocol::buildRichUploadOidb(
+            protocol::RichMediaKind::Image, isGroup, 42, "fixture", *image, nullptr, 0, "", 7);
+        const auto body = protocol::decodeOidb(upload);
+        REQUIRE(body.has_value());
+        const auto fileInfo = messageField(messageField(messageField(body->body, 2), 1), 1);
+        const auto fileName = messageField(fileInfo, 4);
+        CHECK(std::string(fileName.begin(), fileName.end()) == "image.png");
+    }
+
+    // Minimal JPEG frame header for the format probe.
+    constexpr std::string_view jpegRef = "base64:///9j/wAALCAABAAEBAREA/9k=";
+    const auto jpeg = net::decodeResourceBase64(jpegRef.substr(9));
+    REQUIRE(jpeg.has_value());
+    const auto inlineJpeg = runtime::detail::describeOutboundImage(*jpeg, jpegRef);
+    REQUIRE(inlineJpeg.has_value());
+    CHECK(inlineJpeg->fileName == "image.jpg");
+    CHECK(inlineJpeg->picFormat == 1000);
+    CHECK_FALSE(runtime::detail::describeOutboundImage({0}, pngRef).has_value());
+}
 
 TEST_CASE("forward inline images are prepared before encoding group and private messages", "[forward-images]") {
     const bool isGroup = GENERATE(true, false);
