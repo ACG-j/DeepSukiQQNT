@@ -145,7 +145,7 @@ ctest --test-dir build --output-on-failure
 
 如未安装 Catch2，构建时传入 `-DDEEPSUKI_QQNT_BUILD_TESTS=OFF`。
 
-Linux x86-64 开发者也可使用可选的 [mcpp + mcppls 工作流](docs/mcpp.md)；CMake 仍用于正式构建、Docker 和发布。
+也可使用可选的 [mcpp + mcppls 开发工作流](docs/mcpp.md)；CMake 仍用于正式构建、Docker 和发布。
 
 </details>
 

@@ -1,39 +1,100 @@
 import std;
 import mcpp;
 
-int main() {
-    // This uses host-installed libraries, not a cross-compilation sysroot.
-    mcpp::rerun_if_env_changed("DEEPSUKI_MCPP_PREFIX");
-    if (std::string_view(mcpp::target_os()) != "linux" ||
-        std::string_view(mcpp::target_env()) != "gnu" ||
-        std::string_view(mcpp::target_arch()) != "x86_64") {
-        mcpp::warning("The DeepSuki mcpp workflow supports native x86-64 Linux only; use CMake otherwise.");
-        return 0;
+namespace {
+
+void add_prefix(const std::filesystem::path& prefix, bool windows,
+                std::vector<std::filesystem::path>& library_dirs) {
+    mcpp::include_dir((prefix / "include").generic_string().c_str());
+    for (const auto* lib : {"lib", "lib64"}) {
+        const auto dir = prefix / lib;
+        library_dirs.push_back(dir);
+        mcpp::link_search(dir.generic_string().c_str());
+        if (!windows) mcpp::runtime_search_dir(dir.generic_string().c_str());
     }
-    if (const auto* prefix = std::getenv("DEEPSUKI_MCPP_PREFIX"); prefix && *prefix) {
-        const std::filesystem::path root(prefix);
-        mcpp::include_dir((root / "include").string().c_str());
-        for (const auto* lib : {"lib", "lib64"}) {
-            const auto dir = (root / lib).string();
-            mcpp::link_search(dir.c_str());
-            mcpp::runtime_search_dir(dir.c_str());
+}
+
+void link_windows_archive(const std::vector<std::filesystem::path>& dirs,
+                          std::initializer_list<const char*> names, const char* fallback) {
+    for (const auto& dir : dirs) {
+        for (const auto* name : names) {
+            const auto archive = (dir / name).generic_string();
+            mcpp::rerun_if_changed(archive.c_str());
+            if (std::filesystem::is_regular_file(archive)) {
+                mcpp::link_flag(("\"" + archive + "\"").c_str());
+                return;
+            }
         }
     }
+    mcpp::link_lib(fallback);
+}
+
+void add_linux_system_paths() {
+    const auto multiarch = std::string(mcpp::target_arch()) + "-linux-gnu";
     mcpp::include_dir_after("/usr/local/include");
     mcpp::include_dir_after("/usr/include");
-    mcpp::include_dir_after("/usr/include/x86_64-linux-gnu");
-    for (const auto* dir : {"/usr/local/lib", "/usr/lib/x86_64-linux-gnu", "/usr/lib64", "/usr/lib"}) {
-        mcpp::link_search(dir);
-        // The private loader needs the distro libraries; this is not a plugin directory.
-        mcpp::link_flag((std::string("-Wl,-rpath,") + dir).c_str());
+    mcpp::include_dir_after(("/usr/include/" + multiarch).c_str());
+    for (const auto& dir : std::array<std::string, 4>{
+             "/usr/local/lib", "/usr/lib/" + multiarch, "/usr/lib64", "/usr/lib"}) {
+        mcpp::link_search(dir.c_str());
+        // The private loader needs the distro libraries; these are not plugin directories.
+        mcpp::link_flag(("-Wl,-rpath," + dir).c_str());
     }
+}
+
+} // namespace
+
+int main() {
+    const std::string_view os = mcpp::target_os();
+    const std::string_view abi = mcpp::target_env();
+    const bool windows = os == "windows";
+    const bool native = std::string_view(mcpp::host()) == mcpp::target();
+
+    mcpp::rerun_if_env_changed("DEEPSUKI_MCPP_PREFIX");
+    const auto* prefixes = std::getenv("DEEPSUKI_MCPP_PREFIX");
+    std::vector<std::filesystem::path> library_dirs;
+    for (std::string_view paths = prefixes ? prefixes : ""; !paths.empty();) {
+        const auto split = paths.find(';');
+        const auto entry = paths.substr(0, split);
+        if (!entry.empty()) add_prefix(entry, windows, library_dirs);
+        if (split == std::string_view::npos) break;
+        paths.remove_prefix(split + 1);
+    }
+    if (native && os == "linux" && abi == "gnu") {
+        add_linux_system_paths();
+    }
+
     if (mcpp::has_feature("catch2")) {
         mcpp::link_lib("Catch2Main");
         mcpp::link_lib("Catch2");
     }
-    for (const auto* library : {"trantor", "ssl", "crypto", "cares", "z"}) {
-        mcpp::link_lib(library);
+    mcpp::link_lib("trantor");
+    mcpp::link_lib(windows && abi == "msvc" ? "libssl" : "ssl");
+    mcpp::link_lib(windows && abi == "msvc" ? "libcrypto" : "crypto");
+    if (windows && abi == "msvc") {
+        link_windows_archive(library_dirs, {"cares_static.lib", "cares.lib"}, "cares");
+        link_windows_archive(library_dirs, {"zlibstatic.lib", "zlib.lib"}, "zlib");
+    } else if (windows) {
+        link_windows_archive(library_dirs, {"libcares_static.a", "libcares.a"}, "cares");
+        link_windows_archive(library_dirs, {"libzs.a", "libz.a"}, "z");
+    } else {
+        mcpp::link_lib("cares");
+        mcpp::link_lib("z");
     }
-    mcpp::cxxflag("-pthread");
-    mcpp::link_flag("-pthread");
+
+    if (windows) {
+        // Match the Windows defines in CMake; use a target-ABI static dependency prefix.
+        for (const auto* define : {"NOMINMAX", "WIN32_LEAN_AND_MEAN", "_WIN32_WINNT=0x0A00", "CARES_STATICLIB"}) {
+            mcpp::define(define);
+        }
+        if (abi == "msvc") mcpp::cxxflag("/utf-8");
+        for (const auto* library : {"ws2_32", "iphlpapi", "rpcrt4", "crypt32", "secur32", "bcrypt", "advapi32"}) {
+            mcpp::link_lib(library);
+        }
+    } else if (os == "macos") {
+        mcpp::link_lib("resolv");
+    } else if (os == "linux") {
+        mcpp::cxxflag("-pthread");
+        mcpp::link_flag("-pthread");
+    }
 }

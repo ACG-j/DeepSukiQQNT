@@ -1,13 +1,9 @@
 [package]
 name = "deepsuki-qqnt"
 version = "0.0.0" # Development manifest only; application version is in version.hpp.
-mcpp = ">=2026.12.13.2"
 standard = "c++23"
-platforms = ["linux"]
+platforms = ["linux", "macos", "windows"]
 license = "AGPL-3.0-only"
-
-[toolchain]
-default = "gcc@16.1.0"
 
 [build]
 sources = ["qqnt/src/**/*.cpp"]
