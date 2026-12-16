@@ -1,4 +1,5 @@
 #include "deepsuki/qqnt/onebot11/server.hpp"
+#include "../util/saturating_u32.hpp"
 #include "deepsuki/qqnt/net/async_http.hpp"
 #include "deepsuki/qqnt/net/http_ws_util.hpp"
 #include "deepsuki/qqnt/protocol/group_fs.hpp"
@@ -1734,7 +1735,7 @@ struct OneBot11Server::Impl {
                     std::string url;
                     if (action == "qzone_list_photos") {
                         url = protocol::qzonePhotoListUrl(hostUin, selfUin, getJsonString(params, "album_id"), gtk,
-                            static_cast<uint32_t>(std::min<uint64_t>(getJsonU64(params, "page"), UINT32_MAX)), 30);
+                            deepsuki::qqnt::detail::saturatingU32(getJsonU64(params, "page")), 30);
                     } else if (action == "qzone_list_group_albums") {
                         const auto group = getJsonU64(params, "group_id");
                         url = protocol::qunAlbumListUrl(group ? group : hostUin, gtk);

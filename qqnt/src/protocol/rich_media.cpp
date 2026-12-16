@@ -1,4 +1,5 @@
 #include "deepsuki/qqnt/protocol/rich_media.hpp"
+#include "../util/saturating_u32.hpp"
 
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/crypto/hash.hpp"
@@ -109,7 +110,7 @@ std::vector<std::uint8_t> picReserve(bool isGroup, std::uint32_t subType) {
 }
 
 void writeFileInfo(ProtoWriter& info, const RichMediaFile& file) {
-    info.varintField(1, static_cast<std::uint32_t>(std::min<std::uint64_t>(file.bytes.size(), 0xffffffffULL)));
+    info.varintField(1, deepsuki::qqnt::detail::saturatingU32(file.bytes.size()));
     info.stringField(2, file.md5Hex);
     info.stringField(3, file.sha1Hex);
     info.stringField(4, file.fileName);

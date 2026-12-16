@@ -1,0 +1,101 @@
+name: QQNT C++ compatibility
+
+on:
+  pull_request:
+    paths:
+      - 'CMakeLists.txt'
+      - 'qqnt/**'
+      - 'scripts/build_release.py'
+      - '.github/workflows/cxx-compat.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cxx-compat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: ${{ matrix.cxx }} C++${{ matrix.standard }}
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {cc: gcc-14, cxx: g++-14, standard: 23}
+          - {cc: gcc-14, cxx: g++-14, standard: 26}
+          - {cc: clang-19, cxx: clang++-19, standard: 26}
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates cmake ninja-build \
+            git build-essential clang-19 python3 libssl-dev zlib1g-dev nlohmann-json3-dev \
+            libc-ares-dev libcatch2-dev
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build pinned Trantor with its own dialect
+        run: |
+          python3 -c 'from scripts.build_release import fetch_trantor; fetch_trantor()'
+          cmake -S build/trantor-1.5.28 -B build/trantor-ci -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF
+          cmake --build build/trantor-ci -j2
+          cmake --install build/trantor-ci
+      - name: Configure, build and test QQNT
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+          DIALECT: ${{ matrix.standard }}
+        run: |
+          "$CXX" --version
+          cmake -S . -B build/qqnt-ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD="$DIALECT" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DDEEPSUKI_QQNT_BUILD_TESTS=ON -DDEEPSUKI_QQNT_BUILD_TOOLS=ON
+          python3 - <<'PY'
+          import json, os, pathlib, shlex
+          db = json.loads(pathlib.Path("build/qqnt-ci/compile_commands.json").read_text())
+          expected = "-std=c++" + os.environ["DIALECT"]
+          entries = [row for row in db if row["file"].endswith(".cpp")]
+          if not entries:
+              raise SystemExit("Empty C++ compilation database")
+          for row in entries:
+              flags = [arg for arg in shlex.split(row["command"]) if arg.startswith("-std=")]
+              if flags != [expected]:
+                  raise SystemExit(f"{row['file']}: expected {expected}, got {flags}")
+          print(f"{len(entries)} C++ translation units use {expected}")
+          PY
+          cmake --build build/qqnt-ci -j2
+          ctest --test-dir build/qqnt-ci --no-tests=error --output-on-failure --timeout 90 -E '^qsign_auth$'
+
+  windows-smoke:
+    name: MSVC latest (header smoke only)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Check the portable conversion and baseline headers
+        shell: pwsh
+        run: |
+          @'
+          #include "qqnt/src/util/saturating_u32.hpp"
+          #include <expected>
+          #include <span>
+          using deepsuki::qqnt::detail::saturatingU32;
+          static_assert(saturatingU32(0) == 0);
+          static_assert(saturatingU32(0x100000000ULL) == 0xffffffffU);
+          int main() {
+              std::expected<std::span<const int>, int> result;
+              return result->empty() ? 0 : 1;
+          }
+          '@ | Set-Content -Encoding ascii smoke.cpp
+          cl /nologo /EHsc /std:c++latest /Zc:__cplusplus smoke.cpp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\smoke.exe

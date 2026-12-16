@@ -244,6 +244,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--triplet", required=True)
     parser.add_argument("--artifact", required=True)
+    parser.add_argument("--cxx-standard", choices=("23", "26"), default="23",
+                        help="QQNT dialect; keep production packages on C++23 during migration")
     parser.add_argument("--vcpkg-root", type=Path, default=ROOT / "build" / "vcpkg")
     args = parser.parse_args()
     check_version_tag()
@@ -274,7 +276,7 @@ def main() -> None:
         prefix,
         toolchain,
         args.triplet,
-        ["-DDEEPSUKI_QQNT_BUILD_TESTS=OFF"] + link,
+        ["-DDEEPSUKI_QQNT_BUILD_TESTS=OFF", f"-DCMAKE_CXX_STANDARD={args.cxx_standard}"] + link,
     )
     run(["cmake", "--build", str(ROOT / "build" / "qqnt-build"), "--target", "qqnt_onebot"])
     binary_name = "qqnt_onebot.exe" if windows else "qqnt_onebot"

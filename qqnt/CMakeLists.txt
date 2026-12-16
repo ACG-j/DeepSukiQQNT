@@ -61,7 +61,7 @@ add_library(deepsuki_qqnt STATIC
 )
 add_library(DeepSuki::QQNT ALIAS deepsuki_qqnt)
 
-target_compile_features(deepsuki_qqnt PUBLIC cxx_std_23)
+target_compile_features(deepsuki_qqnt PUBLIC cxx_std_${CMAKE_CXX_STANDARD})
 target_include_directories(deepsuki_qqnt PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>

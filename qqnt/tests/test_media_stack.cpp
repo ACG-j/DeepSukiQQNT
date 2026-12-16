@@ -1,5 +1,6 @@
 #include "../src/runtime/forward_images.hpp"
 #include "../src/runtime/outbound_image.hpp"
+#include "../src/util/saturating_u32.hpp"
 
 #include "deepsuki/qqnt/crypto/hash.hpp"
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
@@ -25,9 +26,21 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <limits>
 #include <vector>
 
 using namespace deepsuki::qqnt;
+
+TEST_CASE("U32 fields saturate instead of wrapping above the protocol limit") {
+    using deepsuki::qqnt::detail::saturatingU32;
+    constexpr std::uint64_t max32 = std::numeric_limits<std::uint32_t>::max();
+    static_assert(saturatingU32(max32 + 1) == max32);
+    CHECK(saturatingU32(0) == 0);
+    CHECK(saturatingU32(max32 - 1) == max32 - 1);
+    CHECK(saturatingU32(max32) == max32);
+    CHECK(saturatingU32(max32 + 1) == max32);
+    CHECK(saturatingU32(std::numeric_limits<std::uint64_t>::max()) == max32);
+}
 
 TEST_CASE("resource base64 rejects malformed input and decodes long data") {
     auto decoded = net::decodeResourceBase64("SGVsbG8gV29ybGQ=");
