@@ -1,4 +1,5 @@
 #include "deepsuki/qqnt/net/async_http.hpp"
+#include "http_response_reader.hpp"
 
 #include "deepsuki/qqnt/net/http_ws_util.hpp"
 
@@ -21,17 +22,15 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
     ParsedEndpointUrl endpoint;
     std::unordered_map<std::string, std::string> headers;
     std::string requestBody;
-    std::size_t maxBodyBytes{0};
+    detail::HttpResponseReader reader;
+
     std::function<void(std::expected<AsyncHttpResponse, std::string>)> callback;
     std::shared_ptr<trantor::TcpClient> client;
     std::shared_ptr<trantor::Resolver> resolver;
-    std::string buffer;
-    bool headerDone{false};
-    bool hasLength{false};
-    std::size_t contentLength{0};
-    int status{0};
     bool settled{false};
     trantor::TimerId timeoutTimer{0};
+
+    HttpJob(std::size_t limit, bool head) : reader(limit, head) {}
 
     void finish(std::expected<AsyncHttpResponse, std::string> result) {
         if (settled) {
@@ -51,71 +50,16 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
         }
     }
 
-    void onBytes(bool closed) {
+    void onBytes(trantor::MsgBuffer* msg) {
         if (settled) {
+            if (msg) msg->retrieveAll();
             return;
         }
-        if (!headerDone) {
-            const auto pos = buffer.find("\r\n\r\n");
-            if (pos == std::string::npos) {
-                if (buffer.size() > 65536) {
-                    finish(std::unexpected(std::string("HTTP headers exceed the size limit")));
-                    return;
-                }
-                if (closed) {
-                    finish(std::unexpected(std::string("HTTP connection closed before headers")));
-                }
-                return;
-            }
-            if (pos > 65536) {
-                finish(std::unexpected(std::string("HTTP headers exceed the size limit")));
-                return;
-            }
-            const std::string headersText = buffer.substr(0, pos);
-            const auto lineEnd = headersText.find("\r\n");
-            const std::string statusLine = headersText.substr(0, lineEnd == std::string::npos ? headersText.size() : lineEnd);
-            const auto sp = statusLine.find(' ');
-            try {
-                status = std::stoi(statusLine.substr(sp == std::string::npos ? 0 : sp + 1));
-            } catch (...) {
-                status = 0;
-            }
-            const auto lower = toLowerAscii(headersText);
-            const auto key = lower.find("content-length:");
-            if (key != std::string::npos) {
-                const auto start = key + std::string("content-length:").size();
-                const auto end = lower.find("\r\n", start);
-                try {
-                    contentLength = static_cast<std::size_t>(std::stoul(trimAscii(
-                        lower.substr(start, end == std::string::npos ? std::string::npos : end - start))));
-                    hasLength = true;
-                } catch (...) {
-                    finish(std::unexpected(std::string("HTTP Content-Length is invalid")));
-                    return;
-                }
-            }
-            buffer.erase(0, pos + 4);
-            headerDone = true;
-        }
-        if (buffer.size() > maxBodyBytes) {
-            finish(std::unexpected(std::string("HTTP body exceeds the size limit")));
-            return;
-        }
-        if (headerDone && hasLength && buffer.size() >= contentLength) {
-            AsyncHttpResponse resp;
-            resp.status = status;
-            resp.body = buffer.substr(0, contentLength);
-            finish(std::move(resp));
-            return;
-        }
-        if (closed && headerDone) {
-            AsyncHttpResponse resp;
-            resp.status = status;
-            resp.body = std::move(buffer);
-            finish(std::move(resp));
-        } else if (closed) {
-            finish(std::unexpected(std::string("HTTP connection closed before a complete response")));
-        }
+        const auto bytes = msg ? std::string_view(msg->peek(), msg->readableBytes()) : std::string_view{};
+        auto result = reader.feed(bytes, !msg);
+        if (msg) msg->retrieveAll();
+        if (!result) finish(std::unexpected(std::move(result.error())));
+        else if (*result) finish(std::move(**result));
     }
 
     void connectTo(const trantor::InetAddress& address) {
@@ -129,7 +73,7 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
                 return;
             }
             if (!conn || !conn->connected()) {
-                self->onBytes(true);
+                self->onBytes(nullptr);
                 return;
             }
             std::ostringstream req;
@@ -152,7 +96,7 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
             }
             req << "\r\n";
             conn->send(req.str());
-            if (!self->requestBody.empty()) {
+            if (!self->settled && conn->connected() && !self->requestBody.empty()) {
                 conn->send(self->requestBody);
             }
         });
@@ -162,13 +106,7 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
             }
         });
         client->setMessageCallback([self](const trantor::TcpConnectionPtr&, trantor::MsgBuffer* msg) {
-            if (self->settled) {
-                msg->retrieveAll();
-                return;
-            }
-            self->buffer.append(msg->peek(), msg->readableBytes());
-            msg->retrieveAll();
-            self->onBytes(false);
+            self->onBytes(msg);
         });
         client->connect();
     }
@@ -240,23 +178,19 @@ void asyncHttp(
         }
         return;
     }
-    auto job = std::make_shared<HttpJob>();
+    auto job = std::make_shared<HttpJob>(maxBodyBytes == 0 ? (8U * 1024U * 1024U) : maxBodyBytes, method == "HEAD");
     job->loop = loop;
     job->method = std::move(method);
     job->endpoint = std::move(*endpoint);
     job->headers = std::move(headers);
     job->requestBody = std::move(body);
-    job->maxBodyBytes = maxBodyBytes == 0 ? (8U * 1024U * 1024U) : maxBodyBytes;
     job->callback = std::move(callback);
-    std::weak_ptr<HttpJob> weakJob = job;
-    job->timeoutTimer = loop->runAfter(15.0, [weakJob]() {
-        if (auto active = weakJob.lock()) active->finish(std::unexpected(std::string("HTTP request timed out")));
-    });
-    if (loop->isInLoopThread()) {
+    loop->runInLoop([job] {
+        job->timeoutTimer = job->loop->runAfter(15.0, [weak = job->weak_from_this()] {
+            if (auto active = weak.lock()) active->finish(std::unexpected(std::string("HTTP request timed out")));
+        });
         job->start();
-    } else {
-        loop->runInLoop([job] { job->start(); });
-    }
+    });
 }
 
 } // namespace deepsuki::qqnt::net

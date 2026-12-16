@@ -54,7 +54,7 @@ export const api = {
     kind: ConversationKind,
     peer: string,
     payload: { text?: string; image?: string; reply_to?: string; parts?: SendPart[] },
-  ) => request<{ ok: boolean }>(conversationPath(kind, peer), { method: "POST", body: payload }),
+  ) => request<{ ok: boolean; saved?: boolean }>(conversationPath(kind, peer), { method: "POST", body: payload }),
   groupMembers: (peer: string, signal?: AbortSignal) =>
     request<{ members: GroupMember[] }>(`/api/conversations/group/${encodeURIComponent(peer)}/members`, { signal }),
   syncHistory: (kind: ConversationKind, peer: string) =>

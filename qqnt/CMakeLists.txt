@@ -76,7 +76,7 @@ target_link_libraries(deepsuki_qqnt PUBLIC
 )
 
 if(WIN32)
-    target_link_libraries(deepsuki_qqnt PUBLIC ws2_32)
+    target_link_libraries(deepsuki_qqnt PUBLIC ws2_32 PRIVATE advapi32)
     target_compile_definitions(deepsuki_qqnt PUBLIC
         NOMINMAX
         WIN32_LEAN_AND_MEAN
@@ -131,6 +131,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
     find_package(Catch2 3 CONFIG REQUIRED)
     add_executable(deepsuki_qqnt_tests
         tests/test_crypto.cpp
+        tests/test_http_transport.cpp
         tests/test_console_logger.cpp
         tests/test_codec.cpp
         tests/test_credentials.cpp

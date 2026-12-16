@@ -120,23 +120,34 @@ export function MessagesPage({
   const flashTimer = useRef<number | null>(null);
   const stickToBottom = useRef(true);
   const restoreScroll = useRef<number | null>(null);
+  const imageRequest = useRef(0);
+  const olderRequest = useRef<AbortController | null>(null);
 
   const key = current ? keyOf(current) : "";
   const keyRef = useRef(key);
   keyRef.current = key;
+  const account = status?.account?.user_id ?? null;
 
   const reloadPage = useCallback(() => setPageToken((value) => value + 1), []);
 
   useEffect(() => {
     setText("");
     setImage(null);
+    restoreScroll.current = null;
+    setLoadingOlder(false);
+    setOlder(null);
     setMentions([]);
     setReply(null);
     setPicker(null);
     setFaceQuery("");
     setMemberQuery("");
     setCursor(0);
-  }, [key]);
+    return () => {
+      ++imageRequest.current;
+      olderRequest.current?.abort();
+      olderRequest.current = null;
+    };
+  }, [account, key]);
 
   useEffect(() => () => {
     if (flashTimer.current) window.clearTimeout(flashTimer.current);
@@ -172,7 +183,7 @@ export function MessagesPage({
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, pageToken]);
+  }, [account, key, pageToken]);
 
   useVisibleInterval(() => {
     conversations.reload();
@@ -212,19 +223,28 @@ export function MessagesPage({
   }, []);
 
   const loadOlder = async () => {
-    if (!current || loadingOlder || messages.length === 0) return;
+    if (!current || olderRequest.current || messages.length === 0) return;
     const oldest = messages[0];
     const element = listRef.current;
     const previousHeight = element?.scrollHeight ?? 0;
+    const controller = new AbortController();
+    olderRequest.current = controller;
     setLoadingOlder(true);
+    const active = () => olderRequest.current === controller && keyRef.current === key;
     try {
-      const result = await api.messages(current.kind, current.peer, { time: oldest.time, id: oldest.id });
+      const result = await api.messages(current.kind, current.peer, { time: oldest.time, id: oldest.id }, controller.signal);
+      if (!active()) return;
       restoreScroll.current = previousHeight;
       setOlder({ key, items: mergeMessages(activeOlder?.items ?? [], result.items), more: result.next_cursor !== null });
     } catch (caught) {
-      toast({ tone: "danger", title: "加载更早消息失败", detail: describeError(caught) });
+      if (active() && !isAbort(caught)) {
+        toast({ tone: "danger", title: "加载更早消息失败", detail: describeError(caught) });
+      }
     } finally {
-      setLoadingOlder(false);
+      if (active()) {
+        olderRequest.current = null;
+        setLoadingOlder(false);
+      }
     }
   };
 
@@ -260,7 +280,7 @@ export function MessagesPage({
         { id, key: targetKey, target, parts: payload.parts, reply: payload.reply, image: payload.image, state: "sending" },
       ]);
       try {
-        await api.sendMessage(target.kind, target.peer, {
+        const result = await api.sendMessage(target.kind, target.peer, {
           reply_to: payload.reply?.sourceId,
           parts: payload.parts,
           image: payload.image?.base64,
@@ -268,7 +288,11 @@ export function MessagesPage({
         setPendingSends((items) => items.filter((item) => item.id !== id));
         if (targetKey === keyRef.current) reloadPage();
         conversations.reload();
-        toast({ tone: "ok", title: "消息已发送" });
+        if (result.saved === false) {
+          toast({ tone: "warn", title: "消息已发送，但本地记录保存失败" });
+        } else {
+          toast({ tone: "ok", title: "消息已发送" });
+        }
       } catch (caught) {
         const outcome = classifySendError(caught);
         const message = describeError(caught);
@@ -292,6 +316,7 @@ export function MessagesPage({
     const parts = buildParts(text, mentions);
     if (!current || (!image && !hasDraftContent(parts))) return;
     const payload = { parts, reply, image };
+    ++imageRequest.current;
     setText("");
     setImage(null);
     setMentions([]);
@@ -375,15 +400,18 @@ export function MessagesPage({
 
   const pickImage = async (file: File | undefined) => {
     if (!file) return;
+    const request = ++imageRequest.current;
+    const active = () => imageRequest.current === request && keyRef.current === key;
     const problem = validateImageFile(file);
     if (problem) {
       toast({ tone: "danger", title: "无法添加图片", detail: problem });
       return;
     }
     try {
-      setImage(await readImage(file));
+      const selected = await readImage(file);
+      if (active()) setImage(selected);
     } catch (caught) {
-      toast({ tone: "danger", title: "读取图片失败", detail: describeError(caught) });
+      if (active()) toast({ tone: "danger", title: "读取图片失败", detail: describeError(caught) });
     }
   };
 
@@ -726,7 +754,7 @@ export function MessagesPage({
                       <span className="chat-attachment">
                         <img src={image.preview} alt="待发送图片预览" />
                         <span className="truncate">{image.name}</span>
-                        <SukiButton type="button" className="btn btn-ghost btn-icon" onClick={() => setImage(null)} aria-label="移除图片">
+                        <SukiButton type="button" className="btn btn-ghost btn-icon" onClick={() => { ++imageRequest.current; setImage(null); }} aria-label="移除图片">
                           <X size={14} aria-hidden="true" />
                         </SukiButton>
                       </span>

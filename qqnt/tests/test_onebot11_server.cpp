@@ -336,7 +336,8 @@ private:
             rsp.varintField(14, 1001);
             auto rep = buildSsoReplyFrame(seq, cmd, 0, "", rsp.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
-        } else if (cmd == "trpc.msg.msg_svc.MsgService.SsoGroupRecallMsg") {
+        } else if (cmd == "trpc.msg.register_proxy.RegisterProxy.SsoGetGroupMsg" ||
+                   cmd == "trpc.msg.msg_svc.MsgService.SsoGroupRecallMsg") {
             auto rep = buildSsoReplyFrame(seq, cmd, 0, "", {}, d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
         } else if (cmd == "trpc.qq_new_tech.status_svc.StatusService.UnRegister") {
@@ -493,6 +494,49 @@ TEST_CASE("management listener isolates actions and requires header authenticati
     auto done = stopped.get_future();
     loop->runInLoop([&] { server->stop(); server.reset(); client.reset(); sess.reset(); stopped.set_value(); });
     REQUIRE(done.wait_for(3s) == std::future_status::ready);
+}
+
+TEST_CASE("BotClient listener may release the client during online notification") {
+    trantor::EventLoopThread loopThread;
+    loopThread.run();
+    auto* loop = loopThread.getLoop();
+    Ob11MockMsf mock(loop);
+    mock.d2Key.fill(0x21);
+    std::shared_ptr<session::BotSession> sess;
+    std::shared_ptr<runtime::BotClient> client;
+    std::promise<void> drained;
+    auto drainedFuture = drained.get_future();
+    std::atomic<bool> late{false};
+    loop->runInLoop([&] {
+        mock.start();
+        session::BotSessionConfig cfg;
+        cfg.transport.msf.host = "127.0.0.1";
+        cfg.transport.msf.port = mock.msfPort();
+        cfg.transport.signUrl = "http://127.0.0.1:" + std::to_string(mock.signPort()) + "/sign";
+        cfg.ssoHeartbeatInterval = 300s;
+        sess = std::make_shared<session::BotSession>(loop, cfg);
+        client = std::make_shared<runtime::BotClient>(sess);
+        runtime::BotClientCallbacks first, second;
+        first.onOnline = [&] {
+            client.reset();
+            loop->queueInLoop([&] { drained.set_value(); });
+        };
+        second.onOnline = [&] { late.store(true); };
+        client->addListener(std::move(first));
+        client->addListener(std::move(second));
+        std::array<uint8_t, 16> a2{0xAA}, d2{0xDD};
+        sess->startWithCredentials(10001, "u_self", a2, d2, mock.d2Key);
+    });
+    CHECK(drainedFuture.wait_for(4s) == std::future_status::ready);
+    CHECK_FALSE(late.load());
+    std::promise<void> stopped;
+    auto stoppedFuture = stopped.get_future();
+    loop->runInLoop([&] {
+        client.reset();
+        sess.reset();
+        stopped.set_value();
+    });
+    REQUIRE(stoppedFuture.wait_for(3s) == std::future_status::ready);
 }
 
 TEST_CASE("OneBot11Server serves authenticated HTTP API, Forward WebSocket actions, and event pushes") {
@@ -800,10 +844,33 @@ TEST_CASE("OneBot11Server serves authenticated HTTP API, Forward WebSocket actio
     CHECK(getImage("file=legacy.jpg").at("data").at("url") == "https://example.invalid/legacy.jpg");
     CHECK(mock.imageDownloadCount.load() == 5);
 
+    // Start and restart on the same event-loop turn, before the response can arrive.
+    std::unique_ptr<onebot11::OneBot11Server> history;
+    auto historyResult = std::make_shared<std::promise<nlohmann::json>>();
+    auto reply = historyResult->get_future();
+    loop->runInLoop([&, historyResult] {
+        onebot11::OneBot11Config cfg;
+        cfg.enableHttp = cfg.enableWs = cfg.enableHeartbeats = false;
+        history = std::make_unique<onebot11::OneBot11Server>(loop, client, cfg);
+        history->start();
+        history->invokeAction("get_group_msg_history", {{"group_id", 666001}, {"message_seq", 20}},
+                              [historyResult](nlohmann::json response) { historyResult->set_value(std::move(response)); });
+        history->stop();
+        history->start();
+    });
+    const auto status = reply.wait_for(3s);
+    CHECK(status == std::future_status::ready);
+    if (status == std::future_status::ready) {
+        const auto response = reply.get();
+        CHECK(response.at("retcode") == 10003);
+        CHECK(response.dump().find("History request cancelled") != std::string::npos);
+    }
+
     // Clean teardown on loop
     std::promise<void> stopPromise;
     auto stopFuture = stopPromise.get_future();
     loop->runInLoop([&]() {
+        history.reset();
         wsClient->disconnect();
         wsClient.reset();
         server->stop();

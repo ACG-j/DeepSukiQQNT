@@ -2,6 +2,7 @@ import importlib.util
 import asyncio
 import base64
 import json
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -33,8 +34,7 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
             {"status": "ok", "data": {"messages": [
                 {"message_id": 1, "real_id": 7, "time": 20, "sender": {"user_id": 200, "nickname": "Friend"},
                  "message": [{"type": "text", "data": {"text": "older"}}]}]}}))
-        self.mock.router.add_post("/get_msg", lambda _: web.json_response(
-            {"status": "ok", "data": {"real_id": 987}}))
+        self.mock.router.add_post("/get_msg", self.message_detail)
         self.mock.router.add_post("/get_group_msg_history", self.group_history)
         self.mock.router.add_post("/qzone_list_albums", lambda _: web.json_response(
             {"status": "ok", "data": {"body": '_Callback({"code":0,"data":{"albumList":[]}});'}}))
@@ -110,6 +110,12 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
             {"user_id": 201, "nickname": "OnlyNick", "card": ""},
         ]})
 
+    async def message_detail(self, request):
+        self.get_msg_request = await request.json()
+        return web.json_response({"status": "ok", "data": getattr(self, "detail", {
+            "message_type": "group", "group_id": 300, "message_id": 42,
+            "sender": {"user_id": 200}, "time": 123, "real_id": 987})})
+
     async def event_stream(self, request):
         ws = web.WebSocketResponse()
         await ws.prepare(request)
@@ -117,6 +123,7 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
             await ws.send_json({"post_type": "message", "self_id": 100, "user_id": 201,
                                 "message_type": "private", "message_id": 42, "time": 123,
                                 "message": [{"type": "text", "data": {"text": "from websocket"}}]})
+        self.event_ws = ws
         async for _ in ws:
             pass
         return ws
@@ -177,6 +184,139 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
         messages = (await (await self.client.get("/api/conversations/private/200")).json())["items"]
         self.assertEqual(messages[0]["message"][0]["data"]["text"], "persist me")
 
+    async def wait_for(self, condition):
+        async with asyncio.timeout(3):
+            while not condition():
+                await asyncio.sleep(.01)
+
+    @staticmethod
+    def message_fixture(source_id=1, sequence=100, *, account=100, sender=200, group=None):
+        message = {"post_type": "message", "self_id": account, "user_id": sender,
+                   "message_type": "group" if group else "private", "message_id": source_id,
+                   "real_id": sequence, "time": 123,
+                   "message": [{"type": "text", "data": {"text": "fixture"}}]}
+        if group:
+            message["group_id"] = group
+        return message
+
+    async def test_reused_local_id_has_distinct_sequences_after_reopen(self):
+        app = self.client.server.app
+        db = app["db"]
+        self.assertTrue(module.save_event(db, self.message_fixture(), "before"))
+        db.close()
+        app["db"] = db = module.database()
+        self.assertTrue(module.save_event(db, self.message_fixture(sequence=101), "after"))
+        self.assertFalse(module.save_event(db, self.message_fixture(2, 100), "after"))
+        self.assertFalse(module.save_event(db, self.message_fixture(3, 101), "after"))
+        self.assertEqual(db.execute("SELECT sequence FROM messages ORDER BY id").fetchall(), [(100,), (101,)])
+
+    async def test_messages_without_upstream_sequence_are_scoped_and_promoted(self):
+        db = self.client.server.app["db"]
+        draft = self.message_fixture(sequence=None)
+        self.assertTrue(module.save_event(db, draft, "before"))
+        self.assertFalse(module.save_event(db, draft, "before"))
+        self.assertTrue(module.save_event(db, draft, "after"))
+        self.assertFalse(module.save_event(db, self.message_fixture(sequence=101), "after"))
+        self.assertFalse(module.save_event(db, draft, "after"))
+        self.assertEqual(db.execute("SELECT source_scope,sequence FROM messages ORDER BY id").fetchall(),
+                         [("before", None), ("after", 101)])
+
+    async def test_websocket_retries_busy_store_and_saves_following_message(self):
+        app = self.client.server.app
+        await self.wait_for(lambda: hasattr(self, "event_ws") and app["connected"])
+        await self.event_ws.send_json(["invalid event schema"])
+        await self.event_ws.send_json({**self.message_fixture(), "sender": []})
+        await self.wait_for(lambda: app["account"] == "100")
+        db = app["db"]
+        initial_wait = db.execute("PRAGMA busy_timeout").fetchone()[0]
+        db.execute("PRAGMA busy_timeout=0")
+        lock = sqlite3.connect(module.DATA / "messages.sqlite3")
+        attempts = 0
+        active = asyncio.Event()
+        original = module.persist_event
+
+        def watched(*args):
+            nonlocal attempts
+            attempts += 1
+            try:
+                return original(*args)
+            except sqlite3.OperationalError:
+                active.set()
+                raise
+
+        try:
+            lock.execute("BEGIN IMMEDIATE")
+            with mock.patch.object(module, "persist_event", watched):
+                await self.event_ws.send_json(self.message_fixture(2, 101))
+                await asyncio.wait_for(active.wait(), timeout=2)
+                self.assertIsNone(db.execute("SELECT id FROM messages WHERE sequence=101").fetchone())
+                lock.rollback()
+                await self.wait_for(lambda: db.execute("SELECT id FROM messages WHERE sequence=101").fetchone())
+                self.assertGreaterEqual(attempts, 2)
+        finally:
+            lock.close()
+            db.execute(f"PRAGMA busy_timeout={initial_wait}")
+        await self.event_ws.send_json(self.message_fixture(3, 102))
+        await self.wait_for(lambda: db.execute("SELECT id FROM messages WHERE sequence=102").fetchone())
+        self.assertFalse(app["worker"].done())
+        self.assertTrue(app["connected"])
+
+    async def test_failed_event_leaves_account_unchanged_and_worker_alive(self):
+        app = self.client.server.app
+        db = app["db"]
+        module.remember_account(app, "100")
+        db.execute("""CREATE TEMP TRIGGER broken_message BEFORE INSERT ON messages
+            WHEN NEW.account='101' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END""")
+        await self.wait_for(lambda: hasattr(self, "event_ws") and app["connected"])
+        await self.event_ws.send_json(self.message_fixture(account=101))
+        await self.wait_for(lambda: any("写入失败" in item["message"] for item in app["logs"]))
+        self.assertEqual(app["account"], "100")
+        self.assertEqual(db.execute("SELECT value FROM metadata WHERE key='account'").fetchone(), ("100",))
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM messages").fetchone(), (0,))
+        self.assertFalse(db.in_transaction)
+        await self.event_ws.send_json(self.message_fixture(account=102))
+        await self.wait_for(lambda: app["account"] == "102")
+        self.assertTrue(any("写入已恢复" in item["message"] for item in app["logs"]))
+        self.assertFalse(app["worker"].done())
+
+    async def test_legacy_rows_survive_event_scope_schema_upgrade(self):
+        app = self.client.server.app
+        app["db"].close()
+        with sqlite3.connect(module.DATA / "messages.sqlite3") as old:
+            old.execute("DROP INDEX messages_scoped_source")
+            old.execute("ALTER TABLE messages DROP COLUMN source_scope")
+            old.execute("""INSERT INTO messages
+                (event_key,account,kind,peer,sender,display_name,timestamp,segments,
+                 direction,source_message_id) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                ("100:private:200:seq:100", "100", "private", "200", "200", "Fixture", 123, "[]", "in", "1"))
+        app["db"] = db = module.database()
+        self.assertFalse(module.save_event(db, self.message_fixture(), "new"))
+        self.assertTrue(module.save_event(db, self.message_fixture(sequence=101), "new"))
+        self.assertEqual(db.execute("SELECT sequence,source_scope FROM messages ORDER BY id").fetchall(),
+                         [(100, None), (101, "new")])
+
+    async def test_reused_reply_id_refuses_ambiguous_target(self):
+        headers = {"X-CSRF-Token": await self.authenticate()}
+        db = self.client.server.app["db"]
+        self.assertTrue(module.save_event(db, self.message_fixture(42, 654, group=300), "earlier"))
+        self.assertTrue(module.save_event(db, self.message_fixture(42, 655, group=300), "later"))
+        response = await self.client.post("/api/conversations/group/300", headers=headers,
+                                          json={"reply_to": "42", "text": "test"})
+        self.assertEqual(response.status, 409)
+        self.assertFalse(hasattr(self, "sent_group"))
+
+    async def test_sent_message_is_not_reported_unsent_after_storage_failure(self):
+        headers = {"X-CSRF-Token": await self.authenticate()}
+        db = self.client.server.app["db"]
+        db.execute("""CREATE TEMP TRIGGER broken_message BEFORE INSERT ON messages
+            BEGIN SELECT RAISE(ABORT, 'fixture failure'); END""")
+        response = await self.client.post("/api/conversations/private/200", headers=headers, json={"text": "test"})
+        self.assertEqual(response.status, 200)
+        self.assertEqual(await response.json(), {"ok": True, "saved": False})
+        self.assertTrue(hasattr(self, "sent_private"))
+        self.assertFalse(db.in_transaction)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM messages").fetchone(), (0,))
+
     async def test_websocket_event_is_saved_and_survives_reopen(self):
         await self.authenticate()
         app = self.client.server.app
@@ -213,6 +353,29 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual(self.group_history_request["message_seq"], 987)
 
+    async def test_group_history_prefers_durable_sequence_and_rejects_other_group(self):
+        headers = {"X-CSRF-Token": await self.authenticate()}
+        db = self.client.server.app["db"]
+        previous = {**self.message_fixture(42, 654, group=300), "time": 120}
+        self.assertTrue(module.save_event(db, previous, "old"))
+        self.assertTrue(module.save_event(db, self.message_fixture(2, None, group=300), "new"))
+        response = await self.client.post("/api/conversations/group/300/history", headers=headers)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(self.group_history_request["message_seq"], 654)
+        self.assertFalse(hasattr(self, "get_msg_request"))
+        self.assertTrue(module.save_event(db, self.message_fixture(42, None, group=301), "new"))
+        response = await self.client.post("/api/conversations/group/301/history", headers=headers)
+        self.assertEqual(response.status, 409)
+        self.assertEqual(self.get_msg_request, {"message_id": 42})
+
+    async def test_history_ignores_cached_id_collision_with_different_sequence(self):
+        headers = {"X-CSRF-Token": await self.authenticate()}
+        db = self.client.server.app["db"]
+        self.assertTrue(module.save_event(db, self.message_fixture(1, 999)))
+        response = await self.client.post("/api/conversations/private/200/history", headers=headers)
+        self.assertEqual((await response.json())["added"], 1)
+        self.assertEqual(db.execute("SELECT sequence FROM messages ORDER BY id").fetchall(), [(999,), (7,)])
+
     async def test_live_and_history_messages_deduplicate_by_sequence(self):
         csrf = await self.authenticate()
         app = self.client.server.app
@@ -238,6 +401,11 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         items = (await (await self.client.get("/api/conversations/private/200")).json())["items"]
         self.assertEqual(items[0]["message"][0]["data"], {})
+        db = self.client.server.app["db"]
+        stored = db.execute("SELECT segments FROM messages WHERE id=?", (items[0]["id"],)).fetchone()[0]
+        self.assertEqual(json.loads(stored), [{"type": "image", "data": {}}])
+        self.assertEqual(db.execute("SELECT data FROM message_media WHERE message_id=?",
+                                    (items[0]["id"],)).fetchall(), [(png,)])
         image = await self.client.get(f"/api/messages/{items[0]['id']}/images/0")
         self.assertEqual(image.status, 200)
         self.assertEqual(await image.read(), png)

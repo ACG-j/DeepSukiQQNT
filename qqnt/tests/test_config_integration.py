@@ -2,7 +2,10 @@
 import json
 import pathlib
 import os
+import signal
+import socket
 import subprocess
+import time
 import sys
 import tempfile
 import unittest
@@ -11,6 +14,37 @@ EXE = sys.argv.pop(1)
 
 
 class ConfigIntegration(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX process signals")
+    def test_shutdown_does_not_miss_stop_requests(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("DEEPSUKI_")}
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            with self.subTest(signal=sig), tempfile.TemporaryDirectory() as temp:
+                with socket.socket() as sock:
+                    sock.bind(("127.0.0.1", 0))
+                    addr = sock.getsockname()
+                args = [str(pathlib.Path(EXE).resolve()), "--host", "127.0.0.1",
+                        "--http-port", str(addr[1]), "--no-ws", "--no-auto-login",
+                        "--defer-login", "--msf-host", "127.0.0.1"]
+                with subprocess.Popen(args, cwd=temp, env=env, stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL) as proc:
+                    try:
+                        deadline = time.monotonic() + 5
+                        while True:
+                            self.assertIsNone(proc.poll(), "exited before listening")
+                            try:
+                                with socket.create_connection(addr, timeout=.2):
+                                    break
+                            except OSError:
+                                if time.monotonic() >= deadline:
+                                    self.fail("server did not start")
+                                time.sleep(.02)
+                        proc.send_signal(sig)
+                        proc.send_signal(sig)
+                        self.assertEqual(proc.wait(timeout=4), 0)
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+
     def test_template_and_validation(self):
         with tempfile.TemporaryDirectory() as temp:
             env = dict(os.environ)

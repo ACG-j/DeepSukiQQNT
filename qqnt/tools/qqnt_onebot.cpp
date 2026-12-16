@@ -19,7 +19,6 @@
 #include <array>
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <csignal>
 #include <cstdint>
 #include <cstdlib>
@@ -29,11 +28,11 @@
 #include <fstream>
 #include <future>
 #include <iostream>
-#include <mutex>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -53,18 +52,17 @@ namespace {
 
 using namespace deepsuki::qqnt;
 
-std::mutex gStopMutex;
-std::condition_variable gStopCv;
-std::atomic<bool> gStopRequested{false};
+// The handler must never lock or call condition_variable/atomic::notify.
+// atomic_flag is guaranteed lock-free. A persistent flag also covers a stop
+// that arrives during startup, before the main thread begins waiting.
+constinit std::atomic_flag gStopRequested{};
 std::atomic<int> gExitCode{0};
 
 void requestStop(int exitCode = 0) {
     if (exitCode != 0) {
         gExitCode.store(exitCode);
     }
-    if (!gStopRequested.exchange(true)) {
-        gStopCv.notify_all();
-    }
+    gStopRequested.test_and_set();
 }
 
 #ifdef _WIN32
@@ -81,8 +79,8 @@ BOOL WINAPI consoleCtrlHandler(DWORD ctrlType) {
     }
 }
 #else
-void posixSignalHandler(int) {
-    requestStop(0);
+void posixSignalHandler(int) noexcept {
+    gStopRequested.test_and_set();
 }
 #endif
 
@@ -845,7 +843,7 @@ int main(int argc, char** argv) {
 
     runtime::BotClientCallbacks cbs;
     cbs.onQrCode = [&opt, qrStyle](std::vector<std::uint8_t> pngImage, std::string qrUrl) {
-        if (gStopRequested.load()) {
+        if (gStopRequested.test()) {
             return;
         }
         // Security: never print or log qrUrl or QR signature strings.
@@ -862,7 +860,7 @@ int main(int argc, char** argv) {
     };
 
     cbs.onStateChanged = [&opt, managementLog](session::QrLoginState state) {
-        if (gStopRequested.load()) {
+        if (gStopRequested.test()) {
             return;
         }
         switch (state) {
@@ -922,7 +920,7 @@ int main(int argc, char** argv) {
         removeQrFileIfNeeded(opt.qrFile, opt.keepQr);
         logging::console().error("login",
             "Failed (code=" + std::to_string(retcode) + "): " + message);
-        if (gStopRequested.load()) {
+        if (gStopRequested.test()) {
             return;
         }
         const bool isExpired = (botSession->state() == session::QrLoginState::Expired ||
@@ -939,7 +937,7 @@ int main(int argc, char** argv) {
     };
 
     cbs.onOnline = [&opt, &botSession, &botClient, &refreshCount, &fastLogin, managementLog]() {
-        if (gStopRequested.load()) {
+        if (gStopRequested.test()) {
             return;
         }
         fastLogin.store(false);
@@ -1093,18 +1091,19 @@ int main(int argc, char** argv) {
         logging::console().info("onebot", "Press Ctrl+C to stop.");
     }
 
-    if (restored.has_value() && restored->canFastLogin()) {
+    if (!gStopRequested.test() && restored.has_value() && restored->canFastLogin()) {
         fastLogin.store(true);
         botSession->startWithCredentials(
             restored->uin, restored->uid, restored->a2, restored->d2, restored->d2Key);
         restored.reset();
-    } else if (!opt.deferLogin) {
+    } else if (!gStopRequested.test() && !opt.deferLogin) {
         botSession->startQrLogin();
     }
 
-    {
-        std::unique_lock lock(gStopMutex);
-        gStopCv.wait(lock, [] { return gStopRequested.load(); });
+    // Bound the delay without relying on a non-signal-safe wake-up, or
+    // losing a notification between checking a predicate and blocking.
+    while (!gStopRequested.test()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{100});
     }
 
     logging::console().warn("shutdown", "Stopping OneBot 11 server and logging out...");

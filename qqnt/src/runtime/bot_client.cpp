@@ -418,8 +418,10 @@ std::optional<int64_t> MessageIdStore::findIdBySeq(
     return std::nullopt;
 }
 
-struct BotClient::Impl {
-    BotClient* owner{nullptr};
+struct BotClient::Impl : std::enable_shared_from_this<Impl> {
+    // A listener may release the last BotClient while an event is in progress.
+    // Work from the pinned Impl, never a borrowed pointer back to the facade.
+    std::atomic<bool> closing{false};
     std::shared_ptr<session::BotSession> session;
     ContactCache contacts;
     MessageIdStore messageStore;
@@ -438,8 +440,27 @@ struct BotClient::Impl {
     Impl(std::shared_ptr<session::BotSession> s, size_t maxMessageHistory)
         : session(std::move(s)), messageStore(maxMessageHistory) {}
 
+    void sendGroupMessage(
+        uint64_t groupUin,
+        std::vector<protocol::MessageSegment> segments,
+        std::function<void(std::expected<SentMessageInfo, std::string>)> callback);
+    void sendPrivateMessage(
+        uint64_t userUin,
+        std::vector<protocol::MessageSegment> segments,
+        std::function<void(std::expected<SentMessageInfo, std::string>)> callback);
+    void fetchFriends(
+        bool forceRefresh,
+        std::function<void(std::expected<std::vector<protocol::BotFriend>, std::string>)> callback);
+    void fetchGroupMembers(
+        uint64_t groupUin,
+        bool forceRefresh,
+        std::function<void(std::expected<std::vector<protocol::BotGroupMember>, std::string>)> callback);
+    void fetchRKeys(
+        std::function<void(std::expected<std::vector<protocol::RKeyEntry>, std::string>)> callback);
+    void rememberRKeys(std::vector<protocol::RKeyEntry> keys);
+
     void replySuki(const protocol::BotMessage& message) {
-        if (!owner || !session || !session->isOnline()) {
+        if (closing.load() || !session || !session->isOnline()) {
             return;
         }
         const auto elapsed = onlineSince
@@ -454,13 +475,13 @@ struct BotClient::Impl {
             protocol::MessageSegment::makeText(std::move(text))};
         if (message.chatType == protocol::ChatType::Group) {
             if (message.peerUin != 0) {
-                owner->sendGroupMessage(message.peerUin, std::move(segments), {});
+                sendGroupMessage(message.peerUin, std::move(segments), {});
             }
             return;
         }
         const uint64_t peer = message.peerUin != 0 ? message.peerUin : message.senderUin;
         if (peer != 0 && peer != session->uin()) {
-            owner->sendPrivateMessage(peer, std::move(segments), {});
+            sendPrivateMessage(peer, std::move(segments), {});
         }
     }
 
@@ -478,6 +499,7 @@ struct BotClient::Impl {
     void handlePushPacket(codec::SsoResponse packet) {
         if (packet.command != "trpc.msg.olpush.OlPushService.MsgPush") {
             for (const auto& cb : snapshotListeners()) {
+                if (closing.load()) return;
                 if (cb.onOtherPushPacket) {
                     cb.onOtherPushPacket(packet);
                 }
@@ -512,6 +534,7 @@ struct BotClient::Impl {
                 return;
             }
             for (const auto& cb : snapshotListeners()) {
+                if (closing.load()) return;
                 if (cb.onMessage) {
                     cb.onMessage(*msg, msgId);
                 }
@@ -526,6 +549,7 @@ struct BotClient::Impl {
             std::holds_alternative<protocol::GroupInviteNotice>(*parsed);
 
         for (const auto& cb : snapshotListeners()) {
+            if (closing.load()) return;
             if (isRequest) {
                 if (cb.onRequest) {
                     cb.onRequest(*parsed);
@@ -621,7 +645,6 @@ BotClient::BotClient(
     std::shared_ptr<session::BotSession> session,
     size_t maxMessageHistory)
     : impl_(std::make_shared<Impl>(std::move(session), maxMessageHistory)) {
-    impl_->owner = this;
     if (!impl_->session) {
         return;
     }
@@ -631,6 +654,7 @@ BotClient::BotClient(
     sessionCallbacks.onQrCode = [weakImpl](std::vector<uint8_t> png, std::string url) {
         if (auto impl = weakImpl.lock()) {
             for (const auto& cb : impl->snapshotListeners()) {
+                if (impl->closing.load()) return;
                 if (cb.onQrCode) {
                     cb.onQrCode(png, url);
                 }
@@ -640,6 +664,7 @@ BotClient::BotClient(
     sessionCallbacks.onStateChanged = [weakImpl](session::QrLoginState state) {
         if (auto impl = weakImpl.lock()) {
             for (const auto& cb : impl->snapshotListeners()) {
+                if (impl->closing.load()) return;
                 if (cb.onStateChanged) {
                     cb.onStateChanged(state);
                 }
@@ -649,6 +674,7 @@ BotClient::BotClient(
     sessionCallbacks.onLoginResult = [weakImpl](bool ok, int rc, std::string msg) {
         if (auto impl = weakImpl.lock()) {
             for (const auto& cb : impl->snapshotListeners()) {
+                if (impl->closing.load()) return;
                 if (cb.onLoginResult) {
                     cb.onLoginResult(ok, rc, msg);
                 }
@@ -662,14 +688,15 @@ BotClient::BotClient(
                 impl->contacts.learnIdentity(impl->session->uin(), impl->session->uid());
             }
             for (const auto& cb : impl->snapshotListeners()) {
+                if (impl->closing.load()) return;
                 if (cb.onOnline) {
                     cb.onOnline();
                 }
             }
-            if (impl->owner) {
-                impl->owner->fetchRKeys([weakImpl](auto res) {
-                    if (auto current = weakImpl.lock(); current && current->owner && res.has_value()) {
-                        current->owner->rememberRKeys(std::move(*res));
+            if (!impl->closing.load()) {
+                impl->fetchRKeys([weakImpl](auto res) {
+                    if (auto current = weakImpl.lock(); current && !current->closing.load() && res.has_value()) {
+                        current->rememberRKeys(std::move(*res));
                     }
                 });
             }
@@ -679,6 +706,7 @@ BotClient::BotClient(
         if (auto impl = weakImpl.lock()) {
             impl->onlineSince.reset();
             for (const auto& cb : impl->snapshotListeners()) {
+                if (impl->closing.load()) return;
                 if (cb.onOffline) {
                     cb.onOffline(reason, title, msg);
                 }
@@ -688,6 +716,7 @@ BotClient::BotClient(
     sessionCallbacks.onReconnect = [weakImpl](unsigned attempt, std::chrono::milliseconds delay, std::string reason) {
         if (auto impl = weakImpl.lock()) {
             for (const auto& cb : impl->snapshotListeners()) {
+                if (impl->closing.load()) return;
                 if (cb.onReconnect) {
                     cb.onReconnect(attempt, delay, reason);
                 }
@@ -697,12 +726,13 @@ BotClient::BotClient(
     sessionCallbacks.onDiagnostic = [weakImpl](std::string level, std::string message) {
         if (auto impl = weakImpl.lock()) {
             for (const auto& cb : impl->snapshotListeners()) {
+                if (impl->closing.load()) return;
                 if (cb.onDiagnostic) cb.onDiagnostic(level, message);
             }
         }
     };
     sessionCallbacks.onPushPacket = [weakImpl](codec::SsoResponse packet) {
-        if (auto impl = weakImpl.lock()) {
+        if (auto impl = weakImpl.lock(); impl && !impl->closing.load()) {
             impl->handlePushPacket(std::move(packet));
         }
     };
@@ -711,7 +741,8 @@ BotClient::BotClient(
 }
 
 BotClient::~BotClient() {
-    if (impl_ && impl_->session) {
+    impl_->closing.store(true);
+    if (impl_->session) {
         impl_->session->setCallbacks(session::BotSessionCallbacks{});
     }
 }
@@ -751,7 +782,14 @@ void BotClient::sendGroupMessage(
     uint64_t groupUin,
     std::vector<protocol::MessageSegment> segments,
     std::function<void(std::expected<SentMessageInfo, std::string>)> callback) {
-    if (!impl_->session || !impl_->session->isOnline()) {
+    impl_->sendGroupMessage(groupUin, std::move(segments), std::move(callback));
+}
+
+void BotClient::Impl::sendGroupMessage(
+    uint64_t groupUin,
+    std::vector<protocol::MessageSegment> segments,
+    std::function<void(std::expected<SentMessageInfo, std::string>)> callback) {
+    if (!session || !session->isOnline()) {
         if (callback) {
             callback(std::unexpected(std::string("BotSession is not online")));
         }
@@ -790,13 +828,13 @@ void BotClient::sendGroupMessage(
         return anyMissing;
     };
 
-    std::weak_ptr<Impl> weakImpl = impl_;
+    std::weak_ptr<Impl> weakImpl = weak_from_this();
     auto performSend = std::make_shared<std::function<void(std::vector<protocol::MessageSegment>, bool)>>();
     const std::weak_ptr<std::function<void(std::vector<protocol::MessageSegment>, bool)>> weakSend = performSend;
     *performSend = [weakImpl, groupUin, callback, weakSend](
                        std::vector<protocol::MessageSegment> readySegs, bool prepared) mutable {
         auto impl = weakImpl.lock();
-        if (!impl || !impl->session || !impl->session->isOnline()) {
+        if (!impl || impl->closing.load() || !impl->session || !impl->session->isOnline()) {
             if (callback) {
                 callback(std::unexpected(std::string("BotSession is not online")));
             }
@@ -909,8 +947,8 @@ void BotClient::sendGroupMessage(
             });
     };
 
-    const bool missingUids = fillSegmentUids(*impl_, segments);
-    if (missingUids && !impl_->contacts.hasGroupMembers(groupUin)) {
+    const bool missingUids = fillSegmentUids(*this, segments);
+    if (missingUids && !contacts.hasGroupMembers(groupUin)) {
         fetchGroupMembers(
             groupUin,
             false,
@@ -931,7 +969,14 @@ void BotClient::sendPrivateMessage(
     uint64_t userUin,
     std::vector<protocol::MessageSegment> segments,
     std::function<void(std::expected<SentMessageInfo, std::string>)> callback) {
-    if (!impl_->session || !impl_->session->isOnline()) {
+    impl_->sendPrivateMessage(userUin, std::move(segments), std::move(callback));
+}
+
+void BotClient::Impl::sendPrivateMessage(
+    uint64_t userUin,
+    std::vector<protocol::MessageSegment> segments,
+    std::function<void(std::expected<SentMessageInfo, std::string>)> callback) {
+    if (!session || !session->isOnline()) {
         if (callback) {
             callback(std::unexpected(std::string("BotSession is not online")));
         }
@@ -945,7 +990,7 @@ void BotClient::sendPrivateMessage(
         return impl.contacts.resolveUid(uin);
     };
 
-    std::weak_ptr<Impl> weakImpl = impl_;
+    std::weak_ptr<Impl> weakImpl = weak_from_this();
     auto performSend = std::make_shared<std::function<void(std::string, std::vector<protocol::MessageSegment>, bool)>>();
     const std::weak_ptr<std::function<void(std::string, std::vector<protocol::MessageSegment>, bool)>> weakSend = performSend;
     *performSend = [weakImpl, userUin, callback, weakSend](
@@ -953,7 +998,7 @@ void BotClient::sendPrivateMessage(
                        std::vector<protocol::MessageSegment> readySegs,
                        bool prepared) mutable {
         auto impl = weakImpl.lock();
-        if (!impl || !impl->session || !impl->session->isOnline()) {
+        if (!impl || impl->closing.load() || !impl->session || !impl->session->isOnline()) {
             if (callback) {
                 callback(std::unexpected(std::string("BotSession is not online")));
             }
@@ -1077,7 +1122,7 @@ void BotClient::sendPrivateMessage(
             });
     };
 
-    std::string cachedUid = resolvePeerUid(*impl_, userUin);
+    std::string cachedUid = resolvePeerUid(*this, userUin);
     if (!cachedUid.empty()) {
         (*performSend)(std::move(cachedUid), std::move(segments), false);
         return;
@@ -1295,9 +1340,15 @@ void BotClient::getRoamHistory(
 void BotClient::fetchFriends(
     bool forceRefresh,
     std::function<void(std::expected<std::vector<protocol::BotFriend>, std::string>)> callback) {
-    if (!forceRefresh && impl_->contacts.hasFriends()) {
+    impl_->fetchFriends(forceRefresh, std::move(callback));
+}
+
+void BotClient::Impl::fetchFriends(
+    bool forceRefresh,
+    std::function<void(std::expected<std::vector<protocol::BotFriend>, std::string>)> callback) {
+    if (!forceRefresh && contacts.hasFriends()) {
         if (callback) {
-            callback(impl_->contacts.friends());
+            callback(contacts.friends());
         }
         return;
     }
@@ -1310,13 +1361,13 @@ void BotClient::fetchFriends(
     auto pageState = std::make_shared<PageState>();
     auto fetchPage = std::make_shared<std::function<void(std::vector<uint8_t>)>>();
     const std::weak_ptr<std::function<void(std::vector<uint8_t>)>> weakPage = fetchPage;
-    std::weak_ptr<Impl> weakImpl = impl_;
+    std::weak_ptr<Impl> weakImpl = weak_from_this();
 
     *fetchPage = [weakImpl, pageState, weakPage, callback = std::move(callback)](
                      std::vector<uint8_t> cookie) mutable {
         auto impl = weakImpl.lock();
         auto fetchPage = weakPage.lock();
-        if (!impl || !fetchPage) return;
+        if (!impl || impl->closing.load() || !fetchPage) return;
         dispatchTypedSso(
             impl->session,
             "OidbSvcTrpcTcp.0xfd4_1",
@@ -1385,9 +1436,16 @@ void BotClient::fetchGroupMembers(
     uint64_t groupUin,
     bool forceRefresh,
     std::function<void(std::expected<std::vector<protocol::BotGroupMember>, std::string>)> callback) {
-    if (!forceRefresh && impl_->contacts.hasGroupMembers(groupUin)) {
+    impl_->fetchGroupMembers(groupUin, forceRefresh, std::move(callback));
+}
+
+void BotClient::Impl::fetchGroupMembers(
+    uint64_t groupUin,
+    bool forceRefresh,
+    std::function<void(std::expected<std::vector<protocol::BotGroupMember>, std::string>)> callback) {
+    if (!forceRefresh && contacts.hasGroupMembers(groupUin)) {
         if (callback) {
-            callback(impl_->contacts.groupMembers(groupUin));
+            callback(contacts.groupMembers(groupUin));
         }
         return;
     }
@@ -1399,13 +1457,13 @@ void BotClient::fetchGroupMembers(
     auto pageState = std::make_shared<PageState>();
     auto fetchPage = std::make_shared<std::function<void(std::vector<uint8_t>)>>();
     const std::weak_ptr<std::function<void(std::vector<uint8_t>)>> weakPage = fetchPage;
-    std::weak_ptr<Impl> weakImpl = impl_;
+    std::weak_ptr<Impl> weakImpl = weak_from_this();
 
     *fetchPage = [weakImpl, groupUin, pageState, weakPage, callback = std::move(callback)](
                      std::vector<uint8_t> cookie) mutable {
         auto impl = weakImpl.lock();
         auto fetchPage = weakPage.lock();
-        if (!impl || !fetchPage) return;
+        if (!impl || impl->closing.load() || !fetchPage) return;
         dispatchTypedSso(
             impl->session,
             "OidbSvcTrpcTcp.0xfe7_3",
@@ -1944,8 +2002,13 @@ void BotClient::recallNudge(
 
 void BotClient::fetchRKeys(
     std::function<void(std::expected<std::vector<protocol::RKeyEntry>, std::string>)> callback) {
+    impl_->fetchRKeys(std::move(callback));
+}
+
+void BotClient::Impl::fetchRKeys(
+    std::function<void(std::expected<std::vector<protocol::RKeyEntry>, std::string>)> callback) {
     dispatchTypedSso(
-        impl_->session,
+        session,
         "OidbSvcTrpcTcp.0x9067_202",
         protocol::buildFetchRKeyOidb(),
         protocol::parseFetchRKeyOidb,
@@ -1953,6 +2016,10 @@ void BotClient::fetchRKeys(
 }
 
 void BotClient::rememberRKeys(std::vector<protocol::RKeyEntry> keys) {
+    impl_->rememberRKeys(std::move(keys));
+}
+
+void BotClient::Impl::rememberRKeys(std::vector<protocol::RKeyEntry> keys) {
     std::string groupKey;
     std::string privateKey;
     std::uint64_t ttl = 0;
@@ -1971,15 +2038,15 @@ void BotClient::rememberRKeys(std::vector<protocol::RKeyEntry> keys) {
             groupKey = key.rkey;
         }
     }
-    std::lock_guard lock(impl_->rkeyMutex);
+    std::lock_guard lock(rkeyMutex);
     if (!groupKey.empty()) {
-        impl_->groupRKey = std::move(groupKey);
+        groupRKey = std::move(groupKey);
     }
     if (!privateKey.empty()) {
-        impl_->privateRKey = std::move(privateKey);
+        privateRKey = std::move(privateKey);
     }
-    impl_->rkeyFetched = std::chrono::steady_clock::now();
-    impl_->rkeyTtl = std::chrono::seconds{ttl == 0 ? 600 : ttl};
+    rkeyFetched = std::chrono::steady_clock::now();
+    rkeyTtl = std::chrono::seconds{ttl == 0 ? 600 : ttl};
 }
 
 bool BotClient::hasFreshRKeys() const {

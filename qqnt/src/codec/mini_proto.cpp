@@ -83,49 +83,49 @@ void ProtoWriter::stringFieldAlways(std::uint32_t field, std::string_view s) {
 }
 
 bool ProtoReader::nextField(std::uint32_t& field, std::uint32_t& wireType) {
+    if (failed_ || done()) return false;
+    constexpr std::uint64_t kMaxFieldNumber = (1ULL << 29) - 1;
+    const auto start = pos_;
     std::uint64_t key = 0;
-    std::uint64_t tmp = 0;
-    std::size_t start = pos_;
-    std::size_t shift = 0;
-    while (pos_ < data_.size()) {
-        std::uint8_t b = data_[pos_++];
-        tmp |= static_cast<std::uint64_t>(b & 0x7F) << shift;
-        if ((b & 0x80) == 0) {
-            key = tmp;
-            field = static_cast<std::uint32_t>(key >> 3);
-            wireType = static_cast<std::uint32_t>(key & 7);
-            return field != 0;
-        }
-        shift += 7;
-        if (shift > 63) {
-            break;
-        }
+    if (!readVarint(key) || (key >> 3) == 0 || (key >> 3) > kMaxFieldNumber) {
+        pos_ = start;
+        return reject();
     }
-    pos_ = start;
-    return false;
+    field = static_cast<std::uint32_t>(key >> 3);
+    wireType = static_cast<std::uint32_t>(key & 7);
+    return true;
 }
 
 bool ProtoReader::readVarint(std::uint64_t& value) {
-    value = 0;
-    std::size_t shift = 0;
-    while (pos_ < data_.size()) {
-        std::uint8_t b = data_[pos_++];
-        value |= static_cast<std::uint64_t>(b & 0x7F) << shift;
-        if ((b & 0x80) == 0) {
+    if (failed_) return false;
+    auto cursor = pos_;
+    std::uint64_t decoded = 0;
+    for (unsigned shift = 0; shift <= 63 && cursor < data_.size(); shift += 7) {
+#if defined(__cpp_lib_span) && __cpp_lib_span >= 202311L
+        // Keep the loop's length check in both dialects; malformed input
+        // returns false, never an exception. at() reinforces the invariant.
+        const auto byte = data_.at(cursor++);
+#else
+        const auto byte = data_[cursor++];
+#endif
+        // The tenth octet has room for only one value bit and no continuation.
+        if (shift == 63 && byte > 1) return reject();
+        decoded |= static_cast<std::uint64_t>(byte & 0x7F) << shift;
+        if ((byte & 0x80) == 0) {
+            value = decoded;
+            pos_ = cursor;
             return true;
         }
-        shift += 7;
-        if (shift > 63) {
-            return false;
-        }
     }
-    return false;
+    return reject();
 }
 
 bool ProtoReader::readBytes(std::span<const std::uint8_t>& out) {
+    const auto start = pos_;
     std::uint64_t len = 0;
     if (!readVarint(len) || len > data_.size() - pos_) {
-        return false;
+        pos_ = start;
+        return reject();
     }
     out = data_.subspan(pos_, static_cast<std::size_t>(len));
     pos_ += static_cast<std::size_t>(len);
@@ -183,7 +183,7 @@ bool ProtoReader::readI64(std::int64_t& out) {
 }
 
 bool ProtoReader::readFixed32(std::uint32_t& out) {
-    if (data_.size() - pos_ < 4) return false;
+    if (failed_ || data_.size() - pos_ < 4) return reject();
     out = static_cast<std::uint32_t>(data_[pos_]) |
           (static_cast<std::uint32_t>(data_[pos_ + 1]) << 8) |
           (static_cast<std::uint32_t>(data_[pos_ + 2]) << 16) |
@@ -193,7 +193,7 @@ bool ProtoReader::readFixed32(std::uint32_t& out) {
 }
 
 bool ProtoReader::readFixed64(std::uint64_t& out) {
-    if (data_.size() - pos_ < 8) return false;
+    if (failed_ || data_.size() - pos_ < 8) return reject();
     out = 0;
     for (int i = 0; i < 8; ++i) {
         out |= static_cast<std::uint64_t>(data_[pos_ + static_cast<std::size_t>(i)]) << (i * 8);
@@ -203,6 +203,7 @@ bool ProtoReader::readFixed64(std::uint64_t& out) {
 }
 
 bool ProtoReader::skipField(std::uint32_t wireType) {
+    if (failed_) return false;
     switch (wireType) {
         case 0: {
             std::uint64_t ignored = 0;
@@ -210,7 +211,7 @@ bool ProtoReader::skipField(std::uint32_t wireType) {
         }
         case 1: {
             if (data_.size() - pos_ < 8) {
-                return false;
+                return reject();
             }
             pos_ += 8;
             return true;
@@ -221,13 +222,13 @@ bool ProtoReader::skipField(std::uint32_t wireType) {
         }
         case 5: {
             if (data_.size() - pos_ < 4) {
-                return false;
+                return reject();
             }
             pos_ += 4;
             return true;
         }
         default:
-            return false;
+            return reject();
     }
 }
 
