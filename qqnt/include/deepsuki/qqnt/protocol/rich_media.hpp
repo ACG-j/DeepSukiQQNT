@@ -94,19 +94,14 @@ struct RKeyEntry {
 [[nodiscard]] std::expected<RichUploadResponse, std::string> parseRichUploadOidb(
     std::span<const std::uint8_t> oidbPayload);
 
-// Download scene matches the NT client: c2c target is the bot's own uid, and the
-// group field is present with uin 0. The file is identified by the index node.
+// Use the group from the message or the bot's own UID for a private image.
+// indexNode is the original serialized descriptor from MsgInfoBody.
 [[nodiscard]] std::vector<std::uint8_t> buildRichDownloadOidb(
     RichMediaKind kind,
     bool isGroup,
+    std::uint64_t groupUin,
     std::string_view selfUid,
-    std::string_view fileUuid,
-    std::string_view md5Hex,
-    std::string_view sha1Hex,
-    std::string_view fileName,
-    std::uint32_t fileSize,
-    std::uint32_t storeId,
-    std::uint32_t subType);
+    std::span<const std::uint8_t> indexNode);
 
 [[nodiscard]] std::expected<DownloadUrl, std::string> parseRichDownloadOidb(
     std::span<const std::uint8_t> oidbPayload);

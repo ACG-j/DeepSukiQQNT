@@ -485,7 +485,7 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
                             return;
                         }
                         parseProtoLoop(bodySpan, [&](ProtoReader& br, uint32_t bf, ProtoWireType bwt) {
-                            if (bf == 1 && bwt == Wire::LengthDelimited) {
+                            if (bf == 1 && bwt == Wire::LengthDelimited && seg.ntv2IndexNode.empty()) {
                                 std::span<const uint8_t> idxSpan;
                                 if (!br.readBytes(idxSpan)) {
                                     return;
@@ -523,6 +523,9 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
                                         (void)ir.skipField(iwt);
                                     }
                                 });
+                                if (!seg.fileId.empty()) {
+                                    seg.ntv2IndexNode.assign(idxSpan.begin(), idxSpan.end());
+                                }
                             } else if (bf == 2 && bwt == Wire::LengthDelimited) {
                                 std::span<const uint8_t> picSpan;
                                 if (!br.readBytes(picSpan)) {
@@ -587,6 +590,7 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
 void mergeImageSegment(MessageSegment& dst, const MessageSegment& ntv2) {
     if (!ntv2.fileId.empty()) {
         dst.fileId = ntv2.fileId;
+        dst.ntv2IndexNode = ntv2.ntv2IndexNode;
     }
     if (!ntv2.fileName.empty()) {
         dst.fileName = ntv2.fileName;

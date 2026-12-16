@@ -625,73 +625,28 @@ std::expected<RichUploadResponse, std::string> parseRichUploadOidb(std::span<con
 std::vector<std::uint8_t> buildRichDownloadOidb(
     RichMediaKind kind,
     bool isGroup,
+    std::uint64_t groupUin,
     std::string_view selfUid,
-    std::string_view fileUuid,
-    std::string_view md5Hex,
-    std::string_view sha1Hex,
-    std::string_view fileName,
-    std::uint32_t fileSize,
-    std::uint32_t storeId,
-    std::uint32_t subType) {
+    std::span<const std::uint8_t> indexNode) {
     ProtoWriter body;
     body.nestedField(
         1,
-        [&](ProtoWriter& head) {
-            head.nestedField(
-                1,
-                [](ProtoWriter& common) {
-                    common.varintField(1, 1);
-                    common.varintField(2, 200);
-                },
-                true);
-            head.nestedField(
-                2,
-                [&](ProtoWriter& scene) {
-                    scene.varintField(101, 2);
-                    scene.varintField(102, static_cast<std::uint32_t>(kind));
-                    scene.varintField(200, isGroup ? 2U : 1U);
-                    if (isGroup) {
-                        scene.nestedField(202, [](ProtoWriter&) {}, true);
-                    } else {
-                        scene.nestedField(
-                            201,
-                            [&](ProtoWriter& c2c) {
-                                c2c.varintField(1, 2);
-                                c2c.stringField(2, selfUid);
-                            },
-                            true);
-                    }
-                },
-                true);
-            head.nestedField(
-                3,
-                [](ProtoWriter& client) { client.varintField(1, 2); },
-                true);
-        },
+        [&](ProtoWriter& head) { writeScene(head, kind, isGroup, groupUin, selfUid, 200); },
         true);
     body.nestedField(
         3,
         [&](ProtoWriter& download) {
-            download.nestedField(
-                1,
-                [&](ProtoWriter& node) {
-                    node.nestedField(
-                        1,
-                        [&](ProtoWriter& info) {
-                            info.varintFieldIfNonZero(1, fileSize);
-                            info.stringField(2, md5Hex);
-                            info.stringField(3, sha1Hex);
-                            info.stringField(4, fileName);
-                        },
-                        true);
-                    node.stringField(2, fileUuid);
-                    node.varintField(3, storeId == 0 ? 1U : storeId);
-                    node.varintFieldIfNonZero(6, subType);
-                },
-                true);
+            download.bytesField(1, indexNode);
+            download.nestedField(2, [&](ProtoWriter& ext) {
+                // The image download request carries an empty VideoDownloadExt.
+                if (kind == RichMediaKind::Image) {
+                    ext.nestedField(2, [](ProtoWriter&) {}, true);
+                }
+            }, true);
         },
         true);
-    return encodeOidb(richDownloadCommand(kind, isGroup), 200, body.data());
+    // The OIDB envelope uses the UID form of the rich-media service.
+    return encodeOidb(richDownloadCommand(kind, isGroup), 200, body.data(), 1);
 }
 
 std::vector<std::uint8_t> buildFetchRKeyOidb() {
