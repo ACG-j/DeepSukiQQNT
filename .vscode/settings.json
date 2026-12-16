@@ -1,0 +1,7 @@
+{
+  "files.associations": {
+    "build.mcpp": "cpp"
+  },
+  "mcppls.buildTool": "offline",
+  "mcppls.buildDiscovery.askBeforeDownload": false
+}

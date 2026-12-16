@@ -1,0 +1,39 @@
+import std;
+import mcpp;
+
+int main() {
+    // This uses host-installed libraries, not a cross-compilation sysroot.
+    mcpp::rerun_if_env_changed("DEEPSUKI_MCPP_PREFIX");
+    if (std::string_view(mcpp::target_os()) != "linux" ||
+        std::string_view(mcpp::target_env()) != "gnu" ||
+        std::string_view(mcpp::target_arch()) != "x86_64") {
+        mcpp::warning("The DeepSuki mcpp workflow supports native x86-64 Linux only; use CMake otherwise.");
+        return 0;
+    }
+    if (const auto* prefix = std::getenv("DEEPSUKI_MCPP_PREFIX"); prefix && *prefix) {
+        const std::filesystem::path root(prefix);
+        mcpp::include_dir((root / "include").string().c_str());
+        for (const auto* lib : {"lib", "lib64"}) {
+            const auto dir = (root / lib).string();
+            mcpp::link_search(dir.c_str());
+            mcpp::runtime_search_dir(dir.c_str());
+        }
+    }
+    mcpp::include_dir_after("/usr/local/include");
+    mcpp::include_dir_after("/usr/include");
+    mcpp::include_dir_after("/usr/include/x86_64-linux-gnu");
+    for (const auto* dir : {"/usr/local/lib", "/usr/lib/x86_64-linux-gnu", "/usr/lib64", "/usr/lib"}) {
+        mcpp::link_search(dir);
+        // The private loader needs the distro libraries; this is not a plugin directory.
+        mcpp::link_flag((std::string("-Wl,-rpath,") + dir).c_str());
+    }
+    if (mcpp::has_feature("catch2")) {
+        mcpp::link_lib("Catch2Main");
+        mcpp::link_lib("Catch2");
+    }
+    for (const auto* library : {"trantor", "ssl", "crypto", "cares", "z"}) {
+        mcpp::link_lib(library);
+    }
+    mcpp::cxxflag("-pthread");
+    mcpp::link_flag("-pthread");
+}

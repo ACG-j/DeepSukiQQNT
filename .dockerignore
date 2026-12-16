@@ -1,5 +1,7 @@
 .git
 build
+/target
+/.mcpp
 out
 data
 logs
