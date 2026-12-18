@@ -75,7 +75,7 @@
 - [ ] `tests/test_onebot11_server.cpp`（1085）：分开传输、动作和事件测试。
 - [ ] `tests/test_messaging_and_contacts.cpp`（839）：分开消息和联系人场景。
 - [ ] `tests/test_wtlogin.cpp`（688）：按消息类型和解析边界分组。
-- [ ] `tests/test_media_stack.cpp`（649）：分开媒体编码、资源准备与上传场景。
+- [x] `tests/test_media_stack.cpp` 从 649 行降到 318 行（本批最大），保留媒体编码和图片转发。资源加载、Highway 上传、Qzone、社交命令各自独立，存储往返归入 `test_credentials.cpp`。以 `4333abe` 为基线，26 个测试体逐字保留且各出现一次；两套 Catch2 可执行文件拆前、拆后 `--list-tests --verbosity quiet` 排序结果相同（112 项）。Linux x86-64 mcpp 111 通过，CMake C++23 CTest 115 通过，各跳过 1 项外部服务。
 
 ## 5. 按收益使用 C++26
 

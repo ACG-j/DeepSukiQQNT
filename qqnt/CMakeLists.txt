@@ -147,6 +147,10 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_sign.cpp
         tests/test_wtlogin.cpp
         tests/test_media_stack.cpp
+        tests/test_resource_loader.cpp
+        tests/test_highway.cpp
+        tests/test_qzone.cpp
+        tests/test_social_ops.cpp
     )
     target_link_libraries(deepsuki_qqnt_tests PRIVATE DeepSuki::QQNT Catch2::Catch2WithMain)
     target_include_directories(deepsuki_qqnt_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
