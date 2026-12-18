@@ -50,6 +50,7 @@ int main() {
     const bool windows = os == "windows";
     const bool native = std::string_view(mcpp::host()) == mcpp::target();
 
+    mcpp::define("DEEPSUKI_QQNT_MODULES");
     mcpp::rerun_if_env_changed("DEEPSUKI_MCPP_PREFIX");
     const auto* prefixes = std::getenv("DEEPSUKI_MCPP_PREFIX");
     std::vector<std::filesystem::path> library_dirs;

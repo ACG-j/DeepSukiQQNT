@@ -75,8 +75,10 @@ add_library(DeepSuki::QQNT ALIAS deepsuki_qqnt)
 
 if(DEEPSUKI_QQNT_MODULES)
     target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
-        BASE_DIRS src
-        FILES src/qqnt.cppm)
+        BASE_DIRS src include
+        FILES src/qqnt.cppm
+              include/deepsuki/qqnt/codec/wire.cppm)
+    target_compile_definitions(deepsuki_qqnt PUBLIC DEEPSUKI_QQNT_MODULES)
 endif()
 
 target_compile_features(deepsuki_qqnt PUBLIC cxx_std_${CMAKE_CXX_STANDARD})
@@ -152,6 +154,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_http_transport.cpp
         tests/test_console_logger.cpp
         tests/test_codec.cpp
+        tests/test_wire.cpp
         tests/test_credentials.cpp
         tests/test_device_identity.cpp
         tests/test_forward_nodes.cpp

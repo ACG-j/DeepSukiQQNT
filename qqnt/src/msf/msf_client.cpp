@@ -1,6 +1,5 @@
 #include "deepsuki/qqnt/msf/msf_client.hpp"
 
-#include "deepsuki/qqnt/codec/wire.hpp"
 #include "../net/backup_dns.hpp"
 
 #include <trantor/net/EventLoop.h>
@@ -17,6 +16,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "deepsuki/qqnt/codec/wire.hpp"
 
 namespace deepsuki::qqnt::msf {
 namespace {

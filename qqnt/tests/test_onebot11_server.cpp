@@ -3,7 +3,6 @@
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
 #include "deepsuki/qqnt/net/http_ws_util.hpp"
 #include "deepsuki/qqnt/onebot11/cq_codec.hpp"
 #include "deepsuki/qqnt/onebot11/server.hpp"
@@ -23,6 +22,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include "deepsuki/qqnt/codec/wire.hpp"
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

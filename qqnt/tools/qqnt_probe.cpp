@@ -5,7 +5,6 @@
 
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/msf/msf_client.hpp"
@@ -37,6 +36,7 @@
 #include <string_view>
 #include <thread>
 #include <vector>
+#include "deepsuki/qqnt/codec/wire.hpp"
 
 namespace {
 

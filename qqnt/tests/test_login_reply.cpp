@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "deepsuki/qqnt/codec/tlv.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/session/ticket_import.hpp"
 #include "deepsuki/qqnt/session/qr_login_flow.hpp"
@@ -14,6 +13,7 @@
 #include <chrono>
 #include <cstdint>
 #include <vector>
+#include "deepsuki/qqnt/codec/wire.hpp"
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

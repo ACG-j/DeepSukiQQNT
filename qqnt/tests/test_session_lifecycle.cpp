@@ -15,7 +15,6 @@
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/codec/tlv.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
@@ -39,6 +38,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "deepsuki/qqnt/codec/wire.hpp"
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;
