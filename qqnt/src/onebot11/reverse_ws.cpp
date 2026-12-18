@@ -25,6 +25,7 @@ struct ReverseWs::Link {
     bool stopped{false};
     bool retryScheduled{false};
     std::string buf;
+    net::WsReaderState reader;
     std::string expectedAccept;
 };
 
@@ -100,6 +101,7 @@ void ReverseWs::resolve(const std::shared_ptr<Link>& link) {
     }
     link->upgraded = false;
     link->buf.clear();
+    link->reader = {};  // A continuation cannot complete a previous connection's message.
     const bool ipv6 = link->url.host.find(':') != std::string::npos;
     const trantor::InetAddress numeric(link->url.host, link->url.port, ipv6);
     if (!numeric.isUnspecified()) {
@@ -217,8 +219,7 @@ void ReverseWs::connect(const std::shared_ptr<Link>& link, const trantor::InetAd
                 link->upgraded = true;
                 net::sendWsText(conn, self->meta.lifecycle("connect").dump(), true);
             }
-            net::WsReaderState reader;
-            drainWsActions(*self->actions, conn, link->buf, reader, WsRole::Universal, true);
+            drainWsActions(*self->actions, conn, link->buf, link->reader, WsRole::Universal, true);
         });
 
     link->client->connect();
