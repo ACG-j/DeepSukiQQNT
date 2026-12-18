@@ -29,7 +29,7 @@
 
 - [x] `DeviceIdentity` 和随机生成移到独立头文件与实现；协议层不再包含会话存储。`test_device_identity.cpp` 对照 `ce99647` 的两组固定请求字节并检查清理会话，`test_config_integration.py` 验证设备配置往返。Linux x86-64 上 mcpp C++26 的 Catch2 111 通过、另跑 Python 19 通过，CMake C++23 的 CTest 115 通过；各跳过 1 项外部服务测试。
 - [x] OneBot 在 `forward_nodes.cpp` 解析转发节点，运行时只接收 `ForwardNode`、处理缓存与上传，不再引用 `onebot11`。`test_forward_nodes.cpp` 覆盖嵌套节点和图片、引用与回退、已有转发卡片及非法输入；另跑原图片准备和模拟 HTTP 发送回归。未验证外部服务的嵌套发送。
-- [ ] 为项目内 `#include`、`import` 和 `export import` 建立依赖检查。覆盖接口与实现，区分实际导入环和目录间反向依赖；用故意反向引用的测试样例验证会失败。
+- [x] [PR 依赖检查](../.github/workflows/qqnt-dependencies.yml) 扫描接口和实现中的字面 `#include`、`import`、`export import`，分别报告文件环、目录环和反向依赖，不展开宏或求值条件分支。`python3 scripts/test_qqnt_dependencies.py` 9 项通过（含分区、实现单元和经重导出反向依赖）。`python3 scripts/check_qqnt_dependencies.py --root <源码目录>` 在 `ce99647` 检出两条反向引用和两个目录环，在 `c10a4b5` 扫描 130 个文件无违规。
 
 ## 3. 分批迁移命名模块
 
