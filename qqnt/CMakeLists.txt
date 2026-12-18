@@ -183,6 +183,8 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_session_mock_channel.cpp
         tests/test_sign.cpp
         tests/test_wtlogin.cpp
+        tests/test_wtlogin_poll.cpp
+        tests/test_wtlogin_exchange.cpp
         tests/test_media_stack.cpp
         tests/test_resource_loader.cpp
         tests/test_highway.cpp

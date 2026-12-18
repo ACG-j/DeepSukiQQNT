@@ -78,7 +78,7 @@
 - [x] `tests/test_session_lifecycle.cpp`（独立 DNS 后 1410 行）拆为事件日志、协议、登录生命周期、重连和安全通道测试，最大 272 行。回环夹具组装 MSF、登录应答、签名和通道模拟，测试拥有事件循环。还原 76 处夹具访问后，12 个用例与 `6dde28f` 逐字一致。Linux x86-64 mcpp C++26、CMake C++26 模块和 C++23 非模块拆前后注册名称、标签一致（126 项含 2 个隐藏用例，只列出未执行）；mcpp 123 通过、Python 19 通过，两种 CMake 各 CTest 127 通过，各跳过 1 项外部服务。
 - [ ] `tests/test_onebot11_server.cpp`（1085）：分开传输、动作和事件测试。
 - [x] `tests/test_messaging_and_contacts.cpp`（839）拆为联系人编解码、消息编解码和 BotClient 消息行为三个测试文件，推送样本与本地模拟服务分离，最大 358 行。相对 `c8d7b57`，5 个测试体逐字保留各一次，119 个 Catch2 注册（含 2 个只列出未执行的隐藏用例）不变。Linux x86-64 拆前后 CMake C++23 CTest 均 120 通过，拆后 mcpp C++26 Catch2 116 通过、Python 19 通过，各跳过 1 项外部服务。
-- [ ] `tests/test_wtlogin.cpp`（688）：按消息类型和解析边界分组。
+- [x] `tests/test_wtlogin.cpp`（688）拆为二维码申请与回包、轮询、登录交换三组，共用十六进制夹具，最大 259 行。相对 `6dde28f`，10 个测试体逐字保留。Linux x86-64 mcpp C++26 和 CMake C++26 模块、C++23 非模块拆前后 Catch2 注册名称和标签均一致（126 项，含 2 个只列出未执行的隐藏用例）。mcpp Catch2 123 通过、Python 19 通过，两种 CMake 各 CTest 127 通过，各跳过 1 项外部服务。
 - [x] `tests/test_media_stack.cpp` 从 649 行降到 318 行（本批最大），保留媒体编码和图片转发。资源加载、Highway 上传、Qzone、社交命令各自独立，存储往返归入 `test_credentials.cpp`。以 `4333abe` 为基线，26 个测试体逐字保留且各出现一次；两套 Catch2 可执行文件拆前、拆后 `--list-tests --verbosity quiet` 排序结果相同（112 项）。Linux x86-64 mcpp 111 通过，CMake C++23 CTest 115 通过，各跳过 1 项外部服务。
 
 ## 5. 按收益使用 C++26
