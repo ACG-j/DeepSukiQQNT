@@ -19,7 +19,7 @@
 ## 1. 打通构建和编辑器
 
 - [x] mcpp 开发构建启用 C++26 和 `.cppm` / `.cpp` 发现。Linux x86-64 干净 Release 构建与测试数据库分别有 50 / 63 条命令，均只有 `-std=c++26`。`python3 scripts/check_mcpp_modules.py` 实测首次、改实现、改接口输出 11 → 21 → 22。Catch2 108 通过、1 外部服务跳过；另跑三组 Python 集成共 18 个用例通过。
-- [ ] 给 CMake 增加同源模块目标，验证 `CXX_MODULES`、依赖扫描和标准库模块。[隔离目标](mcpp.md) 在 Linux x86-64 上用 CMake 4.5.1、Ninja 和 GCC 16.2.1 构建运行通过。现有 CI、Docker 和发布工具链的模块支持仍待验证，验证前不迁移正式 CMake 目标。
+- [x] 正式 `DeepSuki::QQNT` 增加[可选同源模块构建](mcpp.md#验证命名模块)。Linux x86-64 的 CMake 4.5.1 / Ninja / GCC 16.2.1 下，`test_modules.cpp` 扫描结果同时需要 `deepsuki.qqnt` 和 `std`，修改接口会重编该消费者。C++26 模块与默认非模块 C++23 各 CTest 120 通过、1 外部服务跳过；mcpp C++26 Catch2 116 通过、1 跳过，Python 19 通过，增量探针 11 → 21 → 22。Docker 和发布保持非模块，未做跨平台模块验收。
 - [x] [跨模块编辑验证](mcpp.md)：`4fba1ff` 的 `deepsuki.qqnt` 在独立的 mcpp 和 CMake 探针中分别识别为 tier 1 / 2。Linux 上以 mcppls 0.0.16 stdio 请求确认定义、悬停声明、补全及改错后诊断出现和撤销后清除。两工作区模块缓存独立，MinGW 与本机产物按目标隔离。未验收图形编辑器插件。
 - [x] [mcpp PR 检查](../.github/workflows/mcpp.yml) 覆盖清单、构建脚本和模块变更。[Linux x86-64 干净环境实测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50319476515)：Release 构建成功，probe / config / management 分别 7 / 2 / 9 通过，Catch2 108 通过、1 外部服务跳过，模块探针 11 → 21 → 22。
 - [ ] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。

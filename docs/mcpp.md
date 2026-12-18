@@ -55,6 +55,17 @@ python3 scripts/check_mcpp_modules.py
 
 脚本把真实清单、版本模块和测试夹具复制到临时目录，不使用业务链接脚本或外部服务。严格构建后首次输出 `probe=11`，只改实现后为 `21`，再改接口常量后为 `22`。该检查不替代完整构建和 Catch2 测试。
 
+正式 CMake 目标也可以显式启用命名模块。使用能自动发现标准库模块元数据的工具链（[CMake 的 `import std` 支持](https://cmake.org/cmake/help/latest/manual/cmake-cxxmodules.7.html#import-std-support)，CMake 4.5 起、Ninja），并准备上面的第三方库。在新的构建目录运行：
+
+```sh
+cmake -S . -B build/qqnt-modules -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CXX_STANDARD=26 -DDEEPSUKI_QQNT_MODULES=ON
+cmake --build build/qqnt-modules
+ctest --test-dir build/qqnt-modules --no-tests=error --output-on-failure
+```
+
+`DeepSuki::QQNT` 公开模块文件集；[测试消费者](../qqnt/tests/test_modules.cpp) 在另一个目标中导入 `std` 和 `deepsuki.qqnt`。显式开启但缺少标准库模块元数据时配置会失败，不会悄悄退回头文件。默认关闭，普通 CMake、Docker 和发布构建不要求模块工具链。
+
 以下独立 CMake 工程使用相同的模块、实现和消费者。它需要能在 C++26 下扫描模块并提供 `import std;` 的 CMake、生成器和标准库组合，不改变主工程最低要求：
 
 ```sh

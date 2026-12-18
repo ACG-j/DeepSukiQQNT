@@ -20,9 +20,9 @@ concurrency:
 
 jobs:
   linux:
-    name: ${{ matrix.cxx }} C++${{ matrix.standard }}
+    name: ${{ matrix.cxx }} C++${{ matrix.standard }}${{ matrix.modules && ' modules' || '' }}
     runs-on: ubuntu-24.04
-    container: debian:trixie-slim
+    container: ${{ matrix.image || 'debian:trixie-slim' }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -31,13 +31,20 @@ jobs:
           - {cc: gcc-14, cxx: g++-14, standard: 23}
           - {cc: gcc-14, cxx: g++-14, standard: 26}
           - {cc: clang-19, cxx: clang++-19, standard: 26}
+          - {cc: gcc, cxx: g++, standard: 26, modules: true, image: 'debian:sid-slim'}
     steps:
       - name: Install dependencies
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates cmake ninja-build \
-            git build-essential clang-19 python3 libssl-dev zlib1g-dev nlohmann-json3-dev \
+            git build-essential ${{ matrix.modules && 'python3-venv' || 'clang-19' }} python3 libssl-dev zlib1g-dev nlohmann-json3-dev \
             libc-ares-dev libcatch2-dev
+      - name: Install CMake with import std support
+        if: matrix.modules
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cmake"
+          "$RUNNER_TEMP/cmake/bin/pip" install --only-binary=:all: cmake
+          echo "$RUNNER_TEMP/cmake/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -57,16 +64,17 @@ jobs:
           CC: ${{ matrix.cc }}
           CXX: ${{ matrix.cxx }}
           DIALECT: ${{ matrix.standard }}
+          MODULES: ${{ matrix.modules && 'ON' || 'OFF' }}
         run: |
           "$CXX" --version
           cmake -S . -B build/qqnt-ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_STANDARD="$DIALECT" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_CXX_STANDARD="$DIALECT" -DDEEPSUKI_QQNT_MODULES="$MODULES" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DDEEPSUKI_QQNT_BUILD_TESTS=ON -DDEEPSUKI_QQNT_BUILD_TOOLS=ON
           python3 - <<'PY'
           import json, os, pathlib, shlex
           db = json.loads(pathlib.Path("build/qqnt-ci/compile_commands.json").read_text())
           expected = "-std=c++" + os.environ["DIALECT"]
-          entries = [row for row in db if row["file"].endswith(".cpp")]
+          entries = [row for row in db if row["file"].endswith((".cpp", ".cppm"))]
           if not entries:
               raise SystemExit("Empty C++ compilation database")
           for row in entries:
