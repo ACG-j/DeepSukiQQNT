@@ -12,9 +12,9 @@
 - [x] 核对起点。2026-12-18 上游与 fork 的 `main` 均为 `3e401d8`；此提交的 `mcpp.toml` 仍选 C++23，CMake 按能力选 26 或 23，Release 和 Docker 默认 23。
 - [x] 盘点大文件。`3e401d8` 下 `qqnt/` 有 20 个自有 C++ 文件超过 600 行（源码 13、工具 2、测试 5），逐项列在第 4 节。复查命令见文末。
 - [x] 确认两处目录间双向依赖。`protocol/system_services.hpp` 为 `DeviceIdentity` 引入 `session/session_store.hpp`，而 `session/bot_session.cpp` 引入协议服务；`runtime/media_pipeline.cpp` 调用 `onebot11::parseMessageJson`，而 `onebot11/server.cpp` 依赖媒体管线。这里只确认现状，修复见第 2 节。
-- [ ] 记录完整工程基线：同一提交、依赖和机器下分别跑 mcpp、CMake/CTest，记录工具链、标准、通过/跳过数及 Python 集成测试差异。
-- [ ] 测量干净构建、仅改实现、修改公开接口三种构建的耗时和重编译范围，记录并行度、缓存状态、峰值内存和二进制大小。
-- [ ] 在 CI 加入文件体量检查：按 PR 合并基点比较，新增和原本达标的文件不得超过 600 行，存量超限不得增长；用新增、改名、增行和缩减样例验证。职责是否真正拆开由评审检查。
+- [x] 完整工程基线（`1c4eb39`）：mcpp 下 Catch2 108 通过、1 跳过；CMake/CTest 112 通过、1 跳过。环境和四项差异见[基线记录](build-baseline.md)。
+- [x] [测量三种构建](build-baseline.md)：同一提交下 mcpp 和 CMake 编译项目翻译单元数均为 49（干净）、1（改实现）、10（改公开接口）。记录了并行度、缓存、耗时、RSS 估算与产物大小。
+- [x] 加入 [PR 文件体量检查](../.github/workflows/qqnt-size.yml)。`python3 scripts/test_qqnt_size.py` 的 4 组临时 Git 仓库测试通过，覆盖新增、改名、增行、缩减和基线分叉。提交后可用 `python3 scripts/check_qqnt_size.py upstream/main HEAD` 复查。新路径按新增处理，职责是否真正拆开由评审检查。
 
 ## 1. 打通构建和编辑器
 
@@ -107,7 +107,7 @@ from subprocess import check_output
 
 for name in check_output(['git', 'ls-files', '-co', '--exclude-standard', '-z', 'qqnt']).decode().split('\0'):
     path = Path(name)
-    if path.suffix not in {'.cpp', '.cppm', '.cc', '.cxx', '.ixx', '.hpp', '.hxx', '.h'}:
+    if path.suffix.lower() not in {'.cpp', '.cppm', '.cc', '.cxx', '.cxxm', '.ixx', '.hh', '.hpp', '.hxx', '.h'}:
         continue
     if path.is_file() and (lines := len(path.read_bytes().splitlines())) > 600:
         print(lines, name)
