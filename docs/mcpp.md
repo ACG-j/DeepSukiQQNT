@@ -65,3 +65,35 @@ cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 ```
 
 如果已有 `build/`，使用它现有的生成器与工具链参数；编译数据库导出需要 Ninja 或 Makefiles。不要把生成的数据库、绝对路径或工具链缓存提交到 Git。
+
+### 复查跨模块编辑
+
+以下是两个互不影响的最小工作区。它们都导入当前项目的 `deepsuki.qqnt`，但不需要安装 Trantor 或 Catch2。使用新的输出目录，避免语言服务误选父目录的工程或复用另一编译器、语言标准和目标 ABI 的模块缓存。下面的命令从仓库根目录执行。
+
+**mcpp**：准备好本机工具链后，`--prepare` 仅执行初始离线构建并保留目录，不做增量改写，也不覆盖已有目录。
+
+```sh
+python3 scripts/check_mcpp_modules.py --prepare build/lsp-mcpp &&
+(cd build/lsp-mcpp && mcppls check --root . qqnt/tools/qqnt_probe.cpp)
+```
+
+**CMake**：使用已提交的探针快照，在独立项目根下生成编译数据库。
+
+```sh
+(
+  set -e
+  mkdir -p build
+  mkdir build/lsp-cmake
+  git archive HEAD qqnt/src/qqnt.cppm qqnt/include/deepsuki/qqnt/version.hpp scripts/module_probe | tar -x -C build/lsp-cmake
+  cd build/lsp-cmake/scripts/module_probe
+  cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+  cmake --build build
+  mcppls check --root . main.cpp
+)
+```
+
+`mcppls check` 应分别报告 `mcpp` 与 `cmake`，而不是只找到通用 `compile-commands`。它不能替代下面的编辑验证：
+
+1. 分别以两个 `cd` 的目标目录为工作区根，打开对应的 `qqnt/tools/qqnt_probe.cpp` 和 `main.cpp`。等模块准备完成后再判断诊断；首次索引时可能短暂报找不到模块。
+2. 对 `deepsuki::qqnt::kFrameworkVersion` 请求定义、悬停与补全。应能定位到 `qqnt.cppm` 的导出或 `version.hpp` 的定义，悬停应含类型和声明，输入 `kFr` 时应有完整符号候选。
+3. 仅在编辑缓冲区将名称改为 `kFrameworkVersion_broken`，确认出现成员不存在的诊断；撤销后诊断应消失。不要在真实业务文件中制造错误。

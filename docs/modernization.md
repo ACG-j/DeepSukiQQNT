@@ -20,7 +20,7 @@
 
 - [x] mcpp 开发构建启用 C++26 和 `.cppm` / `.cpp` 发现。Linux x86-64 干净 Release 构建与测试数据库分别有 50 / 63 条命令，均只有 `-std=c++26`。`python3 scripts/check_mcpp_modules.py` 实测首次、改实现、改接口输出 11 → 21 → 22。Catch2 108 通过、1 外部服务跳过；另跑三组 Python 集成共 18 个用例通过。
 - [ ] 给 CMake 增加同源模块目标，验证 `CXX_MODULES`、依赖扫描和标准库模块。[隔离目标](mcpp.md) 在 Linux x86-64 上用 CMake 4.5.1、Ninja 和 GCC 16.2.1 构建运行通过。现有 CI、Docker 和发布工具链的模块支持仍待验证，验证前不迁移正式 CMake 目标。
-- [ ] 验证 mcppls 对真实模块的跳转、悬停、补全和修改后的诊断刷新；分别检查 mcpp 和 CMake 编译数据库，隔离标准、编译器与 ABI 的模块缓存。
+- [x] [跨模块编辑验证](mcpp.md)：`4fba1ff` 的 `deepsuki.qqnt` 在独立的 mcpp 和 CMake 探针中分别识别为 tier 1 / 2。Linux 上以 mcppls 0.0.16 stdio 请求确认定义、悬停声明、补全及改错后诊断出现和撤销后清除。两工作区模块缓存独立，MinGW 与本机产物按目标隔离。未验收图形编辑器插件。
 - [ ] 将 mcpp 构建和测试加入 PR 检查，覆盖 `mcpp.toml`、`build.mcpp` 和模块变更；补跑 `probe`、`config`、`management` 三组 Python 集成测试，不能用 Catch2 代替。
 - [ ] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
 - [ ] 确定唯一版本来源，检查 `kFrameworkVersion`、清单、发布脚本和标签一致性；迁移 `version.hpp` 前先验证版本读取及错误标签拒绝逻辑。
