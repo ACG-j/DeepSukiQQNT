@@ -53,7 +53,9 @@ add_library(deepsuki_qqnt STATIC
     src/logging/console_logger.cpp
     src/runtime/bot_client.cpp
     src/runtime/media_pipeline.cpp
+    src/runtime/media_upload.cpp
     src/onebot11/cq_codec.cpp
+    src/onebot11/forward_nodes.cpp
     src/onebot11/config.cpp
     src/onebot11/server.cpp
     src/milky/server.cpp
@@ -137,6 +139,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_codec.cpp
         tests/test_credentials.cpp
         tests/test_device_identity.cpp
+        tests/test_forward_nodes.cpp
         tests/test_extensions_milky_native.cpp
         tests/test_login_reply.cpp
         tests/test_messaging_and_contacts.cpp
