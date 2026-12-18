@@ -71,9 +71,9 @@
 
 ### 测试
 
-- [ ] 从生命周期测试独立出本地备用 DNS 夹具，解决 UDP 选到已占用的 TCP 端口导致 `EADDRINUSE` 的问题。CMake C++23 和 C++26 各复现一次；保留正常、假 IP 和截断转 TCP 三个场景，重复运行检查稳定性。
+- [x] 本地备用 DNS 测试移到 `test_backup_dns.cpp`（212 行）。C++23 和 C++26 均复现过先选 UDP 端口后 TCP 绑定失败；改为先保留 TCP 端口，仅当同号 UDP 已占用时换一对。Linux x86-64 CMake 模块构建 `ctest -R 'numeric backup DNS' --repeat until-fail:100` 全过，覆盖正常、假 IP 和截断转 TCP；另在临时副本强制首次 UDP 冲突，三场景通过。mcpp 拆前后默认测试名一致，Catch2 119 通过、Python 19 通过，CMake C++23 非模块与 C++26 模块 CTest 各 123 通过，均跳过 1 项外部服务。
 
-- [ ] `tests/test_session_lifecycle.cpp`（1585）：按生命周期阶段拆分，复用无外部依赖的夹具。
+- [ ] `tests/test_session_lifecycle.cpp`（1585）：独立 DNS 后还剩 1410 行，待按生命周期阶段拆分，复用无外部依赖的夹具。
 - [ ] `tests/test_onebot11_server.cpp`（1085）：分开传输、动作和事件测试。
 - [x] `tests/test_messaging_and_contacts.cpp`（839）拆为联系人编解码、消息编解码和 BotClient 消息行为三个测试文件，推送样本与本地模拟服务分离，最大 358 行。相对 `c8d7b57`，5 个测试体逐字保留各一次，119 个 Catch2 注册（含 2 个只列出未执行的隐藏用例）不变。Linux x86-64 拆前后 CMake C++23 CTest 均 120 通过，拆后 mcpp C++26 Catch2 116 通过、Python 19 通过，各跳过 1 项外部服务。
 - [ ] `tests/test_wtlogin.cpp`（688）：按消息类型和解析边界分组。
