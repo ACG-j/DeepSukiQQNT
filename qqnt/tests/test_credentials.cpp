@@ -7,6 +7,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <algorithm>
 #include <array>
 #include <type_traits>
@@ -97,4 +98,33 @@ TEST_CASE("state replacement preserves previous paths and isolates staging files
     CHECK_FALSE(session::saveKeystoreFile(blocked.string(), fixture).has_value());
     CHECK(fs::is_directory(blocked));
     CHECK(std::distance(fs::directory_iterator(dir), fs::directory_iterator{}) == 3);
+}
+
+TEST_CASE("keystore round-trips tickets without printing them") {
+    session::KeystoreSnapshot snap;
+    snap.uin = 10001;
+    snap.uid = "u_synthetic_10001";
+    snap.deviceName = "DeepSuki-QQNT";
+    snap.guid.fill(0x11);
+    snap.a2 = {1, 2, 3, 4};
+    snap.d2 = {5, 6, 7, 8};
+    snap.d2Key.fill(0x22);
+    const auto path = (std::filesystem::temp_directory_path() / "deepsuki-keystore-test.json").string();
+    REQUIRE(session::saveKeystoreFile(path, snap).has_value());
+    auto loaded = session::loadKeystoreFile(path);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->uin == 10001);
+    CHECK(loaded->uid == "u_synthetic_10001");
+    CHECK(loaded->a2 == snap.a2);
+    CHECK(loaded->d2 == snap.d2);
+    CHECK(loaded->d2Key == snap.d2Key);
+    CHECK(loaded->canFastLogin());
+    std::ifstream in(path);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(text.find("WLoginSigs") != std::string::npos);
+    CHECK(text.find("\"Uin\": 10001") != std::string::npos);
+    in.close();
+    std::error_code removeError;
+    std::filesystem::remove(path, removeError);
+    CHECK_FALSE(removeError);
 }

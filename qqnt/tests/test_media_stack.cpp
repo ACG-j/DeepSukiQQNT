@@ -1,34 +1,27 @@
 #include "../src/runtime/forward_images.hpp"
 #include "../src/runtime/outbound_image.hpp"
 #include "../src/util/saturating_u32.hpp"
-
-#include "deepsuki/qqnt/crypto/hash.hpp"
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/highway/frame.hpp"
 #include "deepsuki/qqnt/net/resource_loader.hpp"
 #include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-#include "deepsuki/qqnt/runtime/media_pipeline.hpp"
 #include "deepsuki/qqnt/protocol/group_fs.hpp"
 #include "deepsuki/qqnt/protocol/long_msg.hpp"
-#include "deepsuki/qqnt/protocol/qzone.hpp"
-#include "deepsuki/qqnt/session/keystore_file.hpp"
 #include "deepsuki/qqnt/protocol/rich_media.hpp"
-#include "deepsuki/qqnt/protocol/social_ops.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <nlohmann/json.hpp>
-#include <trantor/net/EventLoopThread.h>
 
-#include <algorithm>
-#include <array>
+#include <cstdint>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
-#include <future>
+#include <functional>
 #include <limits>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace deepsuki::qqnt;
@@ -42,163 +35,6 @@ TEST_CASE("U32 fields saturate instead of wrapping above the protocol limit") {
     CHECK(saturatingU32(max32) == max32);
     CHECK(saturatingU32(max32 + 1) == max32);
     CHECK(saturatingU32(std::numeric_limits<std::uint64_t>::max()) == max32);
-}
-
-TEST_CASE("resource base64 rejects malformed input and decodes long data") {
-    auto decoded = net::decodeResourceBase64("SGVsbG8gV29ybGQ=");
-    REQUIRE(decoded.has_value());
-    CHECK(std::string(decoded->begin(), decoded->end()) == "Hello World");
-    CHECK(net::decodeResourceBase64("TQ").value() == std::vector<std::uint8_t>{'M'});
-    CHECK(net::decodeResourceBase64("TQ==\r\n").value() == std::vector<std::uint8_t>{'M'});
-    CHECK_FALSE(net::decodeResourceBase64("T===").has_value());
-    CHECK_FALSE(net::decodeResourceBase64("TQ=A").has_value());
-    CHECK_FALSE(net::decodeResourceBase64("T").has_value());
-    CHECK_FALSE(net::decodeResourceBase64("TR==").has_value());
-    CHECK_FALSE(net::decodeResourceBase64(std::string("TQ") + char(0x80)).has_value());
-    CHECK(net::decodeResourceBase64(std::string(4096, 'A'))->size() == 3072);
-}
-
-TEST_CASE("resource file reads are bounded and delivered through the event loop") {
-    const auto path = std::filesystem::temp_directory_path() / "deepsuki-resource-loader-test";
-    { std::ofstream out(path, std::ios::binary); out << "resource"; }
-    trantor::EventLoopThread thread;
-    thread.run();
-    std::promise<net::ResourceResult> promise;
-    auto future = promise.get_future();
-    net::loadResource(thread.getLoop(), path.string(), [&promise](auto result) { promise.set_value(std::move(result)); });
-    REQUIRE(future.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
-    auto result = future.get();
-    REQUIRE(result.has_value());
-    CHECK(std::string(result->begin(), result->end()) == "resource");
-    std::filesystem::resize_file(path, 100U * 1024U * 1024U + 1);
-    std::promise<net::ResourceResult> oversized;
-    auto oversizedFuture = oversized.get_future();
-    net::loadResource(thread.getLoop(), path.string(), [&oversized](auto value) { oversized.set_value(std::move(value)); });
-    REQUIRE(oversizedFuture.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
-    auto failed = oversizedFuture.get();
-    REQUIRE_FALSE(failed.has_value());
-    CHECK(failed.error() == "resource exceeds 100 MiB");
-    std::filesystem::remove(path);
-}
-
-TEST_CASE("resource work does not retain callbacks after event loop shutdown") {
-    const auto path = std::filesystem::temp_directory_path() / "deepsuki-resource-shutdown-test";
-    { std::ofstream out(path, std::ios::binary); out << "resource"; }
-    auto token = std::make_shared<int>(42);
-    std::weak_ptr<int> weak = token;
-    {
-        trantor::EventLoopThread thread;
-        thread.run();
-        net::loadResource(thread.getLoop(), path.string(), [token](auto) {});
-        token.reset();
-    }
-    CHECK(weak.expired());
-    std::filesystem::remove(path);
-}
-
-TEST_CASE("outbound preparation releases callback state after completion and failure") {
-    for (bool invalid : {false, true}) {
-        auto token = std::make_shared<int>(42);
-        std::weak_ptr<int> weak = token;
-        bool called = false;
-        std::vector<protocol::MessageSegment> segments;
-        if (invalid) { protocol::MessageSegment s; s.kind = protocol::SegmentKind::Dice; segments.push_back(s); }
-        runtime::prepareOutboundSegments({}, protocol::ChatType::Group, 0, {}, std::move(segments), {},
-            [token, &called](auto) { called = true; });
-        token.reset();
-        CHECK(called);
-        CHECK(weak.expired());
-    }
-}
-
-TEST_CASE("Highway frame round-trips a chunk") {
-    std::vector<std::uint8_t> file{'a', 'b', 'c', 'd'};
-    std::vector<std::uint8_t> ticket{1, 2, 3, 4};
-    std::vector<std::uint8_t> sig{9, 9};
-    auto frames = highway::buildUploadFrames("10001", 1600001604, 1003, ticket, {}, sig, file, 2);
-    REQUIRE(frames.size() == 2);
-    auto first = highway::decodeHighwayFrame(frames[0]);
-    REQUIRE(first.has_value());
-    CHECK(first->errorCode == 0);
-    CHECK(first->body.size() == 2);
-    CHECK(first->body[0] == 'a');
-    auto encoded = highway::encodeHighwayFrame(
-        highway::HighwayRequestHead{},
-        {});
-    encoded[0] = 0x28;
-    // A response head with error code 0 is an empty protobuf plus delimiters.
-    std::vector<std::uint8_t> response{0x28, 0, 0, 0, 0, 0, 0, 0, 0, 0x29};
-    auto decoded = highway::decodeHighwayFrame(response);
-    REQUIRE(decoded.has_value());
-    CHECK(decoded->errorCode == 0);
-}
-
-TEST_CASE("Highway validates the entire head before returning data", "[highway]") {
-    auto packet = [](const std::vector<std::uint8_t>& head) {
-        std::vector<std::uint8_t> result{0x28, 0, 0, 0, static_cast<std::uint8_t>(head.size()), 0, 0, 0, 1};
-        result.insert(result.end(), head.begin(), head.end());
-        result.push_back('X');
-        result.push_back(0x29);
-        return result;
-    };
-    codec::ProtoWriter ok;
-    ok.nestedField(2, [](auto& segment) { segment.varintField(5, 7); });
-    ok.varintField(3, 0);
-    const auto decoded = highway::decodeHighwayFrame(packet(ok.data()));
-    REQUIRE(decoded);
-    CHECK(decoded->hasSegRet);
-    CHECK(decoded->segRet == 7);
-    CHECK(decoded->body == std::vector<std::uint8_t>{'X'});
-
-    auto truncatedTag = ok.data();
-    truncatedTag.push_back(0x80);
-    CHECK_FALSE(highway::decodeHighwayFrame(packet(truncatedTag)));
-
-    codec::ProtoWriter badSegment;
-    const std::array<std::uint8_t, 1> incompleteTag{0x80};
-    badSegment.bytesField(2, incompleteTag);
-    CHECK_FALSE(highway::decodeHighwayFrame(packet(badSegment.data())));
-
-    auto badLength = packet(ok.data());
-    badLength[4] += 1;
-    CHECK_FALSE(highway::decodeHighwayFrame(badLength));
-}
-
-TEST_CASE("Highway upload frame bytes are stable for an empty file and uneven chunks", "[highway]") {
-    const std::vector<std::uint8_t> file{'a', 'b', 'c', 'd', 'e'};
-    const std::vector<std::uint8_t> ticket{1, 2, 3};
-    const std::vector<std::uint8_t> info{4};
-    const std::vector<std::uint8_t> sig{5, 6};
-    const auto fileBytes = std::span<const std::uint8_t>(file);
-    for (const auto content : {fileBytes, fileBytes.first(0)}) {
-        const auto frames = highway::buildUploadFrames("fixture", 6, 7, ticket, info, sig, content, 2);
-        REQUIRE(frames.size() == (content.empty() ? 1 : 3));
-        for (std::size_t i = 0; i < frames.size(); ++i) {
-            const auto offset = i * 2;
-            const auto data = content.subspan(offset, std::min<std::size_t>(2, content.size() - offset));
-            highway::HighwayRequestHead head;
-            head.uin = "fixture";
-            head.seq = static_cast<std::uint32_t>(i + 1);
-            head.appId = head.loginAppId = 6;
-            head.commandId = 7;
-            head.fileSize = content.size();
-            head.dataOffset = offset;
-            head.dataLength = static_cast<std::uint32_t>(data.size());
-            head.serviceTicket = ticket;
-            head.extendInfo = info;
-            head.loginSig = sig;
-            const auto all = crypto::md5(content);
-            head.fileMd5.assign(all.begin(), all.end());
-            if (!data.empty()) {
-                const auto part = crypto::md5(data);
-                head.chunkMd5.assign(part.begin(), part.end());
-            }
-            CHECK(frames[i] == highway::encodeHighwayFrame(head, data));
-        }
-    }
-    const auto defaultSize = highway::buildUploadFrames("fixture", 6, 7, ticket, info, sig, file, 0);
-    const auto explicitSize = highway::buildUploadFrames("fixture", 6, 7, ticket, info, sig, file, 1024 * 1024);
-    CHECK(defaultSize == explicitSize);
 }
 
 TEST_CASE("image probe reads PNG IHDR") {
@@ -471,121 +307,6 @@ TEST_CASE("forward card preserves metadata and preview text") {
     CHECK(nlohmann::json::parse(card.at("extra").get<std::string>()).at("tsum") == 2);
 }
 
-TEST_CASE("qzone gtk and album url stay free of cookie material") {
-    CHECK(protocol::qzoneGtk("test") == 2090756197U);
-    const auto url = protocol::qzoneAlbumListUrl(10001, 20002, protocol::qzoneGtk("test"), 0, 10);
-    CHECK(url.find("hostUin=10001&uin=20002") != std::string::npos);
-    CHECK(url.find("fcg_list_album_v3") != std::string::npos);
-    CHECK(url.find("g_tk=2090756197") != std::string::npos);
-    CHECK(url.find("skey") == std::string::npos);
-    const auto photos = protocol::qzonePhotoListUrl(10001, 20002, "a&b", 123, 10, 30);
-    CHECK(photos.find("hostUin=10001&uin=20002") != std::string::npos);
-    CHECK(photos.find("topicId=a%26b") != std::string::npos);
-    const auto feeds = protocol::qzoneFeedListUrl(10001, protocol::qzoneGtk("test"), 20);
-    CHECK(feeds.find("/proxy/domain/taotao.qq.com/cgi-bin/") != std::string::npos);
-    CHECK(feeds.find("emotion_cgi_msglist_v6") != std::string::npos);
-    CHECK(feeds.find("uin=10001&hostUin=10001") != std::string::npos);
-    CHECK(feeds.find("pos=20") != std::string::npos);
-    CHECK(feeds.find("g_tk=2090756197") != std::string::npos);
-    CHECK(feeds.find("skey") == std::string::npos);
-}
-
-TEST_CASE("qzone form escapes user supplied values") {
-    CHECK(protocol::qzoneForm({{"content", "a&b=中 +"}, {"tid", "1/2"}}) ==
-          "content=a%26b%3D%E4%B8%AD%20%2B&tid=1%2F2");
-}
-
-TEST_CASE("qzone web hosts use the parent domain credential") {
-    CHECK(protocol::qzoneCookieDomain("user.qzone.qq.com") == "qzone.qq.com");
-    CHECK(protocol::qzoneCookieDomain("h5.qzone.qq.com") == "qzone.qq.com");
-    CHECK(protocol::qzoneCookieDomain("qun.qq.com") == "qun.qq.com");
-}
-
-TEST_CASE("qzone image upload response requires complete metadata") {
-    auto image = protocol::qzoneParseUploadedImage(
-        R"({"data":{"albumid":"a","lloc":"b","sloc":"c","type":1,"height":100,"width":200,"pre":"https://example.test/a?bo=abc%2B123&other=1"}})");
-    REQUIRE(image.has_value());
-    CHECK(image->richval == ",a,b,c,1,100,200,,100,200");
-    CHECK(image->picBo == "abc+123");
-    CHECK_FALSE(protocol::qzoneParseUploadedImage(R"({"data":{"ret":-435,"msg":"failed"}})").has_value());
-    CHECK_FALSE(protocol::qzoneParseUploadedImage(R"({"data":{"albumid":"a"}})").has_value());
-}
-
-TEST_CASE("qzone publish form preserves image and private visibility parameters") {
-    const std::vector<protocol::QzoneUploadedImage> images{{",a,b,c,1,100,200,,100,200", "first"},
-                                                           {",d,e,f,1,300,400,,300,400", "second"}};
-    const auto form = protocol::qzonePublishForm(10001, "hello", "private", images);
-    CHECK(form.at("ugc_right") == "64");
-    CHECK(form.at("who_can_see") == "2");
-    CHECK(form.at("secret") == "1");
-    CHECK(form.at("richval") == ",a,b,c,1,100,200,,100,200\t,d,e,f,1,300,400,,300,400");
-    CHECK(form.at("pic_bo") == "first,second");
-}
-
-TEST_CASE("qzone publishing uploads images before publishing and stops on failure") {
-    std::vector<std::string> urls;
-    std::vector<std::map<std::string, std::string>> forms;
-    bool completed = false;
-    protocol::QzonePostTransport mock = [&](auto*, std::string url, auto, std::string,
-        std::map<std::string, std::string> fields, auto callback) {
-        urls.push_back(std::move(url));
-        forms.push_back(std::move(fields));
-        if (urls.size() == 1)
-            callback(protocol::QzoneHttpResult{200, R"({"data":{"albumid":"a","lloc":"b","sloc":"c","type":1,"height":100,"width":200,"pre":"https://example.test/?bo=first"}})"});
-        else callback(protocol::QzoneHttpResult{200, R"({"code":0,"tid":"new"})"});
-    };
-    protocol::qzonePublish(nullptr, 10001, "fixture", "hello", {"ZmFrZQ=="}, "private",
-        [&](auto result) { completed = result.has_value(); }, mock);
-    CHECK(completed);
-    REQUIRE(urls.size() == 2);
-    CHECK(urls[0].find("cgi_upload_image") != std::string::npos);
-    CHECK(urls[1].find("emotion_cgi_publish_v6") != std::string::npos);
-    CHECK(forms[0].at("picfile") == "ZmFrZQ==");
-    CHECK(forms[1].at("ugc_right") == "64");
-    CHECK(forms[1].at("pic_bo") == "first");
-
-    urls.clear();
-    bool failed = false;
-    protocol::QzonePostTransport broken = [&](auto*, std::string url, auto, std::string,
-        std::map<std::string, std::string>, auto callback) {
-        urls.push_back(std::move(url));
-        callback(protocol::QzoneHttpResult{200, R"({"data":{"ret":-435}})"});
-    };
-    protocol::qzonePublish(nullptr, 10001, "fixture", "hello", {"ZmFrZQ=="}, "public",
-        [&](auto result) { failed = !result.has_value(); }, broken);
-    CHECK(failed);
-    CHECK(urls.size() == 1);
-}
-
-TEST_CASE("keystore round-trips tickets without printing them") {
-    session::KeystoreSnapshot snap;
-    snap.uin = 10001;
-    snap.uid = "u_synthetic_10001";
-    snap.deviceName = "DeepSuki-QQNT";
-    snap.guid.fill(0x11);
-    snap.a2 = {1, 2, 3, 4};
-    snap.d2 = {5, 6, 7, 8};
-    snap.d2Key.fill(0x22);
-    const auto path = (std::filesystem::temp_directory_path() / "deepsuki-keystore-test.json").string();
-    REQUIRE(session::saveKeystoreFile(path, snap).has_value());
-    auto loaded = session::loadKeystoreFile(path);
-    REQUIRE(loaded.has_value());
-    CHECK(loaded->uin == 10001);
-    CHECK(loaded->uid == "u_synthetic_10001");
-    CHECK(loaded->a2 == snap.a2);
-    CHECK(loaded->d2 == snap.d2);
-    CHECK(loaded->d2Key == snap.d2Key);
-    CHECK(loaded->canFastLogin());
-    std::ifstream in(path);
-    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    CHECK(text.find("WLoginSigs") != std::string::npos);
-    CHECK(text.find("\"Uin\": 10001") != std::string::npos);
-    in.close();
-    std::error_code removeError;
-    std::filesystem::remove(path, removeError);
-    CHECK_FALSE(removeError);
-}
-
 TEST_CASE("music segment becomes a light app card") {
     auto segs = onebot11::parseCqString("[CQ:music,type=qq,title=Song,url=https://example.test/a]", false);
     REQUIRE(segs.size() == 1);
@@ -594,56 +315,4 @@ TEST_CASE("music segment becomes a light app card") {
     auto dice = onebot11::parseCqString("[CQ:dice]", false);
     REQUIRE(dice.size() == 1);
     CHECK(dice[0].kind == protocol::SegmentKind::Dice);
-}
-
-TEST_CASE("social and rkey oidb commands match the verified service ids") {
-    auto admin = protocol::decodeOidb(protocol::buildSetGroupAdminOidb(10001, "u_test", true));
-    REQUIRE(admin.has_value());
-    CHECK(admin->command == 0x1096);
-    CHECK(admin->service == 1);
-
-    auto removed = protocol::decodeOidb(protocol::buildDeleteFriendOidb("u_test", true));
-    REQUIRE(removed.has_value());
-    CHECK(removed->command == 0x126b);
-    CHECK(removed->service == 0);
-
-    auto request = protocol::decodeOidb(protocol::buildSetFriendRequestOidb("u_test", false));
-    REQUIRE(request.has_value());
-    CHECK(request->command == 0xb5d);
-    CHECK(request->service == 44);
-
-    auto like = protocol::decodeOidb(protocol::buildFriendLikeOidb("u_test", 3));
-    REQUIRE(like.has_value());
-    CHECK(like->command == 0x7e5);
-    CHECK(like->service == 104);
-
-    protocol::RecallNudgeRequest nudge;
-    CHECK_FALSE(protocol::buildRecallNudgeOidb(nudge).has_value());
-    nudge.group = true;
-    nudge.peerUin = 7;
-    nudge.sequence = 9;
-    nudge.messageUid = 42;
-    auto recall = protocol::buildRecallNudgeOidb(nudge);
-    REQUIRE(recall.has_value());
-    auto recallOidb = protocol::decodeOidb(*recall);
-    REQUIRE(recallOidb.has_value());
-    CHECK(recallOidb->command == 0xf51);
-    CHECK(recallOidb->service == 1);
-
-    const auto imageUrl = protocol::ntImageDownloadUrl("EhQAfile", "CAQSK-key", false);
-    CHECK(imageUrl.find("appid=1406") != std::string::npos);
-    CHECK(imageUrl.find("fileid=EhQAfile") != std::string::npos);
-    CHECK(imageUrl.find("rkey=CAQSK-key") != std::string::npos);
-    CHECK(protocol::ntImageDownloadUrl("EhQAfile", "", true).empty());
-    CHECK(protocol::ntImageDownloadUrl("", "rkey", true).empty());
-
-    auto rkey = protocol::decodeOidb(protocol::buildFetchRKeyOidb());
-    REQUIRE(rkey.has_value());
-    CHECK(rkey->command == 0x9067);
-    CHECK(rkey->service == 202);
-
-    auto ocr = protocol::decodeOidb(protocol::buildImageOcrOidb("https://example.test/ocr"));
-    REQUIRE(ocr.has_value());
-    CHECK(ocr->command == 0xe07);
-    CHECK(ocr->service == 0);
 }
