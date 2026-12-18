@@ -1,0 +1,315 @@
+#include "event_subscription.hpp"
+
+#include "forward_server.hpp"
+#include "message_payload.hpp"
+#include "reverse_ws.hpp"
+
+#include <ctime>
+#include <utility>
+
+namespace deepsuki::qqnt::onebot11 {
+
+EventSubscription::EventSubscription(
+    std::shared_ptr<const ServerLifetime> state, std::shared_ptr<runtime::BotClient> bot,
+    std::shared_ptr<const OneBot11Config> cfg, std::shared_ptr<ForwardServer> listeners,
+    std::shared_ptr<ReverseWs> outbound)
+    : lifetime(std::move(state)), client(std::move(bot)), config(std::move(cfg)), forward(std::move(listeners)),
+      reverse(std::move(outbound)), meta(client) {}
+
+void EventSubscription::startHeartbeat() {
+    if (config->enableHeartbeats && config->heartbeatIntervalMs > 0) {
+        const double seconds = static_cast<double>(config->heartbeatIntervalMs) / 1000.0;
+        heartbeatTimer = lifetime->loop->runEvery(seconds, [weak = weak_from_this()] {
+            if (auto self = weak.lock(); self && self->lifetime->running.load()) {
+                self->broadcastEvent(self->meta.heartbeat(self->config->heartbeatIntervalMs));
+            }
+        });
+    }
+}
+
+void EventSubscription::stop() {
+    if (listenerId != 0) {
+        client->removeListener(listenerId);
+        listenerId = 0;
+    }
+    if (heartbeatTimer != 0) {
+        lifetime->loop->invalidateTimer(heartbeatTimer);
+        heartbeatTimer = 0;
+    }
+}
+
+void EventSubscription::broadcastEvent(const nlohmann::json& event) {
+    const auto text = event.dump();
+    forward->broadcast(text);
+    reverse->broadcast(text);
+    if (lifetime->running.load() && !config->httpPostUrls.empty()) {
+        webhooks.post(lifetime->loop, *config, meta.selfId(), text);
+    }
+}
+
+void EventSubscription::subscribe() {
+    if (!client) return;
+    auto weak = weak_from_this();
+    runtime::BotClientCallbacks cbs;
+    cbs.onOnline = [weak] {
+        if (auto self = weak.lock()) self->broadcastEvent(self->meta.lifecycle("enable"));
+    };
+    cbs.onOffline = [weak](std::string, std::string, std::string) {
+        if (auto self = weak.lock()) self->broadcastEvent(self->meta.lifecycle("disable"));
+    };
+    cbs.onMessage = [weak](const protocol::BotMessage& msg, int64_t messageId) {
+        if (auto self = weak.lock(); self && self->lifetime->running.load()) self->onMessage(msg, messageId);
+    };
+    cbs.onNotice = [weak](const protocol::PushEvent& notice) {
+        if (auto self = weak.lock(); self && self->lifetime->running.load()) self->onNotice(notice);
+    };
+    cbs.onRequest = [weak](const protocol::PushEvent& request) {
+        if (auto self = weak.lock(); self && self->lifetime->running.load()) self->onRequest(request);
+    };
+    listenerId = client->addListener(std::move(cbs));
+}
+
+void EventSubscription::onMessage(const protocol::BotMessage& msg, int64_t messageId) {
+    if (msg.isOutgoing && !config->reportSelfMessage) {
+        return;
+    }
+    std::vector<protocol::MessageSegment> resolvedSegs = msg.segments;
+    for (auto& seg : resolvedSegs) {
+        if (seg.kind == protocol::SegmentKind::Reply && seg.replySeq != 0) {
+            if (auto found = client->messageStore().findIdBySeq(
+                    msg.chatType, msg.peerUin, seg.replySeq);
+                found.has_value()) {
+                seg.replySeq = static_cast<uint64_t>(*found);
+            }
+        }
+    }
+    const bool isGroup = msg.chatType == protocol::ChatType::Group;
+    auto publish = [weakThis = weak_from_this(), msg, messageId](std::vector<protocol::MessageSegment> segs) {
+        auto current = weakThis.lock();
+        if (!current || !current->lifetime->running.load()) {
+            return;
+        }
+        const std::string raw = segmentsToCqString(segs);
+        nlohmann::json ev = {
+            {"time", static_cast<int64_t>(msg.timestamp ? msg.timestamp : std::time(nullptr))},
+            {"self_id", current->meta.selfId()},
+            {"post_type", "message"},
+            {"message_type", msg.chatType == protocol::ChatType::Group ? "group" : "private"},
+            {"sub_type",
+             msg.chatType == protocol::ChatType::Group
+                 ? "normal"
+                 : (msg.chatType == protocol::ChatType::Temp ? "group" : "friend")},
+            {"message_id", messageId},
+            {"real_id", msg.sequence},
+            {"user_id", msg.senderUin},
+            {"message", buildMessagePayloadJson(segs, current->config->postFormat)},
+            {"raw_message", raw},
+            {"font", 0},
+        };
+        if (msg.chatType == protocol::ChatType::Group) {
+            ev["group_id"] = msg.peerUin;
+            ev["sender"] = {
+                {"user_id", msg.senderUin},
+                {"nickname", msg.senderName.empty() ? msg.senderCard : msg.senderName},
+                {"card", msg.senderCard},
+                {"role", "member"},
+            };
+        } else {
+            ev["sender"] = {
+                {"user_id", msg.senderUin},
+                {"nickname", msg.senderName},
+            };
+        }
+        current->broadcastEvent(ev);
+    };
+    std::vector<std::size_t> imageIndexes;
+    for (std::size_t i = 0; i < resolvedSegs.size(); ++i) {
+        const auto& seg = resolvedSegs[i];
+        const bool signedUrl = seg.url.find("&rkey=") != std::string::npos;
+        if (seg.kind == protocol::SegmentKind::Image && !seg.ntv2IndexNode.empty() && !signedUrl) {
+            imageIndexes.push_back(i);
+        }
+    }
+    if (imageIndexes.empty()) {
+        publish(std::move(resolvedSegs));
+    } else {
+        struct ImageResolve {
+            int pending{0};
+            bool launching{true};
+            bool published{false};
+        };
+        auto state = std::make_shared<ImageResolve>();
+        state->pending = static_cast<int>(imageIndexes.size());
+        auto segments = std::make_shared<std::vector<protocol::MessageSegment>>(std::move(resolvedSegs));
+        auto finishOne = [state, segments, publish]() {
+            if (--state->pending != 0 || state->launching || state->published) {
+                return;
+            }
+            state->published = true;
+            publish(std::move(*segments));
+        };
+        for (const std::size_t index : imageIndexes) {
+            client->resolveImageDownloadUrl(
+                isGroup, msg.peerUin, (*segments)[index],
+                [segments, index, finishOne](std::string url) {
+                    if (!url.empty()) {
+                        (*segments)[index].url = std::move(url);
+                    }
+                    finishOne();
+                });
+        }
+        state->launching = false;
+        if (state->pending == 0 && !state->published) {
+            state->published = true;
+            publish(std::move(*segments));
+        }
+    }
+    for (const auto& seg : msg.segments) {
+        if (seg.kind != protocol::SegmentKind::File) {
+            continue;
+        }
+        if (msg.chatType == protocol::ChatType::Group) {
+            broadcastEvent({
+                {"time", static_cast<int64_t>(msg.timestamp ? msg.timestamp : std::time(nullptr))},
+                {"self_id", meta.selfId()},
+                {"post_type", "notice"},
+                {"notice_type", "group_upload"},
+                {"group_id", msg.peerUin},
+                {"user_id", msg.senderUin},
+                {"file", {{"id", seg.fileId}, {"name", seg.fileName}, {"size", seg.fileSize}, {"busid", seg.busiType}}},
+            });
+        } else {
+            broadcastEvent({
+                {"time", static_cast<int64_t>(msg.timestamp ? msg.timestamp : std::time(nullptr))},
+                {"self_id", meta.selfId()},
+                {"post_type", "notice"},
+                {"notice_type", "offline_file"},
+                {"user_id", msg.senderUin},
+                {"file", {{"id", seg.fileId}, {"name", seg.fileName}, {"size", seg.fileSize}, {"url", seg.url}}},
+            });
+        }
+    }
+}
+
+void EventSubscription::onNotice(const protocol::PushEvent& notice) {
+    const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    if (const auto* fr = std::get_if<protocol::FriendRecallNotice>(&notice)) {
+        const uint64_t peer = fr->fromUin != 0 ? fr->fromUin : fr->toUin;
+        const auto msgId = client->messageStore().findIdBySeq(
+            protocol::ChatType::Private, peer, fr->sequence);
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "notice"},
+            {"notice_type", "friend_recall"},
+            {"user_id", fr->fromUin},
+            {"message_id", msgId.value_or(static_cast<int64_t>(fr->sequence))},
+        });
+    } else if (const auto* gr = std::get_if<protocol::GroupRecallNotice>(&notice)) {
+        const auto msgId = client->messageStore().findIdBySeq(
+            protocol::ChatType::Group, gr->groupUin, gr->sequence);
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "notice"},
+            {"notice_type", "group_recall"},
+            {"group_id", gr->groupUin},
+            {"user_id", gr->authorUin},
+            {"operator_id", gr->operatorUin},
+            {"message_id", msgId.value_or(static_cast<int64_t>(gr->sequence))},
+        });
+    } else if (const auto* nudge = std::get_if<protocol::GroupNudgeNotice>(&notice)) {
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "notice"},
+            {"notice_type", "notify"},
+            {"sub_type", "poke"},
+            {"group_id", nudge->groupUin},
+            {"user_id", nudge->operatorUin},
+            {"operator_id", nudge->operatorUin},
+            {"target_id", nudge->targetUin},
+            {"action", nudge->action},
+            {"suffix", nudge->suffix},
+        });
+    } else if (const auto* react = std::get_if<protocol::GroupReactionNotice>(&notice)) {
+        const auto msgId = client->messageStore().findIdBySeq(
+            protocol::ChatType::Group, react->groupUin, react->sequence);
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "notice"},
+            {"notice_type", "group_msg_emoji_like"},
+            {"group_id", react->groupUin},
+            {"user_id", react->operatorUin},
+            {"message_id", msgId.value_or(static_cast<int64_t>(react->sequence))},
+            {"is_add", react->isAdd},
+            {"likes", {{{"emoji_id", react->code}, {"count", react->count}}}},
+        });
+    } else if (const auto* mc = std::get_if<protocol::GroupMemberChangeNotice>(&notice)) {
+        std::string noticeType = mc->isIncrease ? "group_increase" : "group_decrease";
+        std::string subType;
+        if (mc->isIncrease) {
+            subType = (mc->subType == 131) ? "invite" : "approve";
+        } else {
+            if (mc->subType == 3) {
+                subType = "kick_me";
+            } else if (mc->subType == 131) {
+                subType = "kick";
+            } else {
+                subType = "leave";
+            }
+        }
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "notice"},
+            {"notice_type", noticeType},
+            {"sub_type", subType},
+            {"group_id", mc->groupUin},
+            {"user_id", mc->memberUin},
+            {"operator_id", mc->operatorUin},
+        });
+    }
+}
+
+void EventSubscription::onRequest(const protocol::PushEvent& reqEv) {
+    const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    if (const auto* fr = std::get_if<protocol::FriendRequestNotice>(&reqEv)) {
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "request"},
+            {"request_type", "friend"},
+            {"user_id", fr->sourceUin},
+            {"comment", fr->message},
+            {"flag", fr->sourceUid},
+        });
+    } else if (const auto* jr = std::get_if<protocol::GroupJoinRequestNotice>(&reqEv)) {
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "request"},
+            {"request_type", "group"},
+            {"sub_type", "add"},
+            {"group_id", jr->groupUin},
+            {"user_id", jr->targetUin},
+            {"comment", jr->comment},
+            {"flag", std::to_string(jr->groupUin) + ":0:1"},
+        });
+    } else if (const auto* inv = std::get_if<protocol::GroupInviteNotice>(&reqEv)) {
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "request"},
+            {"request_type", "group"},
+            {"sub_type", "invite"},
+            {"group_id", inv->groupUin},
+            {"user_id", inv->targetUin},
+            {"comment", ""},
+            {"flag", std::to_string(inv->groupUin) + ":0:22"},
+        });
+    }
+}
+
+} // namespace deepsuki::qqnt::onebot11

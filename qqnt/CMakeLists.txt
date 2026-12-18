@@ -66,6 +66,24 @@ add_library(deepsuki_qqnt STATIC
     src/onebot11/cq_codec.cpp
     src/onebot11/forward_nodes.cpp
     src/onebot11/config.cpp
+    src/onebot11/action_account.cpp
+    src/onebot11/action_contacts.cpp
+    src/onebot11/action_files.cpp
+    src/onebot11/action_group.cpp
+    src/onebot11/action_history.cpp
+    src/onebot11/action_interactions.cpp
+    src/onebot11/action_media.cpp
+    src/onebot11/action_messages.cpp
+    src/onebot11/action_params.cpp
+    src/onebot11/action_qzone.cpp
+    src/onebot11/action_response.cpp
+    src/onebot11/action_router.cpp
+    src/onebot11/event_subscription.cpp
+    src/onebot11/forward_server.cpp
+    src/onebot11/meta_events.cpp
+    src/onebot11/reverse_ws.cpp
+    src/onebot11/webhook_sender.cpp
+    src/onebot11/ws_actions.cpp
     src/onebot11/server.cpp
     src/milky/server.cpp
     src/native/qqnt_api.cpp
