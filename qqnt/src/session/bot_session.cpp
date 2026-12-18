@@ -6,8 +6,6 @@
 #include "deepsuki/qqnt/net/http_ws_util.hpp"
 #include "deepsuki/qqnt/protocol/group_operations.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
-#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
 
 #include <openssl/crypto.h>
 #include <trantor/net/EventLoop.h>
@@ -18,6 +16,8 @@
 #include <mutex>
 #include <string_view>
 #include <unordered_set>
+#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
+#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
 
 namespace deepsuki::qqnt::session {
 namespace {

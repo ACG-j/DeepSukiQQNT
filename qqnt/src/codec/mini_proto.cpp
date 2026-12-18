@@ -1,4 +1,12 @@
+#ifdef DEEPSUKI_QQNT_MODULES
+module;
+#include <version> // Feature-test macros are not exported by import std.
+
+module deepsuki.qqnt.codec.mini_proto;
+import std;
+#else
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
+#endif
 
 namespace deepsuki::qqnt::codec {
 

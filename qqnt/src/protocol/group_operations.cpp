@@ -1,12 +1,12 @@
 #include "deepsuki/qqnt/protocol/group_operations.hpp"
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
 
 #include <array>
 #include <charconv>
 #include <ctime>
 #include <limits>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
 namespace deepsuki::qqnt::protocol {
 namespace {

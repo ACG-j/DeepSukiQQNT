@@ -1,6 +1,5 @@
 #include "deepsuki/qqnt/protocol/long_msg.hpp"
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
 
@@ -11,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <ctime>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
 namespace deepsuki::qqnt::protocol {
 namespace {

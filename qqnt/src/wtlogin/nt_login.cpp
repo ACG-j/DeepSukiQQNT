@@ -1,7 +1,5 @@
 #include "deepsuki/qqnt/wtlogin/nt_login.hpp"
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-
 #include <openssl/bn.h>
 #include <openssl/core_names.h>
 #include <openssl/ec.h>
@@ -15,6 +13,7 @@
 #include <ctime>
 #include <functional>
 #include <memory>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
 
 namespace deepsuki::qqnt::wtlogin {

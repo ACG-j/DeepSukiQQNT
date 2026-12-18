@@ -1,10 +1,9 @@
 #pragma once
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-
 #include <cstdint>
 #include <string_view>
 #include <vector>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
 namespace deepsuki::qqnt::messaging_test {
 

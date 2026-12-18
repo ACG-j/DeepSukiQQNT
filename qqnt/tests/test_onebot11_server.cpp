@@ -1,6 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/net/http_ws_util.hpp"
@@ -22,6 +21,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
 
 using namespace deepsuki::qqnt;

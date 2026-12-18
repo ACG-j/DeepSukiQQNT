@@ -1,9 +1,9 @@
 #include "deepsuki/qqnt/protocol/group_fs.hpp"
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
 
 #include <string>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
 namespace deepsuki::qqnt::protocol {
 namespace {

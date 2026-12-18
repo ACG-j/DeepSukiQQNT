@@ -1,7 +1,6 @@
 #include "deepsuki/qqnt/protocol/rich_media.hpp"
 #include "../util/saturating_u32.hpp"
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/crypto/hash.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
 
@@ -9,6 +8,7 @@
 #include <array>
 #include <cctype>
 #include <sstream>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
 namespace deepsuki::qqnt::protocol {
 namespace {

@@ -3,6 +3,7 @@
 #include "deepsuki/qqnt/crypto/tea.hpp"
 
 #include <openssl/crypto.h>
+#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
 
 namespace deepsuki::qqnt::session {
 namespace {

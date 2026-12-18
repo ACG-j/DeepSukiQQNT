@@ -1,7 +1,13 @@
+#ifdef DEEPSUKI_QQNT_MODULES
+module deepsuki.qqnt.codec.tlv;
+import std;
+import deepsuki.qqnt.codec.wire;
+#else
 #include "deepsuki/qqnt/codec/tlv.hpp"
 
 #include <limits>
 #include "deepsuki/qqnt/codec/wire.hpp"
+#endif
 
 namespace deepsuki::qqnt::codec {
 namespace {

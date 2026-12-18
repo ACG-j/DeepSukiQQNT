@@ -1,9 +1,14 @@
 #pragma once
 
 #include "deepsuki/qqnt/session/credential_store.hpp"
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
 
+#include <cstdint>
 #include <expected>
+#include <span>
+
+namespace deepsuki::qqnt::wtlogin {
+struct Login09ReplyView;
+}
 
 namespace deepsuki::qqnt::session {
 

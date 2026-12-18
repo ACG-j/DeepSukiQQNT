@@ -1,7 +1,7 @@
 #include "deepsuki/qqnt/protocol/social_ops.hpp"
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
 namespace deepsuki::qqnt::protocol {
 namespace {

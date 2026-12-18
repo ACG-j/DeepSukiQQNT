@@ -3,10 +3,8 @@
 
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
-#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
 #include "test_vectors.hpp"
 
 #include <algorithm>
@@ -19,6 +17,8 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
 
 using namespace deepsuki::qqnt;
