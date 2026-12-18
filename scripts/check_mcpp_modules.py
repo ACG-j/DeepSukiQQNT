@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the project's mcpp source globs and module cache without QQNT dependencies."""
+"""Exercise the project's mcpp source globs and module cache without linking the QQNT runtime."""
 
 import argparse
 from pathlib import Path

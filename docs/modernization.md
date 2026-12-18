@@ -22,8 +22,9 @@
 - [x] 正式 `DeepSuki::QQNT` 增加[可选同源模块构建](mcpp.md#验证命名模块)。Linux x86-64 的 CMake 4.5.1 / Ninja / GCC 16.2.1 下，`test_modules.cpp` 扫描结果同时需要 `deepsuki.qqnt` 和 `std`，修改接口会重编该消费者。C++26 模块与默认非模块 C++23 各 CTest 120 通过、1 外部服务跳过；mcpp C++26 Catch2 116 通过、1 跳过，Python 19 通过，增量探针 11 → 21 → 22。Docker 和发布保持非模块，未做跨平台模块验收。
 - [x] [跨模块编辑验证](mcpp.md)：`4fba1ff` 的 `deepsuki.qqnt` 在独立的 mcpp 和 CMake 探针中分别识别为 tier 1 / 2。Linux 上以 mcppls 0.0.16 stdio 请求确认定义、悬停声明、补全及改错后诊断出现和撤销后清除。两工作区模块缓存独立，MinGW 与本机产物按目标隔离。未验收图形编辑器插件。
 - [x] [mcpp PR 检查](../.github/workflows/mcpp.yml) 覆盖清单、构建脚本和模块变更。[Linux x86-64 干净环境实测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50319476515)：Release 构建成功，probe / config / management 分别 7 / 2 / 9 通过，Catch2 108 通过、1 外部服务跳过，模块探针 11 → 21 → 22。
-- [ ] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
-  - [六库评估](mcpp.md#mcpp-原生依赖评估)：Linux x86-64/glibc 用包内 JSON 头和源码 Catch2 在 `83510f8` 副本上复验，119 通过、1 跳过，Python 19 通过。其余四库保留显式供应；默认清单尚未切换，额外隔离下的构建失败、空工具链引导和跨目标 ABI 待查。
+- [x] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
+  - [六库评估](mcpp.md#mcpp-原生依赖评估)：mcpp 默认清单接管 JSON 及测试专用 Catch2，其余四库保留显式供应。Linux x86-64/glibc 在 `6dde28f` 副本从空 `target/` 离线构建，Catch2 123 通过、1 外部服务跳过，Python 19 通过，模块探针 11 → 21 → 22。[干净 Debian CI](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50338853369) 未预装系统 JSON 和 Catch2，在线解析并编译 3.12.0 / 3.15.2，结果相同。此项验收限 Linux x86-64/glibc，不含额外的 bubblewrap 隔离。
+- [ ] 在其他目标复核 mcpp 依赖的 ABI 和头文件来源，分别记录交叉编译和原生测试，特别检查 Windows 静态依赖与 CRT。
 - [x] `version.hpp` 的 `kFrameworkVersion` 是版本来源，`mcpp.toml` 仅保留受检副本。PR 和发布入口共用 `check_version()`。`python3 scripts/test_release_version.py` 5 项通过；本地模拟 `v0.3.0` 通过，`v0.2.76` 和清单不符均在构建前拒绝，未发布。
 
 ## 2. 先切断跨层依赖

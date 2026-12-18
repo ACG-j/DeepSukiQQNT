@@ -65,10 +65,6 @@ int main() {
         add_linux_system_paths();
     }
 
-    if (mcpp::has_feature("catch2")) {
-        mcpp::link_lib("Catch2Main");
-        mcpp::link_lib("Catch2");
-    }
     mcpp::link_lib("trantor");
     mcpp::link_lib(windows && abi == "msvc" ? "libssl" : "ssl");
     mcpp::link_lib(windows && abi == "msvc" ? "libcrypto" : "crypto");
