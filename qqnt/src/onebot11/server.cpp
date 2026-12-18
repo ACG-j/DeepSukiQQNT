@@ -1,4 +1,5 @@
 #include "deepsuki/qqnt/onebot11/server.hpp"
+#include "forward_nodes.hpp"
 #include "../util/saturating_u32.hpp"
 #include "deepsuki/qqnt/net/async_http.hpp"
 #include "deepsuki/qqnt/net/http_ws_util.hpp"
@@ -1113,6 +1114,10 @@ struct OneBot11Server::Impl {
                 finish(errResp(10002, parsedSegs.error(), echo));
                 return;
             }
+            if (auto decoded = decodeForwardNodes(*parsedSegs); !decoded) {
+                finish(errResp(10003, decoded.error(), echo));
+                return;
+            }
             resolveReplySegments(*parsedSegs);
 
             uint64_t groupId = getJsonU64(params, "group_id");
@@ -2163,30 +2168,25 @@ struct OneBot11Server::Impl {
                 finish(errResp(10002, "Missing messages array", echo));
                 return;
             }
-            nlohmann::json nodes = nlohmann::json::array();
-            for (const auto& item : params.at("messages")) {
-                if (item.is_object() && item.contains("data") && item.at("data").is_object()) {
-                    nodes.push_back(item.at("data"));
-                } else {
-                    nodes.push_back(item);
-                }
-            }
-            protocol::MessageSegment seg;
-            seg.kind = protocol::SegmentKind::Forward;
-            seg.appPayload = nodes.dump();
             const bool isGroup = action == "send_group_forward_msg" || getJsonU64(params, "group_id") != 0;
+            const auto peer = getJsonU64(params, isGroup ? "group_id" : "user_id");
+            if (peer == 0) {
+                finish(errResp(10002, isGroup ? "Missing 'group_id'" : "Missing 'user_id'", echo));
+                return;
+            }
+            auto seg = parseForwardMessage(params.at("messages"));
+            if (!seg) {
+                finish(errResp(10003, seg.error(), echo));
+                return;
+            }
             auto done = [finish = std::move(finish), echo](auto res) {
                 if (!res.has_value()) { finish(errResp(10003, res.error(), echo)); return; }
                 finish(okResp({{"message_id", res->messageId}}, echo));
             };
             if (isGroup) {
-                const uint64_t groupId = getJsonU64(params, "group_id");
-                if (groupId == 0) { finish(errResp(10002, "Missing 'group_id'", echo)); return; }
-                client->sendGroupMessage(groupId, {std::move(seg)}, std::move(done));
+                client->sendGroupMessage(peer, {std::move(*seg)}, std::move(done));
             } else {
-                const uint64_t userId = getJsonU64(params, "user_id");
-                if (userId == 0) { finish(errResp(10002, "Missing 'user_id'", echo)); return; }
-                client->sendPrivateMessage(userId, {std::move(seg)}, std::move(done));
+                client->sendPrivateMessage(peer, {std::move(*seg)}, std::move(done));
             }
             return;
         }

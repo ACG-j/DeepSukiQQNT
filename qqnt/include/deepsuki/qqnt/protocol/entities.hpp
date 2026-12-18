@@ -160,6 +160,17 @@ enum class SegmentKind : uint8_t {
     Rps,
 };
 
+struct MessageSegment;
+
+struct ForwardNode {
+    std::uint64_t uin{0};
+    std::string uid;
+    std::string name;
+    std::uint64_t time{0};
+    std::vector<MessageSegment> content;
+    std::optional<std::int64_t> sourceMessageId;
+};
+
 struct MessageSegment {
     SegmentKind kind{SegmentKind::Text};
     std::string text;
@@ -205,6 +216,8 @@ struct MessageSegment {
     std::vector<uint8_t> ntv2IndexNode;  // Original download descriptor, separate from display metadata.
     std::vector<uint8_t> rawElem;
     std::vector<std::vector<uint8_t>> preparedElems;
+
+    std::vector<ForwardNode> forwardNodes;
 
     static MessageSegment makeText(std::string value) {
         MessageSegment seg;

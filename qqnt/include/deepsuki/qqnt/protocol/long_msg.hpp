@@ -11,14 +11,6 @@
 
 namespace deepsuki::qqnt::protocol {
 
-struct ForwardNode {
-    std::uint64_t uin{0};
-    std::string uid;
-    std::string name;
-    std::uint64_t time{0};
-    std::vector<MessageSegment> content;
-};
-
 [[nodiscard]] std::vector<std::uint8_t> gzipCompress(std::span<const std::uint8_t> data);
 [[nodiscard]] std::expected<std::vector<std::uint8_t>, std::string> gzipDecompress(
     std::span<const std::uint8_t> data);

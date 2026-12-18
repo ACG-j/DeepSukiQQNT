@@ -28,7 +28,7 @@
 ## 2. 先切断跨层依赖
 
 - [x] `DeviceIdentity` 和随机生成移到独立头文件与实现；协议层不再包含会话存储。`test_device_identity.cpp` 对照 `ce99647` 的两组固定请求字节并检查清理会话，`test_config_integration.py` 验证设备配置往返。Linux x86-64 上 mcpp C++26 的 Catch2 111 通过、另跑 Python 19 通过，CMake C++23 的 CTest 115 通过；各跳过 1 项外部服务测试。
-- [ ] 将 OneBot 转发节点 JSON 解析移到适配器，媒体管线只接收领域对象；用嵌套转发、图片及非法节点回归，检查 `runtime` 不再引用 `onebot11`。
+- [x] OneBot 在 `forward_nodes.cpp` 解析转发节点，运行时只接收 `ForwardNode`、处理缓存与上传，不再引用 `onebot11`。`test_forward_nodes.cpp` 覆盖嵌套节点和图片、引用与回退、已有转发卡片及非法输入；另跑原图片准备和模拟 HTTP 发送回归。未验证外部服务的嵌套发送。
 - [ ] 为项目内 `#include`、`import` 和 `export import` 建立依赖检查。覆盖接口与实现，区分实际导入环和目录间反向依赖；用故意反向引用的测试样例验证会失败。
 
 ## 3. 分批迁移命名模块
@@ -67,7 +67,7 @@
 - [ ] `src/wtlogin/trans_emp.cpp`（695）：分开请求编码和响应解析，保持字段契约。
 - [ ] `src/protocol/group_fs.cpp`（689）：按文件和目录操作划分职责。
 - [ ] `src/util/qr_code.cpp`（643）：分开编码与渲染，用合成数据检查输出。
-- [ ] `src/runtime/media_pipeline.cpp`（627）：移出适配器解析，分离资源准备与发送编排。
+- [x] `src/runtime/media_pipeline.cpp` 从 627 行降到 198 行，保留发送编排；上传实现 `media_upload.cpp` 363 行，来源解析 `forward_sources.hpp` 39 行，适配器 `forward_nodes.cpp` 103 行。Linux x86-64 拆前补两例后 Catch2 113 通过；拆后 mcpp C++26 的 Catch2 116 通过、Python 19 通过，CMake C++23 的 CTest 120 通过，各跳过 1 项外部服务。
 
 ### 测试
 

@@ -1,0 +1,363 @@
+#include "deepsuki/qqnt/runtime/media_pipeline.hpp"
+
+#include "media_upload.hpp"
+#include "outbound_image.hpp"
+
+#include "deepsuki/qqnt/crypto/hash.hpp"
+#include "deepsuki/qqnt/net/resource_loader.hpp"
+#include "deepsuki/qqnt/protocol/group_operations.hpp"
+#include "deepsuki/qqnt/protocol/message_codec.hpp"
+#include "deepsuki/qqnt/protocol/rich_media.hpp"
+
+#include <trantor/net/EventLoop.h>
+
+#include <algorithm>
+
+namespace deepsuki::qqnt::runtime {
+namespace {
+
+using detail::fileNameOf;
+using protocol::RichMediaFile;
+using protocol::RichMediaKind;
+
+std::span<const std::uint8_t> first10m(const std::vector<std::uint8_t>& bytes) {
+    return std::span<const std::uint8_t>(bytes.data(), std::min<std::size_t>(bytes.size(), 10U * 1024U * 1024U));
+}
+
+void withHighwaySession(
+    const std::shared_ptr<session::BotSession>& session,
+    std::function<void(std::expected<protocol::HighwaySessionResult, std::string>)> callback) {
+    session->sendHighwaySessionRequest(
+        [session, callback = std::move(callback)](std::expected<codec::SsoResponse, msf::SsoError> resp) {
+            if (!resp.has_value()) {
+                callback(std::unexpected(resp.error().message));
+                return;
+            }
+            if (resp->retcode != 0) {
+                callback(std::unexpected("HttpConn.0x6ff_501 retcode " + std::to_string(resp->retcode)));
+                return;
+            }
+            callback(protocol::parseHighwaySessionResp(resp->payload, session->uin()));
+        });
+}
+
+std::string highwayUrl(const protocol::HighwaySessionResult& session, const std::vector<std::string>& fallback) {
+    if (const auto it = session.serversByServiceType.find(1); it != session.serversByServiceType.end() && !it->second.empty()) {
+        return it->second.front();
+    }
+    return fallback.empty() ? std::string() : fallback.front();
+}
+
+void putHighway(
+    const std::shared_ptr<session::BotSession>& session,
+    const protocol::HighwaySessionResult& ticket,
+    std::uint32_t commandId,
+    std::vector<std::uint8_t> ext,
+    std::vector<std::uint8_t> file,
+    const std::vector<std::string>& fallbackUrls,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    const auto url = highwayUrl(ticket, fallbackUrls);
+    if (url.empty()) {
+        callback(std::unexpected(std::string("Highway session did not include an upload server")));
+        return;
+    }
+    session::BotSession::HighwayUploadRequest req;
+    req.url = url;
+    req.commandId = commandId;
+    req.serviceTicket = ticket.sigSession;
+    req.extendInfo = std::move(ext);
+    req.file = std::move(file);
+    session->uploadHighway(std::move(req), std::move(callback));
+}
+
+} // namespace
+
+void detail::sendMediaRequest(
+    const std::shared_ptr<session::BotSession>& session,
+    std::string command,
+    std::vector<std::uint8_t> payload,
+    std::function<void(std::expected<std::vector<std::uint8_t>, std::string>)> callback) {
+    if (!session || !session->isOnline()) {
+        callback(std::unexpected(std::string("BotSession is not online")));
+        return;
+    }
+    msf::SsoRequestOptions opts;
+    opts.command = std::move(command);
+    opts.payload = std::move(payload);
+    opts.protocol = codec::ServiceProtocol::Protocol12;
+    opts.encrypt = codec::EncryptType::D2Key;
+    opts.signIfWhitelisted = true;
+    session->sendSsoRequest(
+        std::move(opts),
+        [callback = std::move(callback)](std::expected<codec::SsoResponse, msf::SsoError> resp) {
+            if (!resp.has_value()) {
+                callback(std::unexpected(resp.error().message));
+                return;
+            }
+            if (resp->retcode != 0) {
+                callback(std::unexpected(
+                    "SSO retcode " + std::to_string(resp->retcode) +
+                    (resp->extra.empty() ? "" : ": " + resp->extra)));
+                return;
+            }
+            callback(std::move(resp->payload));
+        });
+}
+
+void detail::uploadRich(
+    const std::shared_ptr<session::BotSession>& session,
+    bool isGroup,
+    std::uint64_t peerUin,
+    const std::string& peerUid,
+    protocol::MessageSegment& segment,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    const auto kind = segment.kind == protocol::SegmentKind::Record
+                          ? RichMediaKind::Record
+                          : (segment.kind == protocol::SegmentKind::Video ? RichMediaKind::Video : RichMediaKind::Image);
+    const std::string ref = !segment.fileId.empty() ? segment.fileId : segment.url;
+    net::loadResource(session->eventLoop(), ref, [=, &segment, callback = std::move(callback)](auto loaded) mutable {
+        if (!loaded.has_value()) {
+            callback(std::unexpected(loaded.error()));
+            return;
+        }
+        std::expected<RichMediaFile, std::string> main = std::unexpected(std::string("unsupported media"));
+        std::optional<RichMediaFile> thumb;
+        if (kind == RichMediaKind::Image) {
+            main = detail::describeOutboundImage(std::move(*loaded), ref);
+        } else if (kind == RichMediaKind::Record) {
+            main = protocol::describeRecord(std::move(*loaded), fileNameOf(ref));
+            if (!main.has_value()) {
+                callback(std::unexpected(main.error()));
+                return;
+            }
+        } else {
+            main = protocol::describeVideo(std::move(*loaded), fileNameOf(ref), segment.duration);
+            if (!segment.coverRef.empty()) {
+                // Cover is resolved below before the OIDB request.
+            } else {
+                const std::uint8_t jpeg[] = {0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01,
+                                             0x00, 0x01, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xD9};
+                thumb = protocol::describeImage(std::vector<std::uint8_t>(std::begin(jpeg), std::end(jpeg)), "cover.jpg");
+            }
+        }
+        if (!main.has_value()) {
+            callback(std::unexpected(main.error()));
+            return;
+        }
+        auto onError = callback;
+        auto sendUpload = [=, &segment, callback = std::move(callback)](std::optional<RichMediaFile> cover) mutable {
+            const auto random = static_cast<std::uint64_t>(segment.fileSize ^ main->bytes.size() ^ peerUin);
+            auto payload = protocol::buildRichUploadOidb(
+                kind, isGroup, isGroup ? peerUin : 0, peerUid, *main, cover ? &*cover : nullptr,
+                segment.subType, segment.summary, random == 0 ? 1 : random);
+            detail::sendMediaRequest(session, protocol::oidbTrpcCommand(protocol::richUploadCommand(kind, isGroup), 100), std::move(payload),
+                [=, &segment, callback = std::move(callback)](auto body) mutable {
+                    if (!body.has_value()) {
+                        callback(std::unexpected(body.error()));
+                        return;
+                    }
+                    auto parsed = protocol::parseRichUploadOidb(*body);
+                    if (!parsed.has_value()) {
+                        callback(std::unexpected(parsed.error()));
+                        return;
+                    }
+                    if (parsed->uKey.empty()) {
+                        segment.preparedElems = protocol::buildNtv2MessageElems(isGroup, kind, parsed->compatInner, parsed->msgInfo);
+                        segment.fileId = parsed->fileUuid;
+                        callback({});
+                        return;
+                    }
+                    withHighwaySession(session, [=, &segment, callback = std::move(callback), parsed = std::move(*parsed)](auto ticket) mutable {
+                        if (!ticket.has_value()) {
+                            callback(std::unexpected(ticket.error()));
+                            return;
+                        }
+                        auto ext = protocol::buildNtv2HighwayExt(
+                            parsed.fileUuid, parsed.uKey, parsed.fileSha1Hex, parsed.httpUrls, parsed.msgInfo);
+                        putHighway(session, *ticket, protocol::richHighwayCommandId(kind, isGroup, false), std::move(ext),
+                                   main->bytes, parsed.httpUrls,
+                                   [=, &segment, callback = std::move(callback)](auto put) mutable {
+                                       if (!put.has_value()) {
+                                           callback(std::unexpected(put.error()));
+                                           return;
+                                       }
+                                       segment.preparedElems = protocol::buildNtv2MessageElems(
+                                           isGroup, kind, parsed.compatInner, parsed.msgInfo);
+                                       segment.fileId = parsed.fileUuid;
+                                       callback({});
+                                   });
+                    });
+                });
+        };
+        if (kind == RichMediaKind::Video && !segment.coverRef.empty()) {
+            net::loadResource(session->eventLoop(), segment.coverRef, [onError, sendUpload = std::move(sendUpload)](auto coverBytes) mutable {
+                if (!coverBytes.has_value()) {
+                    onError(std::unexpected(coverBytes.error()));
+                    return;
+                }
+                auto probed = protocol::probeImage(*coverBytes);
+                if (!probed.has_value()) {
+                    onError(std::unexpected(probed.error()));
+                    return;
+                }
+                sendUpload(protocol::describeImage(std::move(*coverBytes), "cover.jpg"));
+            });
+            return;
+        }
+        sendUpload(std::move(thumb));
+    });
+}
+
+void uploadGroupFileBytes(
+    const std::shared_ptr<session::BotSession>& session,
+    std::uint64_t groupUin,
+    std::string folderId,
+    std::string fileName,
+    std::vector<std::uint8_t> bytes,
+    std::function<void(std::expected<std::string, std::string>)> callback) {
+    const auto md5 = crypto::md5(bytes);
+    const auto sha = crypto::sha1(bytes);
+    const auto tri = crypto::triSha1(bytes);
+    const auto md510 = crypto::md5(first10m(bytes));
+    auto payload = protocol::buildGroupFileUploadOidb(groupUin, folderId, fileName, bytes.size(), sha, tri, md5);
+    detail::sendMediaRequest(session, "OidbSvcTrpcTcp.0x6d6_0", std::move(payload),
+        [=, bytes = std::move(bytes), callback = std::move(callback)](auto body) mutable {
+            if (!body.has_value()) {
+                callback(std::unexpected(body.error()));
+                return;
+            }
+            auto ticket = protocol::parseGroupFileUploadOidb(*body);
+            if (!ticket.has_value()) {
+                callback(std::unexpected(ticket.error()));
+                return;
+            }
+            const std::string fileId = ticket->fileId;
+            auto feed = [session, groupUin, fileId, callback]() {
+                const std::uint32_t random = 1;
+                detail::sendMediaRequest(session, "OidbSvcTrpcTcp.0x6d9_4", protocol::buildGroupFileFeedOidb(groupUin, fileId, random),
+                    [callback = std::move(callback), fileId](auto feedBody) {
+                        if (!feedBody.has_value()) {
+                            callback(std::unexpected(feedBody.error()));
+                            return;
+                        }
+                        auto ack = protocol::parseGroupFsAck(*feedBody, 5, "OidbSvcTrpcTcp.0x6d9_4");
+                        if (!ack.has_value()) {
+                            callback(std::unexpected(ack.error()));
+                            return;
+                        }
+                        callback(fileId);
+                    });
+            };
+            if (ticket->exists) {
+                feed();
+                return;
+            }
+            withHighwaySession(session, [session, groupUin, fileName, bytes = std::move(bytes), md5, md510, tri, ticket = std::move(*ticket), callback, feed = std::move(feed)](auto hw) mutable {
+                if (!hw.has_value()) {
+                    callback(std::unexpected(hw.error()));
+                    return;
+                }
+                const std::string host = ticket.uploadIp.empty() && !hw->serversByServiceType.empty()
+                                             ? std::string()
+                                             : ticket.uploadIp;
+                auto ext = protocol::buildFileUploadExt(
+                    session->uin(), groupUin, fileName, bytes.size(), md5, ticket.fileKey, md510, tri, ticket.fileId,
+                    ticket.checkKey, host, ticket.uploadPort == 0 ? 80 : ticket.uploadPort, true);
+                std::vector<std::string> fallback;
+                if (!ticket.uploadIp.empty()) {
+                    fallback.push_back("http://" + ticket.uploadIp + ":" + std::to_string(ticket.uploadPort == 0 ? 80 : ticket.uploadPort) + "/");
+                }
+                putHighway(session, *hw, 71, std::move(ext), std::move(bytes), fallback,
+                           [feed = std::move(feed), callback = std::move(callback)](auto put) mutable {
+                               if (!put.has_value()) {
+                                   callback(std::unexpected(put.error()));
+                                   return;
+                               }
+                               feed();
+                           });
+            });
+        });
+}
+
+void uploadPrivateFileBytes(
+    const std::shared_ptr<session::BotSession>& session,
+    std::uint64_t peerUin,
+    std::string peerUid,
+    std::string fileName,
+    std::vector<std::uint8_t> bytes,
+    std::function<void(std::expected<protocol::SendMessageResult, std::string>)> callback) {
+    if (bytes.size() > 0xffffffffULL) {
+        callback(std::unexpected(std::string("private file exceeds 4 GiB")));
+        return;
+    }
+    const auto md5 = crypto::md5(bytes);
+    const auto sha = crypto::sha1(bytes);
+    const auto tri = crypto::triSha1(bytes);
+    const auto md510 = crypto::md5(first10m(bytes));
+    auto payload = protocol::buildOfflineFileUploadOidb(
+        session->uid(), peerUid, fileName, static_cast<std::uint32_t>(bytes.size()), md5, md510, sha, tri);
+    detail::sendMediaRequest(session, "OidbSvcTrpcTcp.0xe37_1700", std::move(payload),
+        [=, bytes = std::move(bytes), callback = std::move(callback)](auto body) mutable {
+            if (!body.has_value()) {
+                callback(std::unexpected(body.error()));
+                return;
+            }
+            auto ticket = protocol::parseOfflineFileUploadOidb(*body);
+            if (!ticket.has_value()) {
+                callback(std::unexpected(ticket.error()));
+                return;
+            }
+            const auto fileUuid = ticket->uuid;
+            const auto crcMedia = ticket->crcMedia;
+            const auto fileSize = bytes.size();
+            auto sendMsg = [session, peerUin, peerUid, fileName, md510, fileUuid, crcMedia, fileSize, callback]() {
+                const auto now = static_cast<std::uint32_t>(std::time(nullptr));
+                auto msg = protocol::buildPrivateFileMessage(
+                    peerUin, peerUid, fileName, fileUuid, crcMedia, md510, fileSize, 1, now, now + 7 * 24 * 3600);
+                detail::sendMediaRequest(session, "MessageSvc.PbSendMsg", std::move(msg), [callback](auto sent) {
+                    if (!sent.has_value()) {
+                        callback(std::unexpected(sent.error()));
+                        return;
+                    }
+                    callback(protocol::parseSendMsgResponse(*sent));
+                });
+            };
+            if (ticket->exists) {
+                sendMsg();
+                return;
+            }
+            withHighwaySession(session, [session, fileName, bytes = std::move(bytes), md5, sha, md510, tri, ticket = std::move(*ticket), callback, sendMsg](auto hw) mutable {
+                if (!hw.has_value()) {
+                    callback(std::unexpected(hw.error()));
+                    return;
+                }
+                std::string host;
+                std::uint32_t port = 80;
+                if (!ticket.uploadUrls.empty()) {
+                    auto url = ticket.uploadUrls.front();
+                    if (url.rfind("http://", 0) == 0) url.erase(0, 7);
+                    const auto colon = url.rfind(':');
+                    if (colon != std::string::npos) {
+                        host = url.substr(0, colon);
+                        try {
+                            port = static_cast<std::uint32_t>(std::stoul(url.substr(colon + 1)));
+                        } catch (...) {
+                            port = 80;
+                        }
+                    }
+                }
+                auto ext = protocol::buildFileUploadExt(
+                    session->uin(), 0, fileName, bytes.size(), md5, sha, md510, tri, ticket.uuid, ticket.uploadKey, host, port, false);
+                putHighway(session, *hw, 95, std::move(ext), std::move(bytes), ticket.uploadUrls,
+                           [sendMsg, callback](auto put) {
+                               if (!put.has_value()) {
+                                   callback(std::unexpected(put.error()));
+                                   return;
+                               }
+                               sendMsg();
+                           });
+            });
+        });
+}
+
+} // namespace deepsuki::qqnt::runtime
