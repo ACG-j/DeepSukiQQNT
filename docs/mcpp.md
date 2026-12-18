@@ -27,6 +27,16 @@ mcpp test --profile release --timeout 90              # 运行原有 Catch2 套�
 
 `mcpp test` 自动启用 `catch2` 特性，并把现有 C++ 测试链接为一个 Catch2 程序。它不会运行 CTest 的 Python 集成测试。真实签名服务测试默认跳过，不要在普通开发测试中设置 `DEEPSUKI_TEST_QSIGN_URL`。这套开发产物使用所选工具链与依赖前缀，不当作正式 Release 包。
 
+[mcpp PR 检查](../.github/workflows/mcpp.yml) 在干净的 Linux x86-64 容器中校验 mcpp 发行包，使用发行版开发库与发布脚本校验过的 Trantor。除 Catch2 和模块增量探针外，还运行 probe、config、management 三组 Python 集成测试。本地复现这三组测试：
+
+```sh
+mkdir -p build
+mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
+  python3 scripts/test_mcpp_integration.py build/mcpp.jsonl
+```
+
+脚本只使用本次构建报告里的程序路径和启动环境，不从 `target/` 猜测版本或架构。报告包含本机路径，不提交。
+
 `mcpp why toolchain` 可查看选中的工具链。`mcpp build --configure-only` 可在不编译主程序的情况下更新 `target/compile_commands.json`；mcpp 仍可能需要先编译 `build.mcpp`。
 
 ## 更新版本
