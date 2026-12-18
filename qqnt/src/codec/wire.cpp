@@ -1,6 +1,9 @@
+#ifdef DEEPSUKI_QQNT_MODULES
+module deepsuki.qqnt.codec.wire;
+import std;
+#else
 #include "deepsuki/qqnt/codec/wire.hpp"
-
-#include <cstring>
+#endif
 
 namespace deepsuki::qqnt::codec {
 namespace {

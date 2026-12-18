@@ -45,7 +45,9 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 ## 验证命名模块
 
-`mcpp.toml` 发现 `qqnt/src/` 下的 `.cppm` 接口和 `.cpp` 实现。库入口 [qqnt.cppm](../qqnt/src/qqnt.cppm) 目前只公开 `deepsuki::qqnt::kFrameworkVersion`；定义仍来自 `version.hpp`，没有复制版本号。业务组件还未整体迁移，不能通过 `import deepsuki.qqnt;` 获得全部 API。
+`mcpp.toml` 发现 `qqnt/include/`、`qqnt/src/` 下的 `.cppm` 接口和 `qqnt/src/` 下的 `.cpp` 实现。库入口 [qqnt.cppm](../qqnt/src/qqnt.cppm) 目前只公开 `deepsuki::qqnt::kFrameworkVersion`；定义仍来自 `version.hpp`，没有复制版本号。业务组件还未整体迁移，不能通过 `import deepsuki.qqnt;` 获得全部 API。
+
+新模块直接 `import deepsuki.qqnt.codec.wire;`，不通过根模块转发。声明只在 [wire.cppm](../qqnt/include/deepsuki/qqnt/codec/wire.cppm)，实现只在 [wire.cpp](../qqnt/src/codec/wire.cpp)。旧翻译单元用 `wire.hpp` 过渡：mcpp 和 CMake 模块构建时它只导入模块，非模块 CMake 构建时它引入同一份声明。混合迁移期间先写所有传统头，再导入模块（包括这种过渡头），避免 GCC 在 `import std` 后重新声明标准库类型。
 
 准备好 mcpp 本机工具链后，可在仓库根目录运行：
 

@@ -35,7 +35,7 @@
 
 先从叶子模块开始。小模块可只用 `.cppm`，较大模块用接口加实现单元。每次同时迁移直接消费者，删除被替代的业务头；大文件优先按第 4 节拆分，再迁移各职责。仓库外的三模块样例不是工程验收。
 
-- [ ] `codec.wire`：验证大端读写、长度前缀、截断后游标和输出不变。
+- [x] `codec.wire`：`wire.cppm` 声明、`wire.cpp` 实现，旧 `wire.hpp` 仅作[过渡入口](mcpp.md#验证命名模块)。原声明和函数体未改，mcpp 和 CMake 模块扫描均识别 17 个消费者及实现单元。新增 `test_wire.cpp` 后迁移前后 `[wire]` 5 例、104 断言通过（固定大端字节、含/不含前缀、截断后非零游标与输出不变）。Linux x86-64 mcpp C++26 Catch2 119 通过、Python 19 通过，CMake C++26 模块及 C++23 非模块完整复跑均 CTest 123 通过，各跳过 1 项外部服务。首次 CTest 的 DNS 端口冲突见第 4 节。
 - [ ] `codec.mini_proto`：验证编码字节、溢出、截断、正常 EOF 与失败状态区分。
 - [ ] `codec.tlv`：只在实现中引入 `wire`，验证重复标签、长度限制和借用视图生命周期。
 - [ ] 迁移基础类型、数值、平台、日志与工具模块，避免形成所有业务都导入的聚合模块。
@@ -70,6 +70,8 @@
 - [x] `src/runtime/media_pipeline.cpp` 从 627 行降到 198 行，保留发送编排；上传实现 `media_upload.cpp` 363 行，来源解析 `forward_sources.hpp` 39 行，适配器 `forward_nodes.cpp` 103 行。Linux x86-64 拆前补两例后 Catch2 113 通过；拆后 mcpp C++26 的 Catch2 116 通过、Python 19 通过，CMake C++23 的 CTest 120 通过，各跳过 1 项外部服务。
 
 ### 测试
+
+- [ ] 从生命周期测试独立出本地备用 DNS 夹具，解决 UDP 选到已占用的 TCP 端口导致 `EADDRINUSE` 的问题。CMake C++23 和 C++26 各复现一次；保留正常、假 IP 和截断转 TCP 三个场景，重复运行检查稳定性。
 
 - [ ] `tests/test_session_lifecycle.cpp`（1585）：按生命周期阶段拆分，复用无外部依赖的夹具。
 - [ ] `tests/test_onebot11_server.cpp`（1085）：分开传输、动作和事件测试。

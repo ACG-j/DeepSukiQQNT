@@ -1,8 +1,7 @@
 #include "deepsuki/qqnt/codec/tlv.hpp"
 
-#include "deepsuki/qqnt/codec/wire.hpp"
-
 #include <limits>
+#include "deepsuki/qqnt/codec/wire.hpp"
 
 namespace deepsuki::qqnt::codec {
 namespace {

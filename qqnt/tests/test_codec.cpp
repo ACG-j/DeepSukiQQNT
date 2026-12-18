@@ -4,7 +4,6 @@
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/codec/tlv.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
 
 #include <algorithm>
@@ -15,6 +14,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+#include "deepsuki/qqnt/codec/wire.hpp"
 
 using namespace deepsuki::qqnt;
 

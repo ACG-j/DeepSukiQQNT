@@ -1,9 +1,9 @@
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 
-#include "deepsuki/qqnt/codec/wire.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
 
 #include <array>
+#include "deepsuki/qqnt/codec/wire.hpp"
 
 namespace deepsuki::qqnt::codec {
 namespace {

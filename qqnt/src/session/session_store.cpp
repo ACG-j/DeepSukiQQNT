@@ -1,10 +1,10 @@
 #include "deepsuki/qqnt/session/session_store.hpp"
 
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
 
 #include <openssl/crypto.h>
+#include "deepsuki/qqnt/codec/wire.hpp"
 
 namespace deepsuki::qqnt::session {
 namespace {

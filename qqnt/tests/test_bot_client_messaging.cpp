@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "messaging_push_fixture.hpp"
-#include "mock_msf_runtime_server.hpp"
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
@@ -23,6 +22,8 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include "mock_msf_runtime_server.hpp"
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;
