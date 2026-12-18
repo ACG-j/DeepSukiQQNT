@@ -166,6 +166,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_onebot11_server.cpp
         tests/test_onebot_config.cpp
         tests/test_qr_login_flow.cpp
+        tests/test_backup_dns.cpp
         tests/test_session_lifecycle.cpp
         tests/test_sign.cpp
         tests/test_wtlogin.cpp
