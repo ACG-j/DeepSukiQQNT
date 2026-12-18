@@ -188,6 +188,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_cq_codec.cpp
         tests/test_onebot_actions.cpp
         tests/test_onebot_transport.cpp
+        tests/test_onebot_reverse_ws.cpp
         tests/test_onebot_management.cpp
         tests/test_onebot_events.cpp
         tests/test_onebot11_server.cpp
