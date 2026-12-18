@@ -45,6 +45,25 @@ class ConfigIntegration(unittest.TestCase):
                         if proc.poll() is None:
                             proc.kill()
 
+    def test_generated_device_config_round_trips(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("DEEPSUKI_")}
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "device.json"
+            copied = pathlib.Path(temp) / "copied.json"
+            created = subprocess.run([EXE, "--init-config", str(path), "--device-name", "UnitDevice"],
+                                     env=env, capture_output=True, timeout=10)
+            self.assertEqual(created.returncode, 0, created.stderr)
+            original = json.loads(path.read_text(encoding="utf-8"))["qq"]
+            self.assertEqual(original["device_name"], "UnitDevice")
+            self.assertRegex(original["guid"], r"^[0-9a-f]{32}$")
+
+            replayed = subprocess.run([EXE, "--config", str(path), "--init-config", str(copied)],
+                                      env=env, capture_output=True, timeout=10)
+            self.assertEqual(replayed.returncode, 0, replayed.stderr)
+            restored = json.loads(copied.read_text(encoding="utf-8"))["qq"]
+            self.assertEqual(restored["guid"], original["guid"])
+            self.assertEqual(restored["device_name"], original["device_name"])
+
     def test_template_and_validation(self):
         with tempfile.TemporaryDirectory() as temp:
             env = dict(os.environ)

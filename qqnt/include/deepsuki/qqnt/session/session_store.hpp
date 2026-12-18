@@ -1,10 +1,10 @@
 #pragma once
 
+#include "deepsuki/qqnt/device_identity.hpp"
 #include "deepsuki/qqnt/session/credential_store.hpp"
 #include "deepsuki/qqnt/session/ticket_import.hpp"
 #include "deepsuki/qqnt/wtlogin/login_reply.hpp"
 
-#include <array>
 #include <cstdint>
 #include <expected>
 #include <map>
@@ -15,13 +15,8 @@
 
 namespace deepsuki::qqnt::session {
 
-struct DeviceIdentity {
-    std::array<std::uint8_t, 16> guid{};
-    std::string deviceName{"DeepSuki-QQNT"};
-
-    static std::expected<DeviceIdentity, std::string> generateRandom(
-        std::string deviceName = "DeepSuki-QQNT");
-};
+// Keep the session-facing name for existing callers.
+using ::deepsuki::qqnt::DeviceIdentity;
 
 struct AccountProfile {
     std::uint16_t faceId{0};

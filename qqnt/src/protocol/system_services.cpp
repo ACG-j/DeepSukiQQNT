@@ -4,6 +4,8 @@
 
 #include <openssl/rand.h>
 
+#include <utility>
+
 namespace deepsuki::qqnt::protocol {
 namespace {
 
@@ -87,7 +89,7 @@ std::expected<OidbEnvelope, std::string> decodeOidb(std::span<const std::uint8_t
 
 std::vector<std::uint8_t> buildSsoInfoSyncRequest(
     const platform::ClientProfile& profile,
-    const session::DeviceIdentity& device,
+    const DeviceIdentity& device,
     std::uint32_t reqRandom,
     bool userTriggered) {
     const std::uint32_t rnd = reqRandom != 0 ? reqRandom : randomU32();
