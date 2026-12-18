@@ -135,7 +135,7 @@ qqnt_onebot --config config.json
 
 #### 从源码编译
 
-CMake 开发构建优先使用工具链已识别的 C++26 模式；显式指定 `-DCMAKE_CXX_STANDARD=26` 时不降级。发布包、Docker 和 mcpp 默认仍走 C++23，详见[迁移和回滚指南](docs/cpp26.md)。
+CMake 开发构建优先使用工具链已识别的 C++26 模式；显式指定 `-DCMAKE_CXX_STANDARD=26` 时不降级。mcpp 开发构建使用 C++26；发布包和 Docker 默认仍走 C++23，详见[迁移和回滚指南](docs/cpp26.md)。
 
 需要 **CMake 3.25+**、支持 `std::expected` 的 C++23 或更新的编译器与标准库、OpenSSL 3、zlib、`nlohmann_json`、`c-ares`、Trantor `1.5.28`（测试需 Catch2 3）：
 
@@ -147,7 +147,7 @@ ctest --test-dir build --output-on-failure
 
 如未安装 Catch2，构建时传入 `-DDEEPSUKI_QQNT_BUILD_TESTS=OFF`。
 
-也可使用可选的 [mcpp + mcppls 开发工作流](docs/mcpp.md)；CMake 仍用于正式构建、Docker 和发布。
+开发命名模块优先使用 [mcpp + mcppls](docs/mcpp.md)。CMake 保留 C++23 兼容构建，仍用于 Docker 和发布。
 
 </details>
 
