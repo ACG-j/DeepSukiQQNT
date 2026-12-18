@@ -1,0 +1,65 @@
+name: QQNT mcpp
+
+on:
+  pull_request:
+    paths:
+      - 'mcpp.toml'
+      - 'build.mcpp'
+      - 'qqnt/**'
+      - 'scripts/build_release.py'
+      - 'scripts/check_mcpp_modules.py'
+      - 'scripts/module_probe/**'
+      - 'scripts/test_mcpp_integration.py'
+      - '.github/workflows/mcpp.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcpp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: mcpp C++26 (Linux x86-64)
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    timeout-minutes: 35
+    steps:
+      - name: Install dependencies and verify mcpp archive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git xz-utils unzip \
+            cmake ninja-build build-essential python3 libssl-dev zlib1g-dev nlohmann-json3-dev \
+            libc-ares-dev libcatch2-dev
+          cd "$RUNNER_TEMP"
+          url=https://github.com/mcpp-community/mcpp/releases/latest/download
+          archive=mcpp-linux-x86_64.tar.gz
+          curl -fsSLO --retry 3 "$url/$archive"
+          curl -fsSLO --retry 3 "$url/$archive.sha256"
+          sha256sum -c "$archive.sha256"
+          mkdir mcpp
+          tar xzf "$archive" -C mcpp --strip-components=1
+          echo "$PWD/mcpp/bin" >> "$GITHUB_PATH"
+          mcpp/bin/mcpp --version
+          mcpp/bin/mcpp self config --mirror GLOBAL
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Trantor from the release source
+        run: |
+          python3 -c 'from scripts.build_release import fetch_trantor; fetch_trantor()'
+          cmake -S build/trantor-1.5.28 -B build/trantor-ci -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF
+          cmake --build build/trantor-ci -j2
+          cmake --install build/trantor-ci
+      - name: Build QQNT and run Python integration suites
+        run: |
+          report="$RUNNER_TEMP/build.jsonl"
+          mcpp build --release --strict -j2 --message-format json > "$report" || { cat "$report"; exit 1; }
+          python3 scripts/test_mcpp_integration.py "$report"
+      - name: Run Catch2 and verify module rebuilds
+        run: |
+          mcpp test --profile release --timeout 90 --strict --offline
+          python3 scripts/check_mcpp_modules.py
