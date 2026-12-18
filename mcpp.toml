@@ -26,10 +26,12 @@ main = "qqnt/tools/qqnt_onebot.cpp"
 kind = "bin"
 main = "qqnt/tools/qqnt_probe.cpp"
 
-[features]
-catch2 = {}
-
 [test]
 discover = ["qqnt/tests/test_*.cpp"]
 programs = "package"
-features = ["catch2"]
+
+[dependencies]
+nlohmann.json = "^3"
+
+[dev-dependencies]
+compat.catch2 = { version = "^3", features = ["main"] }

@@ -4,9 +4,11 @@
 
 ## 构建、运行与测试
 
-安装 [mcpp](https://github.com/mcpp-community/mcpp/releases)，用 `mcpp --version` 确认不是同名 C 预处理器。项目不锁定 mcpp、mcppls 或编译器版本，由 mcpp 选本机的默认工具链，也可用 `--toolchain` 或 `--target` 显式选择。工具链需要支持C++26 模式、`import std;` 和 `build.mcpp` 的模块接口；准备好工具链后可使用 `mcpp --offline ...`。
+安装 [mcpp](https://github.com/mcpp-community/mcpp/releases)，用 `mcpp --version` 确认不是同名 C 预处理器。项目不锁定 mcpp、mcppls 或编译器版本，由 mcpp 选本机的默认工具链，也可用 `--toolchain` 或 `--target` 显式选择。工具链需要支持 C++26 模式、`import std;` 和 `build.mcpp` 的模块接口；首次构建和首次测试分别需要获取普通依赖和开发依赖。工具链、索引和包缓存就绪后可加 `--offline`。
 
-依赖与 CMake 开发构建相同：OpenSSL、zlib、nlohmann_json、c-ares、Trantor，以及仅为测试所需的 Catch2。`DEEPSUKI_MCPP_PREFIX` 接受一个或多个以分号分隔的安装前缀（每个前缀下使用 `include/`、`lib/` 或 `lib64/`），可复用已安装的开发库：
+`mcpp.toml` 管理 `nlohmann.json` 和仅供测试的 `compat.catch2`。另行准备 OpenSSL、zlib、c-ares 和 Trantor，使用同一套目标 ABI。不要在 mcpp 前缀中混入其他版本的 Catch2 或 JSON 头，避免遮蔽包内头。CMake 仍用自己的 `find_package`。
+
+`DEEPSUKI_MCPP_PREFIX` 接受一个或多个以分号分隔的安装前缀（每个前缀下使用 `include/`、`lib/` 或 `lib64/`），可复用已安装的开发库：
 
 | 目标 | 依赖准备 |
 | --- | --- |
@@ -25,9 +27,9 @@ mcpp run --release qqnt_probe -- --help
 mcpp test --profile release --timeout 90              # 运行原有 Catch2 套件
 ```
 
-`mcpp test` 自动启用 `catch2` 特性，并把现有 C++ 测试链接为一个 Catch2 程序。它不会运行 CTest 的 Python 集成测试。真实签名服务测试默认跳过，不要在普通开发测试中设置 `DEEPSUKI_TEST_QSIGN_URL`。这套开发产物使用所选工具链与依赖前缀，不当作正式 Release 包。
+`mcpp test` 从开发依赖构建 Catch2（含 `main`），并把现有 C++ 测试链接为一个 Catch2 程序。它不会运行 CTest 的 Python 集成测试。真实签名服务测试默认跳过，不要在普通开发测试中设置 `DEEPSUKI_TEST_QSIGN_URL`。这套开发产物使用所选工具链与依赖前缀，不当作正式 Release 包。
 
-[mcpp PR 检查](../.github/workflows/mcpp.yml) 在干净的 Linux x86-64 容器中校验 mcpp 发行包，使用发行版开发库与发布脚本校验过的 Trantor。除 Catch2 和模块增量探针外，还运行 probe、config、management 三组 Python 集成测试。本地复现这三组测试：
+[mcpp PR 检查](../.github/workflows/mcpp.yml) 在干净的 Linux x86-64 容器中校验 mcpp 发行包，使用发行版的 OpenSSL、c-ares、zlib 与发布脚本校验过的 Trantor，不预装系统 JSON 和 Catch2。除 Catch2 和模块增量探针外，还运行 probe、config、management 三组 Python 集成测试。本地复现这三组测试：
 
 ```sh
 mkdir -p build
@@ -41,36 +43,20 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 ## mcpp 原生依赖评估
 
-**当前默认仍用开发库和前缀。** 以下是 Linux x86-64/glibc 的候选验证，不是安装要求。实测使用 mcpp `2026.12.18.1`、GCC `16.2.0`、`mcpplibs` 索引快照 `973562ab`。可用 `mcpp search <名称>` 对照当前索引。
+以下是 Linux x86-64/glibc 的供应选择与验证记录，不是工具链版本要求。实测使用 mcpp `2026.12.18.1`、GCC `16.2.0`、`mcpplibs` 索引快照 `973562ab`。可用 `mcpp search <名称>` 对照当前索引。
 
 | 依赖 | 来源和测试结果 | 选择依据 |
 | --- | --- | --- |
-| nlohmann/json | `nlohmann.json` 解析到 3.12.0。两个翻译单元用包内 `single_include` 传递并读写 `ordered_json`，文件跟踪未读取系统 JSON 头。 | 可以换来源，暂不换导入方式。混用 `import nlohmann.json;` 的探针在字符串比较和 `typeinfo` 处编译失败。跨单元须统一版本和 ABI 宏。 |
+| nlohmann/json | `nlohmann.json` 解析到 3.12.0。两个翻译单元用包内 `single_include` 传递并读写 `ordered_json`，文件跟踪未读取系统 JSON 头。 | 使用包内头，保留 `#include`。混用 `import nlohmann.json;` 的探针在字符串比较和 `typeinfo` 处编译失败。跨单元须统一版本和 ABI 宏。 |
 | Catch2 | `compat.catch2` 解析到 3.15.2，`main` 特性提供测试入口，按目标工具链编译源码。 | 只作开发依赖，不能再链接系统 `Catch2Main` / `Catch2`，也不能混用不同 Windows CRT 的产物。 |
 | Trantor | 该索引未找到 Trantor。沿用发布脚本校验的 1.5.28 源包，编译为静态库。 | 保留显式前缀，统一 C++ ABI、TLS 和 DNS 库。宿主 OpenSSL 4.1.1 下，第三方 `-Werror` 拒绝弃用的 `X509_check_host`，只在实验中为 Trantor 加 `-Wno-error=deprecated-declarations`。 |
 | OpenSSL | 系统 `libssl.so.4` / `libcrypto.so.4`；索引 `compat.openssl` 为 3.5 系列，使用 Configure / Make。 | 不单独改用 3.x，避免和 Trantor 引入不同主版本。 |
 | c-ares | 系统 1.34.9（`libcares.so.2`）；索引 `compat.c-ares` 为 1.34.5 静态源码。 | 保留与 Trantor 一致的供应；Windows 静态链接要匹配 `CARES_STATICLIB`。 |
 | zlib | 系统 1.4（`libz.so.1`）也由 `libcrypto.so.4` 引入。索引有 zlib 1.3.2 源码描述。 | 保持同一套头和库，不混入第二份静态实现，也不把 zlib-ng 当作已验证的替代。 |
 
-**复现候选**：在新的源码副本中，使用不含 JSON 和 Catch2 的依赖前缀。移除 `mcpp.toml` 的 `[features]` 中的 `catch2` 和 `[test]` 的 `features`，删去 `build.mcpp` 的 `if (mcpp::has_feature("catch2"))` 链接块。在清单末尾追加：
+**复验**：使用不含 JSON 和 Catch2 的依赖前缀，在新的源码目录运行上面的 Release 构建、Python 集成和 `mcpp test`。检查 `target/compile_commands.json` 中业务源文件是否使用包内 JSON 头、测试是否使用包内 Catch2。`build.mcpp` 不再手动链接 `Catch2Main` / `Catch2`。实测版本生成的 `mcpp.lock` 只记录本次普通依赖解析，不固定下次解析，也不记录开发依赖，因此作为本地产物忽略。
 
-```toml
-[dependencies]
-nlohmann.json = "^3"
-
-[dev-dependencies]
-compat.catch2 = { version = "^3", features = ["main"] }
-```
-
-预先准备好工具链、索引和校验过的源码归档后，从空 `target/` 运行。检查 `target/compile_commands.json` 中业务和测试源文件的头文件搜索路径，确认使用包内头；测试程序只链接一份 Catch2。不要在普通发布构建里引入测试依赖。
-
-```sh
-mcpp build --release --strict --offline --cache local -j2 --message-format json > build-report.jsonl
-python3 scripts/test_mcpp_integration.py build-report.jsonl
-mcpp test --profile release --timeout 90 --strict --offline --cache local
-```
-
-`c8d7b57` 的隔离副本中两个 CLI 构建成功，Catch2 116 通过。含 `codec.wire` 的 `83510f8` 在独立目录用同一组候选依赖复验，Catch2 119 通过。两次均跳过 1 项外部服务，Python 集成各 7 + 3 + 9 通过。后一次在额外启用 bubblewrap 隔离时，mcpp 编译 `build.mcpp` 的控制进程提前退出；上述复验使用独立工具目录、空项目产物和离线模式，不含该隔离层。尚未验证从空工具链在线引导或其他平台 ABI。
+基于 `6dde28f` 的空 `target/` 副本只为 Trantor 设置额外前缀，复用已校验的包缓存。84 条项目编译命令使用包内 JSON，28 条测试命令使用包内 Catch2。Catch2 123 通过、1 外部服务跳过，Python 集成 7 + 3 + 9 通过，离线增量探针 11 → 21 → 22。此前在 `83510f8` 副本中额外使用 bubblewrap 隔离时，`build.mcpp` 控制进程提前退出；这不是普通构建要求，未验证该隔离模式或其他目标 ABI。
 
 ## 更新版本
 
@@ -88,7 +74,7 @@ mcpp test --profile release --timeout 90 --strict --offline --cache local
 python3 scripts/check_mcpp_modules.py
 ```
 
-脚本把真实清单、版本模块和测试夹具复制到临时目录，不使用业务链接脚本或外部服务。严格构建后首次输出 `probe=11`，只改实现后为 `21`，再改接口常量后为 `22`。该检查不替代完整构建和 Catch2 测试。
+脚本把真实清单、版本模块和测试夹具复制到临时目录，不使用业务链接脚本或外部服务。它离线解析清单中的普通依赖，请先完成一次 `mcpp build`。严格构建后首次输出 `probe=11`，只改实现后为 `21`，再改接口常量后为 `22`。该检查不替代完整构建和 Catch2 测试。
 
 正式 CMake 目标也可以显式启用命名模块。使用能自动发现标准库模块元数据的工具链（[CMake 的 `import std` 支持](https://cmake.org/cmake/help/latest/manual/cmake-cxxmodules.7.html#import-std-support)，CMake 4.5 起、Ninja），并准备上面的第三方库。在新的构建目录运行：
 
