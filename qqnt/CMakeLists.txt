@@ -11,6 +11,7 @@ option(DEEPSUKI_QQNT_BUILD_TESTS "Build qqnt unit tests" ${DEEPSUKI_BUILD_TESTS}
 option(DEEPSUKI_QQNT_BUILD_TOOLS "Build qqnt command line tools" ON)
 
 add_library(deepsuki_qqnt STATIC
+    src/device_identity.cpp
     src/crypto/hash.cpp
     src/crypto/tea.cpp
     src/crypto/secp192k1.cpp
@@ -135,6 +136,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_console_logger.cpp
         tests/test_codec.cpp
         tests/test_credentials.cpp
+        tests/test_device_identity.cpp
         tests/test_extensions_milky_native.cpp
         tests/test_login_reply.cpp
         tests/test_messaging_and_contacts.cpp

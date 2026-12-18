@@ -27,7 +27,7 @@
 
 ## 2. 先切断跨层依赖
 
-- [ ] 提取设备身份值类型，存储、生成与协议编码分责；验证协议层不再引用 `session_store`，既有序列化和设备配置往返不变。
+- [x] `DeviceIdentity` 和随机生成移到独立头文件与实现；协议层不再包含会话存储。`test_device_identity.cpp` 对照 `ce99647` 的两组固定请求字节并检查清理会话，`test_config_integration.py` 验证设备配置往返。Linux x86-64 上 mcpp C++26 的 Catch2 111 通过、另跑 Python 19 通过，CMake C++23 的 CTest 115 通过；各跳过 1 项外部服务测试。
 - [ ] 将 OneBot 转发节点 JSON 解析移到适配器，媒体管线只接收领域对象；用嵌套转发、图片及非法节点回归，检查 `runtime` 不再引用 `onebot11`。
 - [ ] 为项目内 `#include`、`import` 和 `export import` 建立依赖检查。覆盖接口与实现，区分实际导入环和目录间反向依赖；用故意反向引用的测试样例验证会失败。
 

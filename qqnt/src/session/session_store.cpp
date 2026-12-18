@@ -5,7 +5,6 @@
 #include "deepsuki/qqnt/crypto/tea.hpp"
 
 #include <openssl/crypto.h>
-#include <openssl/rand.h>
 
 namespace deepsuki::qqnt::session {
 namespace {
@@ -172,17 +171,6 @@ std::expected<void, TicketImportError> applyTlvs(std::span<const codec::TlvView>
 }
 
 } // namespace
-
-std::expected<DeviceIdentity, std::string> DeviceIdentity::generateRandom(std::string deviceName) {
-    DeviceIdentity dev;
-    if (RAND_bytes(dev.guid.data(), static_cast<int>(dev.guid.size())) != 1) {
-        return std::unexpected("device: RAND_bytes failed");
-    }
-    if (!deviceName.empty()) {
-        dev.deviceName = std::move(deviceName);
-    }
-    return dev;
-}
 
 SessionStore::~SessionStore() { clear(); }
 

@@ -1,7 +1,7 @@
 #pragma once
 
+#include "deepsuki/qqnt/device_identity.hpp"
 #include "deepsuki/qqnt/platform/profile.hpp"
-#include "deepsuki/qqnt/session/session_store.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -65,7 +65,7 @@ std::vector<std::uint8_t> buildInputStatusOidb(std::string_view uid, std::uint32
 // trpc.msg.register_proxy.RegisterProxy.SsoInfoSync
 std::vector<std::uint8_t> buildSsoInfoSyncRequest(
     const platform::ClientProfile& profile,
-    const session::DeviceIdentity& device,
+    const DeviceIdentity& device,
     std::uint32_t reqRandom = 0,
     bool userTriggered = false);
 std::expected<SsoInfoSyncResult, std::string> parseSsoInfoSyncResponse(
