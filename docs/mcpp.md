@@ -39,6 +39,39 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 `mcpp why toolchain` 可查看选中的工具链。`mcpp build --configure-only` 可在不编译主程序的情况下更新 `target/compile_commands.json`；mcpp 仍可能需要先编译 `build.mcpp`。
 
+## mcpp 原生依赖评估
+
+**当前默认仍用开发库和前缀。** 以下是 Linux x86-64/glibc 的候选验证，不是安装要求。实测使用 mcpp `2026.12.18.1`、GCC `16.2.0`、`mcpplibs` 索引快照 `973562ab`。可用 `mcpp search <名称>` 对照当前索引。
+
+| 依赖 | 来源和测试结果 | 选择依据 |
+| --- | --- | --- |
+| nlohmann/json | `nlohmann.json` 解析到 3.12.0。两个翻译单元用包内 `single_include` 传递并读写 `ordered_json`，文件跟踪未读取系统 JSON 头。 | 可以换来源，暂不换导入方式。混用 `import nlohmann.json;` 的探针在字符串比较和 `typeinfo` 处编译失败。跨单元须统一版本和 ABI 宏。 |
+| Catch2 | `compat.catch2` 解析到 3.15.2，`main` 特性提供测试入口，按目标工具链编译源码。 | 只作开发依赖，不能再链接系统 `Catch2Main` / `Catch2`，也不能混用不同 Windows CRT 的产物。 |
+| Trantor | 该索引未找到 Trantor。沿用发布脚本校验的 1.5.28 源包，编译为静态库。 | 保留显式前缀，统一 C++ ABI、TLS 和 DNS 库。宿主 OpenSSL 4.1.1 下，第三方 `-Werror` 拒绝弃用的 `X509_check_host`，只在实验中为 Trantor 加 `-Wno-error=deprecated-declarations`。 |
+| OpenSSL | 系统 `libssl.so.4` / `libcrypto.so.4`；索引 `compat.openssl` 为 3.5 系列，使用 Configure / Make。 | 不单独改用 3.x，避免和 Trantor 引入不同主版本。 |
+| c-ares | 系统 1.34.9（`libcares.so.2`）；索引 `compat.c-ares` 为 1.34.5 静态源码。 | 保留与 Trantor 一致的供应；Windows 静态链接要匹配 `CARES_STATICLIB`。 |
+| zlib | 系统 1.4（`libz.so.1`）也由 `libcrypto.so.4` 引入。索引有 zlib 1.3.2 源码描述。 | 保持同一套头和库，不混入第二份静态实现，也不把 zlib-ng 当作已验证的替代。 |
+
+**复现候选**：在新的源码副本中，使用不含 JSON 和 Catch2 的依赖前缀。移除 `mcpp.toml` 的 `[features]` 中的 `catch2` 和 `[test]` 的 `features`，删去 `build.mcpp` 的 `if (mcpp::has_feature("catch2"))` 链接块。在清单末尾追加：
+
+```toml
+[dependencies]
+nlohmann.json = "^3"
+
+[dev-dependencies]
+compat.catch2 = { version = "^3", features = ["main"] }
+```
+
+预先准备好工具链、索引和校验过的源码归档后，从空 `target/` 运行。检查 `target/compile_commands.json` 中业务和测试源文件的头文件搜索路径，确认使用包内头；测试程序只链接一份 Catch2。不要在普通发布构建里引入测试依赖。
+
+```sh
+mcpp build --release --strict --offline --cache local -j2 --message-format json > build-report.jsonl
+python3 scripts/test_mcpp_integration.py build-report.jsonl
+mcpp test --profile release --timeout 90 --strict --offline --cache local
+```
+
+`c8d7b57` 的隔离副本中两个 CLI 构建成功，Catch2 116 通过。含 `codec.wire` 的 `83510f8` 在独立目录用同一组候选依赖复验，Catch2 119 通过。两次均跳过 1 项外部服务，Python 集成各 7 + 3 + 9 通过。后一次在额外启用 bubblewrap 隔离时，mcpp 编译 `build.mcpp` 的控制进程提前退出；上述复验使用独立工具目录、空项目产物和离线模式，不含该隔离层。尚未验证从空工具链在线引导或其他平台 ABI。
+
 ## 更新版本
 
 以 `qqnt/include/deepsuki/qqnt/version.hpp` 的 `kFrameworkVersion` 为准。改版本时同步 `mcpp.toml` 的 `package.version`，再运行 `python3 -c 'from scripts.build_release import check_version; print(check_version())'`。发布标签为 `v` 加该版本；清单或发布标签不一致时，发布脚本在调用构建工具前退出。
