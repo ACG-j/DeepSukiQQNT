@@ -1,10 +1,10 @@
 # 使用 mcpp 开发 DeepSukiQQNT
 
-这是一个可选的 mcpp 开发入口。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；现有 CMake、Docker、完整 CTest 集成测试和发布流程不变。
+命名模块开发优先使用 mcpp 和 mcppls。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；现有 CMake、Docker、完整 CTest 集成测试和发布流程不变。
 
 ## 构建、运行与测试
 
-安装 [mcpp](https://github.com/mcpp-community/mcpp/releases)，用 `mcpp --version` 确认不是同名 C 预处理器。项目不锁定 mcpp、mcppls 或编译器版本，由 mcpp 选本机的默认工具链，也可用 `--toolchain` 或 `--target` 显式选择。工具链需要支持项目使用的 C++23 和 `build.mcpp` 的模块接口；准备好工具链后可使用 `mcpp --offline ...`。
+安装 [mcpp](https://github.com/mcpp-community/mcpp/releases)，用 `mcpp --version` 确认不是同名 C 预处理器。项目不锁定 mcpp、mcppls 或编译器版本，由 mcpp 选本机的默认工具链，也可用 `--toolchain` 或 `--target` 显式选择。工具链需要支持C++26 模式、`import std;` 和 `build.mcpp` 的模块接口；准备好工具链后可使用 `mcpp --offline ...`。
 
 依赖与 CMake 开发构建相同：OpenSSL、zlib、nlohmann_json、c-ares、Trantor，以及仅为测试所需的 Catch2。`DEEPSUKI_MCPP_PREFIX` 接受一个或多个以分号分隔的安装前缀（每个前缀下使用 `include/`、`lib/` 或 `lib64/`），可复用已安装的开发库：
 
@@ -28,6 +28,28 @@ mcpp test --profile release --timeout 90              # 运行原有 Catch2 套�
 `mcpp test` 自动启用 `catch2` 特性，并把现有 C++ 测试链接为一个 Catch2 程序。它不会运行 CTest 的 Python 集成测试。真实签名服务测试默认跳过，不要在普通开发测试中设置 `DEEPSUKI_TEST_QSIGN_URL`。这套开发产物使用所选工具链与依赖前缀，不当作正式 Release 包。
 
 `mcpp why toolchain` 可查看选中的工具链。`mcpp build --configure-only` 可在不编译主程序的情况下更新 `target/compile_commands.json`；mcpp 仍可能需要先编译 `build.mcpp`。
+
+## 验证命名模块
+
+`mcpp.toml` 发现 `qqnt/src/` 下的 `.cppm` 接口和 `.cpp` 实现。库入口 [qqnt.cppm](../qqnt/src/qqnt.cppm) 目前只公开 `deepsuki::qqnt::kFrameworkVersion`；定义仍来自 `version.hpp`，没有复制版本号。业务组件还未整体迁移，不能通过 `import deepsuki.qqnt;` 获得全部 API。
+
+准备好 mcpp 本机工具链后，可在仓库根目录运行：
+
+```sh
+python3 scripts/check_mcpp_modules.py
+```
+
+脚本把真实清单、版本模块和测试夹具复制到临时目录，不使用业务链接脚本或外部服务。严格构建后首次输出 `probe=11`，只改实现后为 `21`，再改接口常量后为 `22`。该检查不替代完整构建和 Catch2 测试。
+
+以下独立 CMake 工程使用相同的模块、实现和消费者。它需要能在 C++26 下扫描模块并提供 `import std;` 的 CMake、生成器和标准库组合，不改变主工程最低要求：
+
+```sh
+cmake -S scripts/module_probe -B build/module-probe -G Ninja
+cmake --build build/module-probe
+ctest --test-dir build/module-probe --no-tests=error --output-on-failure
+```
+
+需要 C++23 时使用[兼容构建](cpp26.md)，不要给 mcpp 追加第二个 `-std` 参数。
 
 ## 启用 mcppls（C++ LSP）
 

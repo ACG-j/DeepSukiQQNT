@@ -9,7 +9,7 @@
 | CMake | 若当前 CMake 和工具链声明 `cxx_std_26` 就选 26，否则选 23 | `-DCMAKE_CXX_STANDARD=26` | `-DCMAKE_CXX_STANDARD=23` |
 | `scripts/build_release.py` | 23 | 在原命令后加 `--cxx-standard 26`，只传给 QQNT | 不加参数或显式传 23 |
 | `deploy/qqnt/Dockerfile` | 23 | 构建时加 `--build-arg DEEPSUKI_CXX_STANDARD=26` | 去掉该参数并重新构建 |
-| mcpp / mcppls | 23 | 本轮不改 mcpp 清单；用下方 CMake 入口测试 26 | 原命令不变 |
+| mcpp / mcppls | 26 | `mcpp build --strict` | 改用 CMake 的 23 构建和对应的编译数据库 |
 
 将不同编译器、标准模式和 ABI 分到独立构建目录。不要用全局 `CXXFLAGS=-std=...` 覆盖 CMake，也不要把不同版本编出的对象文件混用。现有兼容构建仍需 CMake 3.25+，严格 26 建议从 CMake 3.31.6 和 GCC 14 或 Clang 19 + libstdc++ 14 开始。第三方依赖准备见 [README](../README.md)；这里不需要真实账号或外部服务。
 
@@ -20,7 +20,7 @@ cmake --build build/cxx26 -j2
 ctest --test-dir build/cxx26 --output-on-failure --no-tests=error -E '^qsign_auth$'
 ```
 
-对照组把两个 `26`（目录和标准）改成 `23`，后两条命令使用对应目录。若使用 Clang，请在第一次配置前选定 `CC=clang-19`、`CXX=clang++-19`。如果 mcppls 仍按 23 解析，按 [mcpp 文档](mcpp.md) 选择 CMake 编译数据库并指向本次构建目录。
+对照组把两个 `26`（目录和标准）改成 `23`，后两条命令使用对应目录。若使用 Clang，请在第一次配置前选定 `CC=clang-19`、`CXX=clang++-19`。用 mcppls 检查兼容构建时，按 [mcpp 文档](mcpp.md) 选择 CMake 编译数据库并指向对应的构建目录。
 
 ## 为什么不是改一个数字
 
@@ -59,7 +59,7 @@ Linux x86-64，Debian 13、CMake 3.31.6、Ninja、libstdc++ 14、Trantor 1.5.28�
 1. **本 PR：先双轨。** [只读 CI](../.github/workflows/cxx-compat.yml) 逐个核对编译数据库中的语言参数，拒绝重复或错误的标准选项；Linux 做三组构建和 CTest，Windows 做头文件冒烟测试。CI 不写 Release。检查实际运行结果，不把已提交工作流等同于已通过。
 2. **下一轮：补生产矩阵。** 对 Windows x64 / ARM64、Linux x64 / ARM64 分别生成不发布的候选包。保留原有动态依赖扫描，核对二进制架构、`--help`、临时目录初始化与配置检查；交叉编译产物须在对应架构另跑。新增支持 202603L 宏的库、libc++、mcpp 三组验证，包括模块缓存重建和语言服务。CI 分开跑 ASan+UBSan 与 TSan，重复断连、取消、资源队列满载和退出测试。任何新增告警先定位，不靠切标准掩盖。
 3. **再做特性试点。** [读取池](../qqnt/src/net/resource_loader.cpp) 固定两线程、队列上限八项，先测排队时间、取消与退出耗时，不直接替换为执行器；[长消息](../qqnt/src/protocol/long_msg.cpp) 只展示前四条预览，但总条数另有用途，若试用定容容器只缓存预览，不能截断总数。[ProtoReader](../qqnt/src/codec/mini_proto.cpp) 需要保留失败返回契约，不能把已有长度检查直接替换为抛异常的访问。每个试点单独比较序列化字节、CPU、峰值 RSS、延迟分位数与产物体积。
-4. **最后切生产默认值。** 同一提交的两条构建线连续两次通过四平台验证且没有不可解释的行为或性能差异，再单独提交 PR 切发布脚本、Docker 和已验证的 mcpp。保留至少一个发布周期的 23 选项。回滚时选 23、换空构建目录、复用同一批依赖重建，不改用户数据或账号配置。
+4. **最后切生产默认值。** 同一提交的两条构建线连续两次通过四平台验证且没有不可解释的行为或性能差异，再单独提交 PR 切发布脚本和 Docker。mcpp 的开发默认值不代表发布默认值。保留至少一个发布周期的 23 选项。回滚时选 23、换空构建目录、复用同一批依赖重建，不改用户数据或账号配置。
 
 ## 第二轮：有界解析和组帧
 
