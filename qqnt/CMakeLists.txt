@@ -167,6 +167,9 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_contact_codecs.cpp
         tests/test_message_codec.cpp
         tests/test_bot_client_messaging.cpp
+        tests/test_cq_codec.cpp
+        tests/test_onebot_management.cpp
+        tests/test_onebot_events.cpp
         tests/test_onebot11_server.cpp
         tests/test_onebot_config.cpp
         tests/test_qr_login_flow.cpp
