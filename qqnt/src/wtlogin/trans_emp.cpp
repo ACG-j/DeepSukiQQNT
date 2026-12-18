@@ -1,7 +1,3 @@
-#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
-
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
 
@@ -11,6 +7,9 @@
 #include <ctime>
 #include <limits>
 #include <utility>
+#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
+#include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
 
 namespace deepsuki::qqnt::wtlogin {

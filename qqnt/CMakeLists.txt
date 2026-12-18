@@ -77,6 +77,8 @@ if(DEEPSUKI_QQNT_MODULES)
     target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
         BASE_DIRS src include
         FILES src/qqnt.cppm
+              include/deepsuki/qqnt/codec/mini_proto.cppm
+              include/deepsuki/qqnt/codec/tlv.cppm
               include/deepsuki/qqnt/codec/wire.cppm)
     target_compile_definitions(deepsuki_qqnt PUBLIC DEEPSUKI_QQNT_MODULES)
 endif()
@@ -155,6 +157,8 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_console_logger.cpp
         tests/test_codec.cpp
         tests/test_wire.cpp
+        tests/test_mini_proto.cpp
+        tests/test_tlv.cpp
         tests/test_credentials.cpp
         tests/test_device_identity.cpp
         tests/test_forward_nodes.cpp

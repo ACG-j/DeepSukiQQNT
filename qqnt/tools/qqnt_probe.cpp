@@ -11,7 +11,6 @@
 #include "deepsuki/qqnt/platform/profile.hpp"
 #include "deepsuki/qqnt/session/qr_login_flow.hpp"
 #include "deepsuki/qqnt/sign/qsign_client.hpp"
-#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
 
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThread.h>
@@ -36,6 +35,7 @@
 #include <string_view>
 #include <thread>
 #include <vector>
+#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
 
 namespace {

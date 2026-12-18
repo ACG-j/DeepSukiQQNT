@@ -1,12 +1,12 @@
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
 #include "deepsuki/qqnt/protocol/rich_media.hpp"
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
 
 #include <ctime>
 #include <unordered_map>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
 namespace deepsuki::qqnt::protocol {
 namespace {

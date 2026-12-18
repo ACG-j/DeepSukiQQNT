@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-#include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
 #include "deepsuki/qqnt/platform/profile.hpp"
+#include "deepsuki/qqnt/codec/tlv.hpp"
 
 namespace deepsuki::qqnt::wtlogin {
 

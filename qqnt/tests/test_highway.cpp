@@ -1,4 +1,3 @@
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/crypto/hash.hpp"
 #include "deepsuki/qqnt/highway/frame.hpp"
 
@@ -9,6 +8,7 @@
 #include <cstdint>
 #include <span>
 #include <vector>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
 using namespace deepsuki::qqnt;
 

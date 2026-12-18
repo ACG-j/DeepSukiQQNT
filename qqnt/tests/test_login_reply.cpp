@@ -1,10 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/session/ticket_import.hpp"
 #include "deepsuki/qqnt/session/qr_login_flow.hpp"
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
 
 #include <openssl/crypto.h>
 
@@ -13,6 +11,8 @@
 #include <chrono>
 #include <cstdint>
 #include <vector>
+#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
+#include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
 
 using namespace deepsuki::qqnt;

@@ -1,7 +1,6 @@
 #include "../src/runtime/forward_images.hpp"
 #include "../src/runtime/outbound_image.hpp"
 #include "../src/util/saturating_u32.hpp"
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/net/resource_loader.hpp"
 #include "deepsuki/qqnt/onebot11/cq_codec.hpp"
@@ -23,6 +22,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
 using namespace deepsuki::qqnt;
 

@@ -1,16 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/logging/event_log.hpp"
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
 #include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
 #include "deepsuki/qqnt/session/bot_session.hpp"
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
 
 #include <nlohmann/json.hpp>
 #include <trantor/net/EventLoop.h>
@@ -29,6 +26,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
+#include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
 
 using namespace deepsuki::qqnt;

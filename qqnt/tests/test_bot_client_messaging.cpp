@@ -1,7 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "messaging_push_fixture.hpp"
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
@@ -24,6 +22,8 @@
 #include <vector>
 
 #include "mock_msf_runtime_server.hpp"
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
+#include "messaging_push_fixture.hpp"
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;
