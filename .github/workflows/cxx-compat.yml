@@ -4,8 +4,10 @@ on:
   pull_request:
     paths:
       - 'CMakeLists.txt'
+      - 'mcpp.toml'
       - 'qqnt/**'
       - 'scripts/build_release.py'
+      - 'scripts/test_release_version.py'
       - '.github/workflows/cxx-compat.yml'
   workflow_dispatch:
 
@@ -39,6 +41,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check QQNT version consistency
+        run: |
+          python3 -c 'from scripts.build_release import check_version; print("QQNT version:", check_version())'
+          python3 scripts/test_release_version.py
       - name: Build pinned Trantor with its own dialect
         run: |
           python3 -c 'from scripts.build_release import fetch_trantor; fetch_trantor()'

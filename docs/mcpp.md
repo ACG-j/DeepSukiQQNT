@@ -39,6 +39,10 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 `mcpp why toolchain` 可查看选中的工具链。`mcpp build --configure-only` 可在不编译主程序的情况下更新 `target/compile_commands.json`；mcpp 仍可能需要先编译 `build.mcpp`。
 
+## 更新版本
+
+以 `qqnt/include/deepsuki/qqnt/version.hpp` 的 `kFrameworkVersion` 为准。改版本时同步 `mcpp.toml` 的 `package.version`，再运行 `python3 -c 'from scripts.build_release import check_version; print(check_version())'`。发布标签为 `v` 加该版本；清单或发布标签不一致时，发布脚本在调用构建工具前退出。
+
 ## 验证命名模块
 
 `mcpp.toml` 发现 `qqnt/src/` 下的 `.cppm` 接口和 `.cpp` 实现。库入口 [qqnt.cppm](../qqnt/src/qqnt.cppm) 目前只公开 `deepsuki::qqnt::kFrameworkVersion`；定义仍来自 `version.hpp`，没有复制版本号。业务组件还未整体迁移，不能通过 `import deepsuki.qqnt;` 获得全部 API。
