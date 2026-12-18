@@ -171,7 +171,16 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_onebot_config.cpp
         tests/test_qr_login_flow.cpp
         tests/test_backup_dns.cpp
+        tests/test_session_event_log.cpp
+        tests/test_session_protocol.cpp
         tests/test_session_lifecycle.cpp
+        tests/test_session_reconnect.cpp
+        tests/test_session_security_channel.cpp
+        tests/test_session_lifecycle_fixture.cpp
+        tests/test_session_mock_msf.cpp
+        tests/test_session_mock_login.cpp
+        tests/test_session_mock_qsign.cpp
+        tests/test_session_mock_channel.cpp
         tests/test_sign.cpp
         tests/test_wtlogin.cpp
         tests/test_media_stack.cpp
