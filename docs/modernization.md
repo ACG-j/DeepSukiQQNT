@@ -56,7 +56,8 @@
 
 ### 业务、传输与工具
 
-- [ ] `src/onebot11/server.cpp`（2918）：分开传输、路由、各业务动作和事件投递，服务器只组装。
+- [x] `src/onebot11/server.cpp` 从 2918 行降到 81 行，只做组装和启停。正向监听、反向连接、WebSocket 动作、Webhook、事件订阅、路由与 9 个动作域分责；本批最大 `forward_server.cpp` 358 行。`echo` 留在 WebSocket 边界，群历史由弱引用和代次取消。
+  - `4e18a31` 用原实现跑新增 `[onebot]` 11 例、240 条断言，拆后同样通过，覆盖离线动作、缓存、错误、HTTP 流水线、正向 WS 分片与角色。Linux x86-64 三套构建的 137 项 Catch2 注册名称和标签一致（2 项隐藏仅列出）。mcpp C++26 134 通过、Python 19 通过；CMake C++26 模块和 C++23 非模块各 CTest 138 通过，另各复跑 17 个相关用例 5 轮。各跳过 1 项外部服务。
 - [ ] `src/runtime/bot_client.cpp`（2201）：按消息、联系人、群组和事件分责，避免复制共享状态。
 - [ ] `src/protocol/message_codec.cpp`（1797）：分开消息结构、分段编码与解码，用固定样本对照字节。
 - [ ] `src/session/bot_session.cpp`（1652）：分开状态转换、连接调度和生命周期，状态机只保留一个写入口。
@@ -73,6 +74,8 @@
 - [x] `src/runtime/media_pipeline.cpp` 从 627 行降到 198 行，保留发送编排；上传实现 `media_upload.cpp` 363 行，来源解析 `forward_sources.hpp` 39 行，适配器 `forward_nodes.cpp` 103 行。Linux x86-64 拆前补两例后 Catch2 113 通过；拆后 mcpp C++26 的 Catch2 116 通过、Python 19 通过，CMake C++23 的 CTest 120 通过，各跳过 1 项外部服务。
 
 ### 测试
+
+- [ ] 单独验证反向 WebSocket 的跨回调分片。`6174586` 的反向链路每次读取都重建分片状态；需先用回环服务将首帧与续帧分两次投递，验证重连不会沿用旧片段。服务器拆分不顺带改变该行为。
 
 - [x] 本地备用 DNS 测试移到 `test_backup_dns.cpp`（212 行）。C++23 和 C++26 均复现过先选 UDP 端口后 TCP 绑定失败；改为先保留 TCP 端口，仅当同号 UDP 已占用时换一对。Linux x86-64 CMake 模块构建 `ctest -R 'numeric backup DNS' --repeat until-fail:100` 全过，覆盖正常、假 IP 和截断转 TCP；另在临时副本强制首次 UDP 冲突，三场景通过。mcpp 拆前后默认测试名一致，Catch2 119 通过、Python 19 通过，CMake C++23 非模块与 C++26 模块 CTest 各 123 通过，均跳过 1 项外部服务。
 
