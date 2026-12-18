@@ -73,7 +73,7 @@
 
 - [ ] `tests/test_session_lifecycle.cpp`（1585）：按生命周期阶段拆分，复用无外部依赖的夹具。
 - [ ] `tests/test_onebot11_server.cpp`（1085）：分开传输、动作和事件测试。
-- [ ] `tests/test_messaging_and_contacts.cpp`（839）：分开消息和联系人场景。
+- [x] `tests/test_messaging_and_contacts.cpp`（839）拆为联系人编解码、消息编解码和 BotClient 消息行为三个测试文件，推送样本与本地模拟服务分离，最大 358 行。相对 `c8d7b57`，5 个测试体逐字保留各一次，119 个 Catch2 注册（含 2 个只列出未执行的隐藏用例）不变。Linux x86-64 拆前后 CMake C++23 CTest 均 120 通过，拆后 mcpp C++26 Catch2 116 通过、Python 19 通过，各跳过 1 项外部服务。
 - [ ] `tests/test_wtlogin.cpp`（688）：按消息类型和解析边界分组。
 - [x] `tests/test_media_stack.cpp` 从 649 行降到 318 行（本批最大），保留媒体编码和图片转发。资源加载、Highway 上传、Qzone、社交命令各自独立，存储往返归入 `test_credentials.cpp`。以 `4333abe` 为基线，26 个测试体逐字保留且各出现一次；两套 Catch2 可执行文件拆前、拆后 `--list-tests --verbosity quiet` 排序结果相同（112 项）。Linux x86-64 mcpp 111 通过，CMake C++23 CTest 115 通过，各跳过 1 项外部服务。
 
