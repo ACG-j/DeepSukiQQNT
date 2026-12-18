@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import os
 import platform
+import re
 import shutil
 import stat
 import struct
@@ -21,6 +22,7 @@ TRANTOR_TAG = "v1.5.28"
 TRANTOR_URL = f"https://github.com/an-tao/trantor/archive/refs/tags/{TRANTOR_TAG}.tar.gz"
 TRANTOR_SHA256 = "8e3e493427a1704ee0d8cacb65e61b544d4b3a7159f5a4e55517272e1fb25c8f"
 ROOT = Path(__file__).resolve().parents[1]
+VERSION_HEADER = "qqnt/include/deepsuki/qqnt/version.hpp"
 
 WINDOWS_BANNED = (
     "ssl",
@@ -70,24 +72,40 @@ def fetch_trantor() -> Path:
     return source
 
 
-def check_version_tag() -> None:
+def read_mcpp_version() -> str:
+    # Read the manifest's simple [package] entry without requiring Python 3.11's tomllib.
+    in_package = False
+    for line in (ROOT / "mcpp.toml").read_text(encoding="utf-8").splitlines():
+        line = line.partition("#")[0].strip()
+        if line.startswith("["):
+            in_package = line == "[package]"
+        elif in_package:
+            version = re.fullmatch(r'version\s*=\s*"([^"]+)"', line)
+            if version:
+                return version[1]
+    raise SystemExit("mcpp.toml: missing [package] version string")
+
+
+def check_version() -> str:
+    header = (ROOT / VERSION_HEADER).read_text(encoding="utf-8")
+    version = re.search(
+        r'^[ \t]*inline constexpr std::string_view kFrameworkVersion\s*=\s*"([^"\n]+)"\s*;',
+        header, re.MULTILINE,
+    )
+    if not version:
+        raise SystemExit(f"{VERSION_HEADER}: kFrameworkVersion was not found")
+    actual = version[1]
+    manifest = read_mcpp_version()
+    if manifest != actual:
+        raise SystemExit(f"mcpp.toml package.version {manifest} does not match kFrameworkVersion {actual}")
+
     ref = os.environ.get("GITHUB_REF", "")
-    prefix = "refs/tags/v"
-    if not ref.startswith(prefix):
-        return
-    expected = ref.removeprefix(prefix)
-    header = (ROOT / "qqnt" / "include" / "deepsuki" / "qqnt" / "version.hpp").read_text(encoding="utf-8")
-    marker = 'kFrameworkVersion = "'
-    start = header.find(marker)
-    if start < 0:
-        raise SystemExit("kFrameworkVersion was not found")
-    start += len(marker)
-    actual = header[start:header.find('"', start)]
-    if actual != expected:
+    if ref.startswith("refs/tags/v") and ref != f"refs/tags/v{actual}":
         raise SystemExit(
-            f"tag v{expected} does not match kFrameworkVersion {actual}; "
-            "update qqnt/include/deepsuki/qqnt/version.hpp before tagging"
+            f"tag {ref.removeprefix('refs/tags/')} does not match kFrameworkVersion {actual}; "
+            f"update {VERSION_HEADER} before tagging"
         )
+    return actual
 
 
 def cmake_configure(source: Path, build: Path, prefix: Path, toolchain: Path, triplet: str, extra: list[str]) -> None:
@@ -248,7 +266,7 @@ def main() -> None:
                         help="QQNT dialect; keep production packages on C++23 during migration")
     parser.add_argument("--vcpkg-root", type=Path, default=ROOT / "build" / "vcpkg")
     args = parser.parse_args()
-    check_version_tag()
+    check_version()
     toolchain = args.vcpkg_root / "scripts" / "buildsystems" / "vcpkg.cmake"
     if not toolchain.is_file():
         raise SystemExit(f"missing vcpkg toolchain: {toolchain}")
