@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Exercise the project's mcpp source globs and module cache without QQNT dependencies."""
 
+import argparse
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-
 FIXTURES = ROOT / 'scripts/module_probe'
 
 
@@ -19,7 +19,7 @@ def verify(root, expected):
     print(f'probe={expected} OK', flush=True)
 
 
-def check(root):
+def prepare(root):
     # Keep the real manifest, but not the native dependency linker in build.mcpp.
     shutil.copyfile(ROOT / 'mcpp.toml', root / 'mcpp.toml')
     for folder in ('include', 'tools', 'tests', 'src/probe'):
@@ -35,6 +35,11 @@ def check(root):
     shutil.copyfile(FIXTURES / 'main.cpp', root / 'qqnt/tools/qqnt_probe.cpp')
     (root / 'qqnt/tools/qqnt_onebot.cpp').write_text('int main() {}\n')
     subprocess.run(['mcpp', 'build', '--offline', '--strict'], cwd=root, check=True)
+    return interface, implementation
+
+
+def check(root):
+    interface, implementation = prepare(root)
     verify(root, 11)
     implementation.write_text(implementation.read_text().replace('return 10;', 'return 20;'))
     verify(root, 21)
@@ -43,5 +48,16 @@ def check(root):
 
 
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory(prefix='qqnt-modules-') as tmp:
-        check(Path(tmp))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--prepare', type=Path, metavar='NEW_DIR',
+                        help='build a fresh workspace for mcppls without the incremental edits')
+    args = parser.parse_args()
+    if args.prepare is None:
+        with tempfile.TemporaryDirectory(prefix='qqnt-modules-') as tmp:
+            check(Path(tmp))
+    else:
+        if args.prepare.exists():
+            parser.error('--prepare requires a new directory')
+        args.prepare.mkdir(parents=True)
+        prepare(args.prepare)
+        print(f'Open {args.prepare.resolve()} and inspect qqnt/tools/qqnt_probe.cpp')
