@@ -1,0 +1,29 @@
+name: QQNT source size
+
+on:
+  pull_request:
+    paths:
+      - 'qqnt/**'
+      - 'scripts/check_qqnt_size.py'
+      - 'scripts/test_qqnt_size.py'
+      - '.github/workflows/qqnt-size.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  size:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test size policy
+        run: python3 scripts/test_qqnt_size.py
+      - name: Check changed C++ files against the merge base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check_qqnt_size.py "$BASE_SHA" "$HEAD_SHA"
