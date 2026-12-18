@@ -21,7 +21,7 @@
 - [x] mcpp 开发构建启用 C++26 和 `.cppm` / `.cpp` 发现。Linux x86-64 干净 Release 构建与测试数据库分别有 50 / 63 条命令，均只有 `-std=c++26`。`python3 scripts/check_mcpp_modules.py` 实测首次、改实现、改接口输出 11 → 21 → 22。Catch2 108 通过、1 外部服务跳过；另跑三组 Python 集成共 18 个用例通过。
 - [ ] 给 CMake 增加同源模块目标，验证 `CXX_MODULES`、依赖扫描和标准库模块。[隔离目标](mcpp.md) 在 Linux x86-64 上用 CMake 4.5.1、Ninja 和 GCC 16.2.1 构建运行通过。现有 CI、Docker 和发布工具链的模块支持仍待验证，验证前不迁移正式 CMake 目标。
 - [x] [跨模块编辑验证](mcpp.md)：`4fba1ff` 的 `deepsuki.qqnt` 在独立的 mcpp 和 CMake 探针中分别识别为 tier 1 / 2。Linux 上以 mcppls 0.0.16 stdio 请求确认定义、悬停声明、补全及改错后诊断出现和撤销后清除。两工作区模块缓存独立，MinGW 与本机产物按目标隔离。未验收图形编辑器插件。
-- [ ] 将 mcpp 构建和测试加入 PR 检查，覆盖 `mcpp.toml`、`build.mcpp` 和模块变更；补跑 `probe`、`config`、`management` 三组 Python 集成测试，不能用 Catch2 代替。
+- [x] [mcpp PR 检查](../.github/workflows/mcpp.yml) 覆盖清单、构建脚本和模块变更。[Linux x86-64 干净环境实测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50319476515)：Release 构建成功，probe / config / management 分别 7 / 2 / 9 通过，Catch2 108 通过、1 外部服务跳过，模块探针 11 → 21 → 22。
 - [ ] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
 - [x] `version.hpp` 的 `kFrameworkVersion` 是版本来源，`mcpp.toml` 仅保留受检副本。PR 和发布入口共用 `check_version()`。`python3 scripts/test_release_version.py` 5 项通过；本地模拟 `v0.3.0` 通过，`v0.2.76` 和清单不符均在构建前拒绝，未发布。
 
