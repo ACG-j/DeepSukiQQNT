@@ -1,0 +1,25 @@
+name: QQNT dependencies
+
+on:
+  pull_request:
+    paths:
+      - 'qqnt/**'
+      - 'scripts/check_qqnt_dependencies.py'
+      - 'scripts/test_qqnt_dependencies.py'
+      - '.github/workflows/qqnt-dependencies.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test dependency checks
+        run: python3 scripts/test_qqnt_dependencies.py
+      - name: Check QQNT dependencies
+        run: python3 scripts/check_qqnt_dependencies.py
