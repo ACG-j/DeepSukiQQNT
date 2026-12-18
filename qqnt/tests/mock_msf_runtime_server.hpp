@@ -1,0 +1,232 @@
+#pragma once
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "deepsuki/qqnt/codec/mini_proto.hpp"
+#include "deepsuki/qqnt/codec/service_frame.hpp"
+#include "deepsuki/qqnt/codec/sso.hpp"
+#include "deepsuki/qqnt/codec/wire.hpp"
+#include "deepsuki/qqnt/protocol/system_services.hpp"
+
+#include <trantor/net/TcpConnection.h>
+#include <trantor/net/TcpServer.h>
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <mutex>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace deepsuki::qqnt::messaging_test {
+
+using codec::ProtoWriter;
+
+inline std::vector<uint8_t> buildSsoReplyFrame(
+    int32_t seq,
+    std::string_view cmd,
+    int32_t retcode,
+    std::string_view extra,
+    std::span<const uint8_t> body,
+    std::span<const uint8_t, 16> d2Key,
+    std::string_view uin = "10001") {
+    codec::Writer head;
+    head.i32(seq);
+    head.i32(retcode);
+    head.pref32Incl(std::span<const uint8_t>(
+        reinterpret_cast<const uint8_t*>(extra.data()), extra.size()));
+    head.pref32Incl(std::span<const uint8_t>(
+        reinterpret_cast<const uint8_t*>(cmd.data()), cmd.size()));
+    head.pref32Incl({});
+    head.i32(0);
+    head.pref32Incl({});
+
+    const auto sso = codec::buildSsoFrame(head.data(), body);
+    return codec::buildServiceFrame(
+        codec::ServiceProtocol::Protocol12, codec::EncryptType::D2Key, uin, seq, sso, d2Key, {});
+}
+
+class MockMsfRuntimeServer {
+public:
+    explicit MockMsfRuntimeServer(trantor::EventLoop* loop)
+        : loop_(loop),
+          msfServer_(loop, trantor::InetAddress("127.0.0.1", 0), "MockRuntimeMSF", true, false),
+          signServer_(loop, trantor::InetAddress("127.0.0.1", 0), "MockRuntimeSign", true, false) {}
+
+    ~MockMsfRuntimeServer() {
+        msfServer_.stop();
+        signServer_.stop();
+    }
+
+    void start() {
+        msfServer_.setConnectionCallback([this](const trantor::TcpConnectionPtr& conn) {
+            std::lock_guard lock(mutex_);
+            if (conn->connected()) {
+                msfConn_ = conn;
+            } else if (msfConn_ == conn) {
+                msfConn_.reset();
+            }
+        });
+        msfServer_.setRecvMessageCallback(
+            [this](const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* buf) {
+                msfBuf_.append(buf->peek(), buf->readableBytes());
+                buf->retrieveAll();
+                while (msfBuf_.size() >= 4) {
+                    const uint32_t total =
+                        codec::loadBe32(reinterpret_cast<const uint8_t*>(msfBuf_.data()));
+                    if (total < 4 || msfBuf_.size() < total) {
+                        break;
+                    }
+                    std::vector<uint8_t> frame(msfBuf_.begin(), msfBuf_.begin() + total);
+                    msfBuf_.erase(0, total);
+                    handleMsfFrame(conn, frame);
+                }
+            });
+        signServer_.setRecvMessageCallback(
+            [](const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* buf) {
+                buf->retrieveAll();
+                const std::string body = R"({"sign":"0102","token":"0304","extra":"0506"})";
+                const std::string resp =
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
+                    std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+                conn->send(resp);
+            });
+        msfServer_.start();
+        signServer_.start();
+    }
+
+    uint16_t msfPort() const { return msfServer_.address().toPort(); }
+    uint16_t signPort() const { return signServer_.address().toPort(); }
+    std::array<uint8_t, 16> d2Key{};
+    std::atomic<int> friendPullCount{0};
+    std::atomic<int> sendMsgCount{0};
+    std::atomic<int> pushAckCount{0};
+    std::vector<uint8_t> lastPushAckBody;
+    std::vector<uint8_t> lastSendBody;
+
+    std::vector<uint8_t> copyLastSendBody() {
+        std::lock_guard lock(mutex_);
+        return lastSendBody;
+    }
+
+    void pushServerSso(std::string_view cmd, std::span<const uint8_t> payload) {
+        trantor::TcpConnectionPtr conn;
+        {
+            std::lock_guard lock(mutex_);
+            conn = msfConn_;
+        }
+        if (conn && conn->connected()) {
+            auto frame = buildSsoReplyFrame(0, cmd, 0, {}, payload, d2Key);
+            conn->send(reinterpret_cast<const char*>(frame.data()), frame.size());
+        }
+    }
+
+private:
+    void handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<const uint8_t> frame) {
+        auto parsed = codec::parseServiceFrame(frame);
+        REQUIRE(parsed.has_value());
+        auto plain = codec::decryptServicePayload(*parsed, d2Key);
+        REQUIRE(plain.has_value());
+
+        codec::Reader r(*plain);
+        std::span<const uint8_t> headSpan;
+        std::span<const uint8_t> bodySpan;
+        REQUIRE(r.pref32Incl(headSpan));
+        REQUIRE(r.pref32Incl(bodySpan));
+
+        if (parsed->protocol == codec::ServiceProtocol::Protocol13) {
+            codec::Reader hr(headSpan);
+            std::string cmd;
+            REQUIRE(hr.pref32Incl(cmd));
+            if (cmd == "Heartbeat.Alive") {
+                auto rep = buildSsoReplyFrame(parsed->sequence, cmd, 0, {}, bodySpan, d2Key);
+                conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+            }
+            return;
+        }
+
+        codec::Reader hr(headSpan);
+        int32_t seq = 0;
+        int32_t subApp = 0;
+        int32_t loc = 0;
+        uint8_t b = 0;
+        std::span<const uint8_t> zeros;
+        std::string tgt;
+        std::string cmd;
+        REQUIRE(hr.i32(seq));
+        REQUIRE(hr.i32(subApp));
+        REQUIRE(hr.i32(loc));
+        REQUIRE(hr.u8(b));
+        REQUIRE(hr.raw(11, zeros));
+        REQUIRE(hr.pref32Incl(tgt));
+        REQUIRE(hr.pref32Incl(cmd));
+
+        if (cmd == "trpc.msg.register_proxy.RegisterProxy.SsoInfoSync") {
+            ProtoWriter rsp;
+            rsp.nestedField(7, [](ProtoWriter& reg) {
+                reg.stringFieldAlways(2, "register success");
+            }, true);
+            auto rep = buildSsoReplyFrame(seq, cmd, 0, {}, rsp.data(), d2Key);
+            conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+        } else if (cmd == "OidbSvcTrpcTcp.0xfd4_1") {
+            ++friendPullCount;
+            ProtoWriter body;
+            body.varintField(1, 1);
+            body.boolField(3, true);
+            body.nestedField(101, [](ProtoWriter& f) {
+                f.stringField(1, "u_friend_888");
+                f.varintField(2, 0);
+                f.varintField(3, 888001);
+                f.nestedField(10001, [](ProtoWriter& entry) {
+                    entry.varintField(1, 1);
+                    entry.nestedField(2, [](ProtoWriter& sub) {
+                        sub.nestedField(2, [](ProtoWriter& s) {
+                            s.varintField(1, 20002);
+                            s.stringField(2, "AliceFriend");
+                        });
+                    });
+                });
+            });
+            auto oidb = protocol::encodeOidb(0xfd4, 1, body.data());
+            auto rep = buildSsoReplyFrame(seq, cmd, 0, {}, oidb, d2Key);
+            conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+        } else if (cmd == "MessageSvc.PbSendMsg") {
+            {
+                std::lock_guard lock(mutex_);
+                lastSendBody.assign(bodySpan.begin(), bodySpan.end());
+            }
+            ++sendMsgCount;
+            ProtoWriter rsp;
+            rsp.varintField(1, 0);
+            rsp.varintField(3, 1700000100);
+            rsp.varintField(11, 4201);
+            rsp.varintField(14, 1001);
+            auto rep = buildSsoReplyFrame(seq, cmd, 0, {}, rsp.data(), d2Key);
+            conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+        } else if (cmd == "trpc.msg.olpush.OlPushService.SsoPushAck") {
+            {
+                std::lock_guard lock(mutex_);
+                lastPushAckBody.assign(bodySpan.begin(), bodySpan.end());
+            }
+            ++pushAckCount;
+            auto rep = buildSsoReplyFrame(seq, cmd, 0, {}, {}, d2Key);
+            conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+        } else if (cmd == "trpc.qq_new_tech.status_svc.StatusService.UnRegister") {
+            ProtoWriter rsp;
+            rsp.stringField(2, "bye");
+            auto rep = buildSsoReplyFrame(seq, cmd, 0, {}, rsp.data(), d2Key);
+            conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+        }
+    }
+
+    trantor::EventLoop* loop_;
+    trantor::TcpServer msfServer_;
+    trantor::TcpServer signServer_;
+    std::mutex mutex_;
+    trantor::TcpConnectionPtr msfConn_;
+    std::string msfBuf_;
+};
+
+}  // namespace deepsuki::qqnt::messaging_test
