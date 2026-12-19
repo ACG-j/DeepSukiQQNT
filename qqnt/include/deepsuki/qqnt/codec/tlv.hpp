@@ -1,4 +1,9 @@
 #pragma once
 
-// Include last in legacy units: GCC can redeclare standard types if headers follow import std.
+// Keep legacy includes ahead of the import while this header is used transitively.
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <vector>
 import deepsuki.qqnt.codec.tlv;

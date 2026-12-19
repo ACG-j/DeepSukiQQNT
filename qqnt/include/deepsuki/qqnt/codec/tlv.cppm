@@ -1,5 +1,12 @@
+module;
+// Keep the std BMI out of legacy consumers mixing TLV and <unordered_set> (GCC 16/17).
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <vector>
+
 export module deepsuki.qqnt.codec.tlv;
-import std;
 
 export namespace deepsuki::qqnt::codec {
 

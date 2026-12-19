@@ -12,7 +12,8 @@
 - [x] [Windows 原生探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163)：MSVC 19.52.37032 能用 `import std;`，STL 202609 无 `span::at` 和饱和转换。Linux 本机和 MinGW x64 的 GCC 16.2 分别报告 `202311L` / `202603L`，详见[工具链核查](cpp26.md)。
 - [x] mcpp、CMake 和测试统一 C++26 命名模块。移除 89 处条件分支，22 个接口、22 个实现单元、13 条跨模块依赖无环。Linux x86-64 两套编译数据库的 225 个 QQNT 翻译单元均只用 `-std=c++26`，CTest 202 通过，mcpp 严格离线 Release 下 Catch2 198 通过，两者各跳过外部服务 1 项；Python 集成 22 通过。模块探针新增跨单元异常与线程检查，mcpp 增量结果 11 → 21 → 22。
 - [ ] Linux 与 Windows 转向支持现用特性的 g++，验证两个架构的构建、打包及运行时依赖；未通过的目标不发布。
-- [ ] 修复 Windows ARM64 的 GCC 在配置初始化时报告的 `apply_identity_attributes` 编译器内部错误，保留配置和日志快照行为。[隔离复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457937889/job/155690636742) 中原实现和只调头文件顺序均失败，前置声明 JSON 后通过。事件队列改为拥有字段，快照时序列化；新增字段所有权用例在改动前后均通过。待核对完整候选包。
+- [x] 修复 Windows ARM64 的 GCC 在配置初始化时报告的 `apply_identity_attributes` 编译器内部错误，保留配置和日志快照行为。[隔离复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457937889/job/155690636742) 中原实现和只调头文件顺序均失败，前置声明 JSON 后通过。事件队列改为拥有字段，快照时序列化；新增字段所有权用例在改动前后均通过。[原生复测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50458310881/job/155691812785) 中两个原失败单元均已编译通过，构建在另一个单元失败。
+- [ ] 解决 Windows ARM64 GCC 17 在 `session_qr_login.cpp` 中合并 `std::unordered_set` 构造函数的 `noexcept` 声明冲突，不改会话逻辑。[最小对照](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459668920/job/155696103639) 中调换导入顺序能解决 GCC 17 的冲突，但会破坏本机 GCC 16。将 TLV 接口限制为所需的标准头，`import std;` 留在实现单元。
 - [x] 修复 Windows 上资源回调销毁测试与后台读文件句柄之间的清理竞争，保留退出时的立即断言。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457656592/job/155689739270) 后改为借用只读夹具，不在测试结束时删除后台可能仍持有的文件。Linux 重复 50 次通过；[Windows x64 原生复测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50458732498/job/155693148802) 201 通过，1 项跳过。
 - [x] 修复 GNU 模块默认开发档与 `-O0` 消毒器构建中 `std::memory_order` 运算符重复定义。4 个受影响的翻译单元在导入模块前引入 `<atomic>`。Linux x86-64 下 mcpp 严格离线 dev 构建成功，Catch2 198 通过，1 项跳过；Python 集成 9 通过。
 - [x] Docker 改用同一套 C++26 模块源码。Linux x86-64 上 Ubuntu 26.04、GCC 16.0.1、CMake 4.5.1、Ninja 构建镜像 `3608a2ca35e4`，`ldd` 无缺失依赖，断网容器 `--help`、临时目录生成和检查配置均通过。未做 ARM64 镜像及部署验收。
@@ -52,7 +53,7 @@
 
 - [x] `codec.wire`：`wire.cppm` 声明、`wire.cpp` 实现，旧 `wire.hpp` 仅作[过渡入口](mcpp.md#验证命名模块)。原声明和函数体未改，mcpp 和 CMake 模块扫描均识别 17 个消费者及实现单元。新增 `test_wire.cpp` 后迁移前后 `[wire]` 5 例、104 断言通过（固定大端字节、含/不含前缀、截断后非零游标与输出不变）。Linux x86-64 mcpp C++26 Catch2 119 通过、Python 19 通过，CMake C++26 模块及 C++23 非模块完整复跑均 CTest 123 通过，各跳过 1 项外部服务。首次 CTest 的 DNS 端口冲突见第 4 节。
 - [x] `codec.mini_proto`：`mini_proto.cppm` 和实现单元共用原声明和函数体，`<version>` 保留 `span::at` 能力检测。`test_mini_proto.cpp` 与 `test_codec.cpp` 覆盖固定字节、空字段、溢出、截断、正常 EOF 和失败后不能继续读。mcpp 与 CMake 扫描均为 25 个消费者和 1 个实现单元。
-- [x] `codec.tlv`：`tlv.cppm` 只导入 `std`，实现单元另导入 `wire`；会话存储头不再引入登录回复定义。两套扫描均为 13 个消费者和 1 个实现单元。`test_tlv.cpp` 验证重复值在原缓冲区内的地址、尾随字节、1024 项和 1 MiB 边界。
+- [x] `codec.tlv`：初次迁移时 `tlv.cppm` 只导入 `std`（当前边界见顶部工具链更新），实现单元另导入 `wire`；会话存储头不再引入登录回复定义。两套扫描均为 13 个消费者和 1 个实现单元。`test_tlv.cpp` 验证重复值在原缓冲区内的地址、尾随字节、1024 项和 1 MiB 边界。
   - 以上两个模块相对 `ab333e7` 的声明和实现命名空间主体逐字未变。Linux x86-64 迁移前后 `[proto],[tlv]` 均 7 例、141 断言通过。mcpp C++26 Catch2 123 通过、Python 19 通过；CMake C++26 模块和 C++23 非模块各 CTest 127 通过，各跳过 1 项外部服务。
 - [x] 基础类型、数值、平台、日志与工具：[6 个独立模块](mcpp.md#验证命名模块)，根模块不重导出。`EventLog` 拥有队列，控制台只借用；二维码四个实现单元共享未导出的内部声明。`test_modules.cpp` 在库外逐个导入。
   - 原实现配 `a4db3bf` 测试与迁移后两套 CMake 均通过基础行为 12 例、380 断言。C++23 合成差分（二维码输入长度 0–600、2048 组消息与联系人数据）19,078,519 字节一致。Linux x86-64 mcpp C++26 Catch2 194 通过、Python 22 通过、模块探针 11 → 21 → 22；CMake C++26 模块及 C++23 非模块各 CTest 198 通过，均跳过外部签名 1 项。197 项注册一致（2 隐藏仅列出），359 个文件无依赖违规。
