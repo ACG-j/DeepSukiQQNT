@@ -85,7 +85,8 @@ class ManagementIntegrationTests(unittest.TestCase):
     def test_config_auth_redaction_validation_and_save(self):
         with self.assertRaises(urllib.error.HTTPError) as unauthorized:
             self.request("config", token="")
-        self.assertEqual(unauthorized.exception.code, 401)
+        with unauthorized.exception as response:
+            self.assertEqual(response.code, 401)
         current = self.request("config")["data"]
         self.assertTrue(current["endpoints"][0]["access_token_set"])
         self.assertNotIn("access_token", current["endpoints"][0])

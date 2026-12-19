@@ -9,12 +9,15 @@
 
 ## 协议模块与原生回归
 
-- [ ] 将 Windows ARM64 原生检查扩展到完整 CTest 和本机回环集成，不再只跑模块探针。
-- [ ] 修复 Linux ARM64 心跳重连回归中的 Catch2 并发断言崩溃，并检查 OneBot 回环夹具同类问题；不能删掉对帧的校验。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699385) 为 Catch2 在两线程重入输出重定向；会话夹具把首个异常交给停止屏障后的测试线程，OneBot 夹具回传静态错误标签。Linux x64 心跳重连 60 次、模拟坏帧回传 15 次通过，待原生 ARM64 复验。
+- [x] Windows ARM64 原生检查扩展到完整离线 CTest。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699089) 发现 203 个 Catch2 用例和 3 个集成入口，205 通过、外部签名 1 跳过。Catch2 只在测试时启用，默认发布清单不安装。
+- [x] 修复 Linux ARM64 心跳重连回归中的 Catch2 并发断言崩溃，并检查 OneBot 回环夹具同类问题；不能删掉对帧的校验。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699385) 为 Catch2 在两线程重入输出重定向；会话夹具把首个异常交给停止屏障后的测试线程，OneBot 夹具回传静态错误标签。Linux x64 心跳重连 60 次、模拟坏帧回传 15 次通过；[原生 Linux ARM64 复验通过](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50476423833/job/155748791036)。
 - [ ] 修复 [Windows x64 链接失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50476423833/job/155748790825)：消息分区内联函数的静态十六进制表被多个实现单元定义。改用局部常量视图，复验 Windows 两种架构。
 - [x] 领域值拆为 `contact_types`、`message_types`、`push_events`，替代 448 行的 `entities.hpp`。联系人、文件、消息协议及共享 OIDB 回复均改为模块，群操作与社交运行时头不再导入联系人编解码。协议目录不再有项目头文件。CMake 依赖扫描：46 个主模块、7 个内部分区、60 个实现单元，88 条边无环；395 个文件无分层违规。两套编译数据库的 264 个 QQNT 单元一致，只有 `-std=c++26`。
 - [x] 群提醒额度独立于群文件，长消息复用 `proto_fields::visitFields`。`test_long_msg.cpp` 在旧实现上 3 例 13 项断言通过，固定群聊和私聊请求、重复资源 ID、缺失字段、损坏压缩包和 16 MiB 解压边界。迁移后 `test_group_fs_split.cpp`、`test_message_bytes.cpp` 和长消息回归通过。
 - [x] 新增 `test_onebot_message_integration.py`，启动真实 `qqnt_onebot`，回环模拟签名、注册、心跳和 MSF 回执。核对群号、中文与 CQ 转义、等待回执、跨端点按 ID 读回；POSIX 另验挂起发送时注销退出。Linux x64 两条用例连续 60 轮通过。CMake 与 mcpp 均执行，不代替真实账号验收。
+- [x] [纯 C 消费者](../qqnt/tests/native_consumer.c) 只包含公开 C 接口及标准头，验证错误、回调、监听启停与销毁。Linux x64 `gcc -std=c17` 生成的同一对象分别链接 CMake 和 mcpp 的 C++26 静态库，各 25 次通过。Milky 模拟对端也改在测试线程断言，`qqnt_c_consumer` 和 Milky 联合场景各 30 次通过，CMake Release 全套 212 通过、外部签名 1 跳过。
+- [x] 关闭管理接口测试收到的 401 响应。Python 3.14 `PYTHONWARNINGS=always::ResourceWarning` 复跑 mcpp 的 4 组进程集成共 24 例通过，无资源告警。
+  - 协议迁移后（`b500411`），Linux x64 的 ASan + UBSan、TSan 独立构建各 211 通过、1 外部签名跳过。严格离线 mcpp Release 下 Catch2 206 通过、1 跳过，增量探针 11 → 21 → 22。`mcppls check` 对联系人、群提醒、消息编解码、TLV、异步 HTTP、库外消费者 6 个单元均返回 0。
 
 ## 业务模块与版本管理推进
 

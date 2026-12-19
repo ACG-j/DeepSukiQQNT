@@ -295,6 +295,14 @@ if(DEEPSUKI_QQNT_BUILD_TOOLS)
 endif()
 
 if(DEEPSUKI_QQNT_BUILD_TESTS)
+    # Compile the consumer as C; link the runtime archive with the C++ driver.
+    add_executable(qqnt_c_consumer tests/native_consumer.c)
+    set_target_properties(qqnt_c_consumer PROPERTIES LINKER_LANGUAGE CXX)
+    target_link_libraries(qqnt_c_consumer PRIVATE DeepSuki::QQNT)
+    deepsuki_qqnt_copy_runtime_dlls(qqnt_c_consumer)
+    add_test(NAME qqnt_c_consumer COMMAND qqnt_c_consumer)
+    set_tests_properties(qqnt_c_consumer PROPERTIES TIMEOUT 15)
+
     find_package(Catch2 3 CONFIG REQUIRED)
     add_executable(deepsuki_qqnt_tests
         tests/test_crypto.cpp

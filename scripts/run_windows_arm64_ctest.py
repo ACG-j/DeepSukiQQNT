@@ -10,7 +10,7 @@ from pathlib import Path
 from build_release import ROOT, build_trantor, check_version, cmake_configure, run
 
 INTEGRATION_TESTS = {
-    "qqnt_config_integration", "qqnt_management_integration",
+    "qqnt_c_consumer", "qqnt_config_integration", "qqnt_management_integration",
     "qqnt_onebot_message_integration", "qqnt_probe_integration",
 }
 
