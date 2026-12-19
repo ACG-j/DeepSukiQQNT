@@ -1,7 +1,5 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/entities.hpp"
-
 #include <cstdint>
 #include <mutex>
 #include <optional>
@@ -9,6 +7,8 @@
 #include <string_view>
 #include <unordered_map>
 #include <vector>
+
+import deepsuki.qqnt.protocol.contact_types;
 
 namespace deepsuki::qqnt::runtime {
 

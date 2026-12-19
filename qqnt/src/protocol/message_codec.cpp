@@ -1,12 +1,23 @@
-#include "message_decode.hpp"
-#include "message_elements.hpp"
-#include "message_fields.hpp"
+module deepsuki.qqnt.protocol.message_codec;
+import std;
+import :byte_strings;
+import :common_message;
+import :element_decode;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 
-using namespace message_detail;
-
 namespace {
+
+using codec::ProtoReader;
+using proto_fields::ProtoWireType;
+using proto_fields::visitFields;
+namespace Wire = proto_fields::Wire;
+using message_detail::bytesToHexLower;
+using message_detail::bytesToUtf8;
+using message_detail::parseCommonMessageInternal;
+using message_detail::parseSingleElem;
 
 void mergeImageSegment(MessageSegment& dst, const MessageSegment& ntv2) {
     if (!ntv2.fileId.empty()) {
@@ -48,17 +59,17 @@ void mergeImageSegment(MessageSegment& dst, const MessageSegment& ntv2) {
 
 }  // namespace
 
-BotMessage message_detail::parseCommonMessageInternal(std::span<const uint8_t> data, uint64_t selfUin) {
+BotMessage message_detail::parseCommonMessageInternal(std::span<const std::uint8_t> data, std::uint64_t selfUin) {
     BotMessage msg;
-    std::span<const uint8_t> bodySpan;
+    std::span<const std::uint8_t> bodySpan;
 
-    visitFields(data, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    visitFields(data, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (field == 1 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> rhSpan;
+            std::span<const std::uint8_t> rhSpan;
             if (!reader.readBytes(rhSpan)) {
                 return;
             }
-            visitFields(rhSpan, [&](ProtoReader& rhr, uint32_t rf, ProtoWireType rwt) {
+            visitFields(rhSpan, [&](ProtoReader& rhr, std::uint32_t rf, ProtoWireType rwt) {
                 if (rf == 1 && rwt == Wire::Varint) {
                     (void)rhr.readU64(msg.senderUin);
                 } else if (rf == 2 && rwt == Wire::LengthDelimited) {
@@ -68,11 +79,11 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const uint8_t> d
                 } else if (rf == 6 && rwt == Wire::LengthDelimited) {
                     (void)rhr.readString(msg.receiverUid);
                 } else if (rf == 7 && rwt == Wire::LengthDelimited) {
-                    std::span<const uint8_t> c2cSpan;
+                    std::span<const std::uint8_t> c2cSpan;
                     if (!rhr.readBytes(c2cSpan)) {
                         return;
                     }
-                    visitFields(c2cSpan, [&](ProtoReader& cr, uint32_t cf, ProtoWireType cwt) {
+                    visitFields(c2cSpan, [&](ProtoReader& cr, std::uint32_t cf, ProtoWireType cwt) {
                         if (cf == 6 && cwt == Wire::LengthDelimited) {
                             (void)cr.readString(msg.senderName);
                         } else {
@@ -80,11 +91,11 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const uint8_t> d
                         }
                     });
                 } else if (rf == 8 && rwt == Wire::LengthDelimited) {
-                    std::span<const uint8_t> grpSpan;
+                    std::span<const std::uint8_t> grpSpan;
                     if (!rhr.readBytes(grpSpan)) {
                         return;
                     }
-                    visitFields(grpSpan, [&](ProtoReader& gr, uint32_t gf, ProtoWireType gwt) {
+                    visitFields(grpSpan, [&](ProtoReader& gr, std::uint32_t gf, ProtoWireType gwt) {
                         if (gf == 1 && gwt == Wire::Varint) {
                             (void)gr.readU64(msg.peerUin);
                         } else if (gf == 4 && gwt == Wire::LengthDelimited) {
@@ -100,11 +111,11 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const uint8_t> d
                 }
             });
         } else if (field == 2 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> chSpan;
+            std::span<const std::uint8_t> chSpan;
             if (!reader.readBytes(chSpan)) {
                 return;
             }
-            visitFields(chSpan, [&](ProtoReader& chr, uint32_t cf, ProtoWireType cwt) {
+            visitFields(chSpan, [&](ProtoReader& chr, std::uint32_t cf, ProtoWireType cwt) {
                 if (cf == 1 && cwt == Wire::Varint) {
                     (void)chr.readU32(msg.contentType);
                 } else if (cf == 2 && cwt == Wire::Varint) {
@@ -152,8 +163,8 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const uint8_t> d
         return msg;
     }
 
-    std::span<const uint8_t> richTextSpan;
-    visitFields(bodySpan, [&](ProtoReader& br, uint32_t bf, ProtoWireType bwt) {
+    std::span<const std::uint8_t> richTextSpan;
+    visitFields(bodySpan, [&](ProtoReader& br, std::uint32_t bf, ProtoWireType bwt) {
         if (bf == 1 && bwt == Wire::LengthDelimited) {
             (void)br.readBytes(richTextSpan);
         } else {
@@ -166,14 +177,14 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const uint8_t> d
     }
 
     bool pendingLegacyImage = false;
-    visitFields(richTextSpan, [&](ProtoReader& rr, uint32_t rf, ProtoWireType rwt) {
+    visitFields(richTextSpan, [&](ProtoReader& rr, std::uint32_t rf, ProtoWireType rwt) {
         if (rf == 2 && rwt == Wire::LengthDelimited) {
-            std::span<const uint8_t> elemSpan;
+            std::span<const std::uint8_t> elemSpan;
             if (!rr.readBytes(elemSpan)) {
                 return;
             }
-            uint32_t commonSvc = 0;
-            uint32_t commonBusi = 0;
+            std::uint32_t commonSvc = 0;
+            std::uint32_t commonBusi = 0;
             auto parsed = parseSingleElem(elemSpan, commonSvc, commonBusi);
             if (!parsed.has_value()) {
                 return;
@@ -187,14 +198,14 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const uint8_t> d
             pendingLegacyImage = (parsed->kind == SegmentKind::Image && commonSvc == 0);
             msg.segments.push_back(std::move(*parsed));
         } else if (rf == 3 && rwt == Wire::LengthDelimited) {  // NotOnlineFile
-            std::span<const uint8_t> fileSpan;
+            std::span<const std::uint8_t> fileSpan;
             if (!rr.readBytes(fileSpan)) {
                 return;
             }
             MessageSegment seg;
             seg.kind = SegmentKind::File;
-            std::vector<uint8_t> md5Bytes;
-            visitFields(fileSpan, [&](ProtoReader& fr, uint32_t ff, ProtoWireType fwt) {
+            std::vector<std::uint8_t> md5Bytes;
+            visitFields(fileSpan, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
                 if (ff == 3 && fwt == Wire::LengthDelimited) {
                     (void)fr.readString(seg.fileId);
                 } else if (ff == 4 && fwt == Wire::LengthDelimited) {
@@ -210,15 +221,15 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const uint8_t> d
             seg.fileMd5 = bytesToHexLower(md5Bytes);
             msg.segments.push_back(std::move(seg));
         } else if (rf == 4 && rwt == Wire::LengthDelimited) {  // Ptt
-            std::span<const uint8_t> pttSpan;
+            std::span<const std::uint8_t> pttSpan;
             if (!rr.readBytes(pttSpan)) {
                 return;
             }
             MessageSegment seg;
             seg.kind = SegmentKind::Record;
-            std::vector<uint8_t> uuidBytes;
-            std::vector<uint8_t> md5Bytes;
-            visitFields(pttSpan, [&](ProtoReader& pr, uint32_t pf, ProtoWireType pwt) {
+            std::vector<std::uint8_t> uuidBytes;
+            std::vector<std::uint8_t> md5Bytes;
+            visitFields(pttSpan, [&](ProtoReader& pr, std::uint32_t pf, ProtoWireType pwt) {
                 if (pf == 3 && pwt == Wire::LengthDelimited) {
                     (void)pr.readBytesVec(uuidBytes);
                 } else if (pf == 4 && pwt == Wire::LengthDelimited) {
@@ -247,8 +258,8 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const uint8_t> d
 }
 
 std::expected<BotMessage, std::string> parseCommonMessage(
-    std::span<const uint8_t> commonMessagePayload,
-    uint64_t selfUin) {
+    std::span<const std::uint8_t> commonMessagePayload,
+    std::uint64_t selfUin) {
     if (commonMessagePayload.empty()) {
         return std::unexpected("Empty CommonMessage payload");
     }

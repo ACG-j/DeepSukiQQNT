@@ -1,7 +1,5 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/entities.hpp"
-#include "deepsuki/qqnt/protocol/group_fs.hpp"
 #include "deepsuki/qqnt/session/bot_session.hpp"
 
 #include <cstdint>
@@ -11,6 +9,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::runtime {
 

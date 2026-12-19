@@ -6,7 +6,8 @@
 #include "outbound_image.hpp"
 
 #include "deepsuki/qqnt/net/resource_loader.hpp"
-#include "deepsuki/qqnt/protocol/long_msg.hpp"
+
+import deepsuki.qqnt.protocol.long_msg;
 
 namespace deepsuki::qqnt::runtime {
 

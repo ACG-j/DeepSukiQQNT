@@ -1,7 +1,6 @@
 #pragma once
 
 #include "deepsuki/qqnt/msf/sso_transport.hpp"
-#include "deepsuki/qqnt/protocol/message_codec.hpp"
 #include "deepsuki/qqnt/runtime/message_id_store.hpp"
 
 #include <atomic>
@@ -12,6 +11,8 @@
 #include <stop_token>
 #include <string>
 #include <vector>
+
+import deepsuki.qqnt.protocol.message_codec;
 
 namespace deepsuki::qqnt::runtime::detail {
 

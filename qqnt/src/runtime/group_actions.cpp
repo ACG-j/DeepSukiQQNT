@@ -1,12 +1,14 @@
+#include <span>
+
 #include "group_actions.hpp"
 
 #include "contact_directory.hpp"
 #include "sso_dispatch.hpp"
 
-#include <span>
 #include <utility>
 
 import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.protocol.contact_services;
 
 namespace deepsuki::qqnt::runtime::detail {
 namespace {

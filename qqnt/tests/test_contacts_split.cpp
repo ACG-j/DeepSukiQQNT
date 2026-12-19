@@ -1,7 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/protocol/contact_services.hpp"
 #include "wtlogin_hex_fixture.hpp"
+
+import deepsuki.qqnt.protocol.contact_services;
 
 using namespace deepsuki::qqnt::protocol;
 using deepsuki::qqnt::wtlogin_fixture::fromHex;

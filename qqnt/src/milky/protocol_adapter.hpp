@@ -7,9 +7,11 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
-#include "deepsuki/qqnt/protocol/entities.hpp"
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.push_events;
 
 namespace deepsuki::qqnt::milky::detail {
 

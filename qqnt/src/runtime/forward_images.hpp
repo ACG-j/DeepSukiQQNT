@@ -1,12 +1,12 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/long_msg.hpp"
-
 #include <cstddef>
 #include <expected>
 #include <functional>
 #include <string>
 #include <vector>
+
+import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::runtime::detail {
 

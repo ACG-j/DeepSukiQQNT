@@ -1,33 +1,49 @@
-#include "message_decode.hpp"
-#include "message_fields.hpp"
+module deepsuki.qqnt.protocol.message_codec;
+import std;
+import :byte_strings;
+import :common_message;
+import :group_notice;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 
-using namespace message_detail;
+namespace {
 
-std::vector<uint8_t> buildSsoPushAckRequest(std::span<const uint8_t> pushToken) {
+using codec::ProtoReader;
+using codec::ProtoWriter;
+using proto_fields::ProtoWireType;
+using proto_fields::visitFields;
+namespace Wire = proto_fields::Wire;
+using message_detail::bytesToUtf8;
+using message_detail::parse0x2DCNotice;
+using message_detail::parseCommonMessageInternal;
+
+}  // namespace
+
+std::vector<std::uint8_t> buildSsoPushAckRequest(std::span<const std::uint8_t> pushToken) {
     ProtoWriter writer;
     writer.bytesField(1, pushToken);
     return writer.take();
 }
 
 std::expected<PushEvent, std::string> parseMsgPush(
-    std::span<const uint8_t> msgPushPayload,
-    uint64_t selfUin) {
+    std::span<const std::uint8_t> msgPushPayload,
+    std::uint64_t selfUin) {
     return parseMsgPushPacket(msgPushPayload, selfUin).event;
 }
 
 ParsedMsgPushPacket parseMsgPushPacket(
-    std::span<const uint8_t> msgPushPayload,
-    uint64_t selfUin) {
+    std::span<const std::uint8_t> msgPushPayload,
+    std::uint64_t selfUin) {
     ParsedMsgPushPacket result;
     if (msgPushPayload.empty()) {
         result.event = std::unexpected("Empty MsgPush payload");
         return result;
     }
 
-    std::span<const uint8_t> commonMsgSpan;
-    visitFields(msgPushPayload, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    std::span<const std::uint8_t> commonMsgSpan;
+    visitFields(msgPushPayload, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (field == 1 && wt == Wire::LengthDelimited) {
             (void)reader.readBytes(commonMsgSpan);
         } else if (field == 3 && wt == Wire::Varint) {
@@ -44,19 +60,19 @@ ParsedMsgPushPacket parseMsgPushPacket(
         return result;
     }
 
-    uint32_t contentType = 0;
-    uint32_t contentSubType = 0;
-    uint64_t fromUin = 0;
+    std::uint32_t contentType = 0;
+    std::uint32_t contentSubType = 0;
+    std::uint64_t fromUin = 0;
     std::string fromUid;
-    std::span<const uint8_t> msgContent;
+    std::span<const std::uint8_t> msgContent;
 
-    visitFields(commonMsgSpan, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    visitFields(commonMsgSpan, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (field == 1 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> rhSpan;
+            std::span<const std::uint8_t> rhSpan;
             if (!reader.readBytes(rhSpan)) {
                 return;
             }
-            visitFields(rhSpan, [&](ProtoReader& rhr, uint32_t rf, ProtoWireType rwt) {
+            visitFields(rhSpan, [&](ProtoReader& rhr, std::uint32_t rf, ProtoWireType rwt) {
                 if (rf == 1 && rwt == Wire::Varint) {
                     (void)rhr.readU64(fromUin);
                 } else if (rf == 2 && rwt == Wire::LengthDelimited) {
@@ -66,11 +82,11 @@ ParsedMsgPushPacket parseMsgPushPacket(
                 }
             });
         } else if (field == 2 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> chSpan;
+            std::span<const std::uint8_t> chSpan;
             if (!reader.readBytes(chSpan)) {
                 return;
             }
-            visitFields(chSpan, [&](ProtoReader& chr, uint32_t cf, ProtoWireType cwt) {
+            visitFields(chSpan, [&](ProtoReader& chr, std::uint32_t cf, ProtoWireType cwt) {
                 if (cf == 1 && cwt == Wire::Varint) {
                     (void)chr.readU32(contentType);
                 } else if (cf == 2 && cwt == Wire::Varint) {
@@ -80,11 +96,11 @@ ParsedMsgPushPacket parseMsgPushPacket(
                 }
             });
         } else if (field == 3 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> bodySpan;
+            std::span<const std::uint8_t> bodySpan;
             if (!reader.readBytes(bodySpan)) {
                 return;
             }
-            visitFields(bodySpan, [&](ProtoReader& br, uint32_t bf, ProtoWireType bwt) {
+            visitFields(bodySpan, [&](ProtoReader& br, std::uint32_t bf, ProtoWireType bwt) {
                 if (bf == 2 && bwt == Wire::LengthDelimited) {
                     (void)br.readBytes(msgContent);
                 } else {
@@ -108,8 +124,8 @@ ParsedMsgPushPacket parseMsgPushPacket(
         if (contentType == 33 || contentType == 34) {
             GroupMemberChangeNotice notice;
             notice.isIncrease = (contentType == 33);
-            std::vector<uint8_t> opBytes;
-            visitFields(msgContent, [&](ProtoReader& r, uint32_t f, ProtoWireType wt) {
+            std::vector<std::uint8_t> opBytes;
+            visitFields(msgContent, [&](ProtoReader& r, std::uint32_t f, ProtoWireType wt) {
                 if (f == 1 && wt == Wire::Varint) {
                     (void)r.readU64(notice.groupUin);
                 } else if (f == 3 && wt == Wire::LengthDelimited) {
@@ -126,11 +142,11 @@ ParsedMsgPushPacket parseMsgPushPacket(
                 if (notice.isIncrease) {
                     notice.operatorUid = bytesToUtf8(opBytes);
                 } else if (notice.subType != 130) {
-                    visitFields(opBytes, [&](ProtoReader& ordr, uint32_t of, ProtoWireType owt) {
+                    visitFields(opBytes, [&](ProtoReader& ordr, std::uint32_t of, ProtoWireType owt) {
                         if (of == 1 && owt == Wire::LengthDelimited) {
-                            std::span<const uint8_t> innerOp;
+                            std::span<const std::uint8_t> innerOp;
                             if (ordr.readBytes(innerOp)) {
-                                visitFields(innerOp, [&](ProtoReader& ir, uint32_t inf, ProtoWireType iwt) {
+                                visitFields(innerOp, [&](ProtoReader& ir, std::uint32_t inf, ProtoWireType iwt) {
                                     if (inf == 1 && iwt == Wire::LengthDelimited) {
                                         (void)ir.readString(notice.operatorUid);
                                     } else {
@@ -149,7 +165,7 @@ ParsedMsgPushPacket parseMsgPushPacket(
 
         if (contentType == 84) {
             GroupJoinRequestNotice joinReq;
-            visitFields(msgContent, [&](ProtoReader& r, uint32_t f, ProtoWireType wt) {
+            visitFields(msgContent, [&](ProtoReader& r, std::uint32_t f, ProtoWireType wt) {
                 if (f == 1 && wt == Wire::Varint) {
                     (void)r.readU64(joinReq.groupUin);
                 } else if (f == 3 && wt == Wire::LengthDelimited) {
@@ -164,9 +180,9 @@ ParsedMsgPushPacket parseMsgPushPacket(
         }
 
         if (contentType == 525) {
-            uint64_t evSubType = 0;
-            std::span<const uint8_t> body;
-            visitFields(msgContent, [&](ProtoReader& r, uint32_t f, ProtoWireType wt) {
+            std::uint64_t evSubType = 0;
+            std::span<const std::uint8_t> body;
+            visitFields(msgContent, [&](ProtoReader& r, std::uint32_t f, ProtoWireType wt) {
                 if (f == 1 && wt == Wire::Varint) {
                     (void)r.readVarint(evSubType);
                 } else if (f == 2 && wt == Wire::LengthDelimited) {
@@ -177,11 +193,11 @@ ParsedMsgPushPacket parseMsgPushPacket(
             });
             if (evSubType == 87 && !body.empty()) {
                 GroupInviteNotice invite;
-                visitFields(body, [&](ProtoReader& r, uint32_t f, ProtoWireType wt) {
+                visitFields(body, [&](ProtoReader& r, std::uint32_t f, ProtoWireType wt) {
                     if (f == 1 && wt == Wire::LengthDelimited) {
-                        std::span<const uint8_t> inner;
+                        std::span<const std::uint8_t> inner;
                         if (r.readBytes(inner)) {
-                            visitFields(inner, [&](ProtoReader& ir, uint32_t inf, ProtoWireType iwt) {
+                            visitFields(inner, [&](ProtoReader& ir, std::uint32_t inf, ProtoWireType iwt) {
                                 if (inf == 1 && iwt == Wire::Varint) {
                                     (void)ir.readU64(invite.groupUin);
                                 } else if (inf == 5 && iwt == Wire::LengthDelimited) {
@@ -207,11 +223,11 @@ ParsedMsgPushPacket parseMsgPushPacket(
                 FriendRequestNotice req;
                 req.sourceUin = fromUin;
                 req.sourceUid = fromUid;
-                visitFields(msgContent, [&](ProtoReader& r, uint32_t f, ProtoWireType wt) {
+                visitFields(msgContent, [&](ProtoReader& r, std::uint32_t f, ProtoWireType wt) {
                     if (f == 1 && wt == Wire::LengthDelimited) {
-                        std::span<const uint8_t> info;
+                        std::span<const std::uint8_t> info;
                         if (r.readBytes(info)) {
-                            visitFields(info, [&](ProtoReader& ir, uint32_t inf, ProtoWireType iwt) {
+                            visitFields(info, [&](ProtoReader& ir, std::uint32_t inf, ProtoWireType iwt) {
                                 if (inf == 2 && iwt == Wire::LengthDelimited) {
                                     (void)ir.readString(req.sourceUid);
                                 } else if (inf == 10 && iwt == Wire::LengthDelimited) {
@@ -231,19 +247,19 @@ ParsedMsgPushPacket parseMsgPushPacket(
             }
             if (contentSubType == 138 || contentSubType == 139) {
                 FriendRecallNotice recall;
-                visitFields(msgContent, [&](ProtoReader& r, uint32_t f, ProtoWireType wt) {
+                visitFields(msgContent, [&](ProtoReader& r, std::uint32_t f, ProtoWireType wt) {
                     if (f == 1 && wt == Wire::LengthDelimited) {
-                        std::span<const uint8_t> info;
+                        std::span<const std::uint8_t> info;
                         if (r.readBytes(info)) {
-                            visitFields(info, [&](ProtoReader& ir, uint32_t inf, ProtoWireType iwt) {
+                            visitFields(info, [&](ProtoReader& ir, std::uint32_t inf, ProtoWireType iwt) {
                                 if (inf == 1 && iwt == Wire::LengthDelimited) {
                                     (void)ir.readString(recall.fromUid);
                                 } else if (inf == 2 && iwt == Wire::LengthDelimited) {
                                     (void)ir.readString(recall.toUid);
                                 } else if (inf == 13 && iwt == Wire::LengthDelimited) {
-                                    std::span<const uint8_t> tipSpan;
+                                    std::span<const std::uint8_t> tipSpan;
                                     if (ir.readBytes(tipSpan)) {
-                                        visitFields(tipSpan, [&](ProtoReader& tr, uint32_t tf, ProtoWireType twt) {
+                                        visitFields(tipSpan, [&](ProtoReader& tr, std::uint32_t tf, ProtoWireType twt) {
                                             if (tf == 2 && twt == Wire::LengthDelimited) {
                                                 (void)tr.readString(recall.tip);
                                             } else {

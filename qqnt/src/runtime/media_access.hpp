@@ -1,10 +1,10 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/entities.hpp"
 #include "deepsuki/qqnt/session/bot_session.hpp"
 
 #include <mutex>
 
+import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.social_ops;
 import deepsuki.qqnt.protocol.rich_media;
 import deepsuki.qqnt.protocol.highway_session;

@@ -1,6 +1,6 @@
-#include "deepsuki/qqnt/protocol/group_fs.hpp"
-
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
+module deepsuki.qqnt.protocol.group_fs;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
 
 namespace deepsuki::qqnt::protocol {
 namespace {

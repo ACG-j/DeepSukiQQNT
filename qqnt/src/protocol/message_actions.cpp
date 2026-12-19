@@ -1,16 +1,20 @@
-#include "deepsuki/qqnt/protocol/message_codec.hpp"
-#include "message_fields.hpp"
-
+module deepsuki.qqnt.protocol.message_codec;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.protocol.oidb;
 
 namespace deepsuki::qqnt::protocol {
 
-using namespace message_detail;
+namespace {
 
-std::vector<uint8_t> buildGroupRecallMsgRequest(
-    uint64_t groupUin,
-    uint64_t sequence,
-    uint32_t random) {
+using codec::ProtoWriter;
+
+}  // namespace
+
+std::vector<std::uint8_t> buildGroupRecallMsgRequest(
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
+    std::uint32_t random) {
     ProtoWriter req;
     req.varintField(1, 1);
     req.varintField(2, groupUin);
@@ -33,12 +37,12 @@ std::vector<uint8_t> buildGroupRecallMsgRequest(
     return req.take();
 }
 
-std::vector<uint8_t> buildC2CRecallMsgRequest(
+std::vector<std::uint8_t> buildC2CRecallMsgRequest(
     std::string_view targetUid,
-    uint64_t sequence,
-    uint32_t random,
-    uint32_t timestamp,
-    uint64_t clientSequence) {
+    std::uint64_t sequence,
+    std::uint32_t random,
+    std::uint32_t timestamp,
+    std::uint64_t clientSequence) {
     ProtoWriter req;
     req.varintField(1, 1);
     req.stringField(3, targetUid);
@@ -47,7 +51,7 @@ std::vector<uint8_t> buildC2CRecallMsgRequest(
         [&](ProtoWriter& info) {
             info.varintField(1, sequence);
             info.varintField(2, random);
-            info.varintField(3, (0x01000000ULL << 32) | static_cast<uint64_t>(random));
+            info.varintField(3, (0x01000000ULL << 32) | static_cast<std::uint64_t>(random));
             info.varintField(4, timestamp);
             info.varintField(5, 0);
             info.varintField(6, clientSequence);
@@ -64,12 +68,12 @@ std::vector<uint8_t> buildC2CRecallMsgRequest(
     return req.take();
 }
 
-std::vector<uint8_t> buildSetEssenceOidb(
-    uint64_t groupUin,
-    uint64_t sequence,
-    uint32_t random,
+std::vector<std::uint8_t> buildSetEssenceOidb(
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
+    std::uint32_t random,
     bool enable) {
-    constexpr uint32_t kCmdEssence = 0xeac;
+    constexpr std::uint32_t kCmdEssence = 0xeac;
     ProtoWriter body;
     body.varintField(1, groupUin);
     body.varintField(2, sequence);
@@ -77,7 +81,7 @@ std::vector<uint8_t> buildSetEssenceOidb(
     return encodeOidb(kCmdEssence, enable ? 1U : 2U, body.data());
 }
 
-std::expected<void, std::string> parseSetEssenceOidb(std::span<const uint8_t> oidbPayload) {
+std::expected<void, std::string> parseSetEssenceOidb(std::span<const std::uint8_t> oidbPayload) {
     auto oidb = decodeOidb(oidbPayload);
     if (!oidb.has_value()) {
         return std::unexpected(oidb.error());

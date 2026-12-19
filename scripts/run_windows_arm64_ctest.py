@@ -9,7 +9,10 @@ from pathlib import Path
 
 from build_release import ROOT, build_trantor, check_version, cmake_configure, run
 
-INTEGRATION_TESTS = {"qqnt_config_integration", "qqnt_management_integration", "qqnt_probe_integration"}
+INTEGRATION_TESTS = {
+    "qqnt_config_integration", "qqnt_management_integration",
+    "qqnt_onebot_message_integration", "qqnt_probe_integration",
+}
 
 
 def check_test_registration(ctest: list[str]) -> None:
@@ -24,7 +27,7 @@ def check_test_registration(ctest: list[str]) -> None:
     )
     if not catch_tests:
         raise SystemExit("CTest did not discover any Catch2 test cases")
-    print(f"CTest discovered {catch_tests} Catch2 cases and all three QQNT integration tests", flush=True)
+    print(f"CTest discovered {catch_tests} Catch2 cases and {len(INTEGRATION_TESTS)} QQNT integration tests", flush=True)
 
 
 def main() -> None:

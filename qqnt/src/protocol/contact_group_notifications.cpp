@@ -1,9 +1,9 @@
-#include "deepsuki/qqnt/protocol/contact_services.hpp"
-
-#include <utility>
-#include "contact_fs_oidb_reply.hpp"
-
+module deepsuki.qqnt.protocol.contact_services;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.contact_fs_oidb_reply;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
@@ -14,14 +14,14 @@ using proto_fields::visitFields;
 
 namespace Wire = proto_fields::Wire;
 
-constexpr uint32_t kCmdFetchGroupNotifications = 0x10c0;
-constexpr uint32_t kSvcFetchGroupNotificationsNormal = 1;
-constexpr uint32_t kSvcFetchGroupNotificationsFiltered = 2;
+constexpr std::uint32_t kCmdFetchGroupNotifications = 0x10c0;
+constexpr std::uint32_t kSvcFetchGroupNotificationsNormal = 1;
+constexpr std::uint32_t kSvcFetchGroupNotificationsFiltered = 2;
 
-constexpr uint32_t kCmdSetGroupNotification = 0x10c8;
-constexpr uint32_t kSvcSetGroupNotification = 1;
+constexpr std::uint32_t kCmdSetGroupNotification = 0x10c8;
+constexpr std::uint32_t kSvcSetGroupNotification = 1;
 
-BotGroupNotificationKind toGroupNotificationKind(uint64_t rawType) noexcept {
+BotGroupNotificationKind toGroupNotificationKind(std::uint64_t rawType) noexcept {
     switch (rawType) {
         case 1:
             return BotGroupNotificationKind::JoinRequest;
@@ -43,9 +43,9 @@ BotGroupNotificationKind toGroupNotificationKind(uint64_t rawType) noexcept {
 
 }  // namespace
 
-std::vector<uint8_t> buildFetchGroupNotificationsOidb(
-    uint64_t count,
-    uint64_t startSequence,
+std::vector<std::uint8_t> buildFetchGroupNotificationsOidb(
+    std::uint64_t count,
+    std::uint64_t startSequence,
     bool filtered) {
     ProtoWriter body;
     body.varintField(1, count);
@@ -59,7 +59,7 @@ std::vector<uint8_t> buildFetchGroupNotificationsOidb(
 }
 
 std::expected<std::vector<BotGroupNotification>, std::string> parseFetchGroupNotificationsOidb(
-    std::span<const uint8_t> oidbPayload,
+    std::span<const std::uint8_t> oidbPayload,
     bool filtered) {
     auto body = contact_fs_oidb_reply::readSuccessfulBody(oidbPayload, "OidbSvcTrpcTcp.0x10c0");
     if (!body.has_value()) {
@@ -67,16 +67,16 @@ std::expected<std::vector<BotGroupNotification>, std::string> parseFetchGroupNot
     }
 
     std::vector<BotGroupNotification> list;
-    visitFields(*body, [&](ProtoReader& reader, uint32_t field, uint32_t wt) {
+    visitFields(*body, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
         if (field == 1 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> itemSpan;
+            std::span<const std::uint8_t> itemSpan;
             if (!reader.readBytes(itemSpan)) {
                 return;
             }
             BotGroupNotification notif;
             notif.isFiltered = filtered;
-            uint64_t rawType = 0;
-            visitFields(itemSpan, [&](ProtoReader& nr, uint32_t nf, uint32_t nwt) {
+            std::uint64_t rawType = 0;
+            visitFields(itemSpan, [&](ProtoReader& nr, std::uint32_t nf, std::uint32_t nwt) {
                 if (nf == 1 && nwt == Wire::Varint) {
                     (void)nr.readU64(notif.sequence);
                 } else if (nf == 2 && nwt == Wire::Varint) {
@@ -84,9 +84,9 @@ std::expected<std::vector<BotGroupNotification>, std::string> parseFetchGroupNot
                 } else if (nf == 3 && nwt == Wire::Varint) {
                     (void)nr.readU32(notif.state);
                 } else if (nf == 4 && nwt == Wire::LengthDelimited) {
-                    std::span<const uint8_t> grp;
+                    std::span<const std::uint8_t> grp;
                     if (nr.readBytes(grp)) {
-                        visitFields(grp, [&](ProtoReader& gr, uint32_t gf, uint32_t gwt) {
+                        visitFields(grp, [&](ProtoReader& gr, std::uint32_t gf, std::uint32_t gwt) {
                             if (gf == 1 && gwt == Wire::Varint) {
                                 (void)gr.readU64(notif.groupUin);
                             } else {
@@ -95,10 +95,10 @@ std::expected<std::vector<BotGroupNotification>, std::string> parseFetchGroupNot
                         });
                     }
                 } else if ((nf == 5 || nf == 6 || nf == 7) && nwt == Wire::LengthDelimited) {
-                    std::span<const uint8_t> user;
+                    std::span<const std::uint8_t> user;
                     if (nr.readBytes(user)) {
                         std::string uid;
-                        visitFields(user, [&](ProtoReader& ur, uint32_t uf, uint32_t uwt) {
+                        visitFields(user, [&](ProtoReader& ur, std::uint32_t uf, std::uint32_t uwt) {
                             if (uf == 1 && uwt == Wire::LengthDelimited) {
                                 (void)ur.readString(uid);
                             } else {
@@ -119,7 +119,7 @@ std::expected<std::vector<BotGroupNotification>, std::string> parseFetchGroupNot
                     (void)nr.skipField(nwt);
                 }
             });
-            notif.subType = static_cast<uint32_t>(rawType);
+            notif.subType = static_cast<std::uint32_t>(rawType);
             notif.kind = toGroupNotificationKind(rawType);
             list.push_back(std::move(notif));
         } else {
@@ -129,14 +129,14 @@ std::expected<std::vector<BotGroupNotification>, std::string> parseFetchGroupNot
     return list;
 }
 
-std::vector<uint8_t> buildSetGroupNotificationOidb(
-    uint64_t sequence,
-    uint64_t subType,
-    uint64_t groupUin,
+std::vector<std::uint8_t> buildSetGroupNotificationOidb(
+    std::uint64_t sequence,
+    std::uint64_t subType,
+    std::uint64_t groupUin,
     GroupNotificationOperate operate,
     std::string_view message) {
     ProtoWriter body;
-    body.varintField(1, static_cast<uint64_t>(operate));
+    body.varintField(1, static_cast<std::uint64_t>(operate));
     body.nestedField(
         2,
         [&](ProtoWriter& sub) {
@@ -150,7 +150,7 @@ std::vector<uint8_t> buildSetGroupNotificationOidb(
     return encodeOidb(kCmdSetGroupNotification, kSvcSetGroupNotification, body.data());
 }
 
-std::expected<void, std::string> parseSetGroupNotificationOidb(std::span<const uint8_t> oidbPayload) {
+std::expected<void, std::string> parseSetGroupNotificationOidb(std::span<const std::uint8_t> oidbPayload) {
     auto body = contact_fs_oidb_reply::readSuccessfulBody(oidbPayload, "OidbSvcTrpcTcp.0x10c8_1");
     if (!body.has_value()) {
         return std::unexpected(body.error());

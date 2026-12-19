@@ -4,6 +4,8 @@
 #include <iterator>
 #include <utility>
 
+import deepsuki.qqnt.protocol.contact_services;
+
 namespace deepsuki::qqnt::runtime::detail {
 
 namespace {

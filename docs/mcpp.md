@@ -29,7 +29,7 @@ mcpp test --profile release --timeout 90              # 运行原有 Catch2 套�
 
 `mcpp test` 从开发依赖构建 Catch2（含 `main`），并把现有 C++ 测试链接为一个 Catch2 程序。它不会运行 CTest 的 Python 集成测试。真实签名服务测试默认跳过，不要在普通开发测试中设置 `DEEPSUKI_TEST_QSIGN_URL`。这套开发产物使用所选工具链与依赖前缀，不当作正式 Release 包。
 
-[mcpp PR 检查](../.github/workflows/mcpp.yml) 在干净的 Linux x86-64 容器中校验 mcpp 发行包，使用发行版的 OpenSSL、c-ares、zlib 与发布脚本校验过的 Trantor，不预装系统 JSON 和 Catch2。除 Catch2 和模块增量探针外，还运行 probe、config、management 三组 Python 集成测试。本地复现这三组测试：
+[mcpp PR 检查](../.github/workflows/mcpp.yml) 在干净的 Linux x86-64 容器中校验 mcpp 发行包，使用发行版的 OpenSSL、c-ares、zlib 与发布脚本校验过的 Trantor，不预装系统 JSON 和 Catch2。除 Catch2 和模块增量探针外，还运行 probe、config、management、onebot_message 四组 Python 集成测试。最后一组启动真实主程序，使用本地模拟签名和 MSF 对端验证消息发送、回执和查询；不访问真实账号。用以下命令复现：
 
 ```sh
 mkdir -p build

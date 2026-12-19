@@ -1,16 +1,19 @@
-#include "deepsuki/qqnt/protocol/group_fs.hpp"
-
-#include "group_fs_wire.hpp"
-
+module deepsuki.qqnt.protocol.group_fs;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.contact_fs_oidb_reply;
+import deepsuki.qqnt.protocol.group_fs_ack;
+import deepsuki.qqnt.protocol.group_fs_request_ids;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
 
 using codec::ProtoReader;
 using codec::ProtoWriter;
-using group_fs_wire::kApplicationId;
-using group_fs_wire::kFileBusId;
+using group_fs_request_ids::kApplicationId;
+using group_fs_request_ids::kFileBusId;
 using proto_fields::visitFields;
 
 }  // namespace
@@ -50,7 +53,7 @@ std::expected<GroupFsUploadTicket, std::string> parseGroupFileUploadOidb(std::sp
     }
     const auto upload = contact_fs_oidb_reply::readLastLengthDelimitedField(*body, 1);
     GroupFsUploadTicket out;
-    auto ack = group_fs_wire::readFileAck(upload);
+    auto ack = group_fs_ack::readFileAck(upload);
     if (ack.code != 0) {
         return std::unexpected("group file upload rejected (" + std::to_string(ack.code) + "): " + ack.message);
     }
@@ -88,7 +91,7 @@ std::expected<std::string, std::string> parseGroupFileDownloadOidb(
     auto body = contact_fs_oidb_reply::readSuccessfulBody(payload, "OidbSvcTrpcTcp.0x6d6_2");
     if (!body.has_value()) return std::unexpected(body.error());
     const auto download = contact_fs_oidb_reply::readLastLengthDelimitedField(*body, 3);
-    auto ack = group_fs_wire::readFileAck(download);
+    auto ack = group_fs_ack::readFileAck(download);
     if (ack.code != 0) {
         return std::unexpected("group file download rejected (" + std::to_string(ack.code) + "): " + ack.message);
     }

@@ -1,48 +1,54 @@
-#include "message_decode.hpp"
-
-#include <unordered_map>
-#include "message_fields.hpp"
+module deepsuki.qqnt.protocol.message_codec;
+import std;
+import :group_notice;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol::message_detail {
 
 namespace {
 
-uint32_t readBigEndianU32(std::span<const uint8_t> data, size_t offset) noexcept {
-    return (static_cast<uint32_t>(data[offset]) << 24) |
-           (static_cast<uint32_t>(data[offset + 1]) << 16) |
-           (static_cast<uint32_t>(data[offset + 2]) << 8) |
-           static_cast<uint32_t>(data[offset + 3]);
+using codec::ProtoReader;
+using proto_fields::ProtoWireType;
+using proto_fields::visitFields;
+namespace Wire = proto_fields::Wire;
+
+std::uint32_t readBigEndianU32(std::span<const std::uint8_t> data, std::size_t offset) noexcept {
+    return (static_cast<std::uint32_t>(data[offset]) << 24) |
+           (static_cast<std::uint32_t>(data[offset + 1]) << 16) |
+           (static_cast<std::uint32_t>(data[offset + 2]) << 8) |
+           static_cast<std::uint32_t>(data[offset + 3]);
 }
 
-uint16_t readBigEndianU16(std::span<const uint8_t> data, size_t offset) noexcept {
-    return static_cast<uint16_t>((static_cast<uint16_t>(data[offset]) << 8) | data[offset + 1]);
+std::uint16_t readBigEndianU16(std::span<const std::uint8_t> data, std::size_t offset) noexcept {
+    return static_cast<std::uint16_t>((static_cast<std::uint16_t>(data[offset]) << 8) | data[offset + 1]);
 }
 
 }  // namespace
 
 std::expected<PushEvent, std::string> parse0x2DCNotice(
-    uint32_t contentSubType,
-    uint64_t selfUin,
-    std::span<const uint8_t> msgContent) {
+    std::uint32_t contentSubType,
+    std::uint64_t selfUin,
+    std::span<const std::uint8_t> msgContent) {
     if (msgContent.size() < 7) {
         return std::unexpected("0x2DC MsgContent shorter than 7-byte header");
     }
-    const uint64_t prefixGroupUin = readBigEndianU32(msgContent, 0);
-    const uint16_t protoLen = readBigEndianU16(msgContent, 5);
+    const std::uint64_t prefixGroupUin = readBigEndianU32(msgContent, 0);
+    const std::uint16_t protoLen = readBigEndianU16(msgContent, 5);
     if (7U + protoLen > msgContent.size()) {
         return std::unexpected("0x2DC NotifyMessageBody exceeds MsgContent bounds");
     }
     const auto protoSpan = msgContent.subspan(7, protoLen);
 
-    uint32_t notifyType = 0;
-    uint32_t innerSubType = 0;
-    uint64_t bodyGroupUin = 0;
+    std::uint32_t notifyType = 0;
+    std::uint32_t innerSubType = 0;
+    std::uint64_t bodyGroupUin = 0;
     std::string bodyOperatorUid;
-    std::span<const uint8_t> recallSpan;
-    std::span<const uint8_t> grayTipSpan;
-    std::span<const uint8_t> reactionSpan;
+    std::span<const std::uint8_t> recallSpan;
+    std::span<const std::uint8_t> grayTipSpan;
+    std::span<const std::uint8_t> reactionSpan;
 
-    visitFields(protoSpan, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    visitFields(protoSpan, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (field == 1 && wt == Wire::Varint) {
             (void)reader.readU32(notifyType);
         } else if (field == 4 && wt == Wire::Varint) {
@@ -62,18 +68,18 @@ std::expected<PushEvent, std::string> parse0x2DCNotice(
         }
     });
 
-    const uint64_t groupUin = (bodyGroupUin != 0) ? bodyGroupUin : prefixGroupUin;
+    const std::uint64_t groupUin = (bodyGroupUin != 0) ? bodyGroupUin : prefixGroupUin;
 
     if (contentSubType == 17 && !recallSpan.empty()) {
         GroupRecallNotice notice;
         notice.groupUin = groupUin;
-        visitFields(recallSpan, [&](ProtoReader& rr, uint32_t rf, ProtoWireType rwt) {
+        visitFields(recallSpan, [&](ProtoReader& rr, std::uint32_t rf, ProtoWireType rwt) {
             if (rf == 1 && rwt == Wire::LengthDelimited) {
                 (void)rr.readString(notice.operatorUid);
             } else if (rf == 3 && rwt == Wire::LengthDelimited && notice.sequence == 0) {
-                std::span<const uint8_t> msgSpan;
+                std::span<const std::uint8_t> msgSpan;
                 if (rr.readBytes(msgSpan)) {
-                    visitFields(msgSpan, [&](ProtoReader& mr, uint32_t mf, ProtoWireType mwt) {
+                    visitFields(msgSpan, [&](ProtoReader& mr, std::uint32_t mf, ProtoWireType mwt) {
                         if (mf == 1 && mwt == Wire::Varint) {
                             (void)mr.readU64(notice.sequence);
                         } else if (mf == 2 && mwt == Wire::Varint) {
@@ -88,9 +94,9 @@ std::expected<PushEvent, std::string> parse0x2DCNotice(
                     });
                 }
             } else if (rf == 9 && rwt == Wire::LengthDelimited) {
-                std::span<const uint8_t> tipSpan;
+                std::span<const std::uint8_t> tipSpan;
                 if (rr.readBytes(tipSpan)) {
-                    visitFields(tipSpan, [&](ProtoReader& tr, uint32_t tf, ProtoWireType twt) {
+                    visitFields(tipSpan, [&](ProtoReader& tr, std::uint32_t tf, ProtoWireType twt) {
                         if (tf == 2 && twt == Wire::LengthDelimited) {
                             (void)tr.readString(notice.tip);
                         } else {
@@ -109,17 +115,17 @@ std::expected<PushEvent, std::string> parse0x2DCNotice(
     }
 
     if (contentSubType == 20 && innerSubType == 19 && !grayTipSpan.empty()) {
-        uint64_t busiType = 0;
+        std::uint64_t busiType = 0;
         std::unordered_map<std::string, std::string> params;
-        visitFields(grayTipSpan, [&](ProtoReader& gr, uint32_t gf, ProtoWireType gwt) {
+        visitFields(grayTipSpan, [&](ProtoReader& gr, std::uint32_t gf, ProtoWireType gwt) {
             if (gf == 1 && gwt == Wire::Varint) {
                 (void)gr.readU64(busiType);
             } else if (gf == 7 && gwt == Wire::LengthDelimited) {
-                std::span<const uint8_t> tpSpan;
+                std::span<const std::uint8_t> tpSpan;
                 if (gr.readBytes(tpSpan)) {
                     std::string k;
                     std::string v;
-                    visitFields(tpSpan, [&](ProtoReader& tr, uint32_t tf, ProtoWireType twt) {
+                    visitFields(tpSpan, [&](ProtoReader& tr, std::uint32_t tf, ProtoWireType twt) {
                         if (tf == 1 && twt == Wire::LengthDelimited) {
                             (void)tr.readString(k);
                         } else if (tf == 2 && twt == Wire::LengthDelimited) {
@@ -160,27 +166,27 @@ std::expected<PushEvent, std::string> parse0x2DCNotice(
     if (contentSubType == 16 && innerSubType == 35 && !reactionSpan.empty()) {
         GroupReactionNotice react;
         react.groupUin = groupUin;
-        std::span<const uint8_t> data1Span;
-        visitFields(reactionSpan, [&](ProtoReader& r0, uint32_t f0, ProtoWireType wt0) {
+        std::span<const std::uint8_t> data1Span;
+        visitFields(reactionSpan, [&](ProtoReader& r0, std::uint32_t f0, ProtoWireType wt0) {
             if (f0 == 1 && wt0 == Wire::LengthDelimited) {
                 (void)r0.readBytes(data1Span);
             } else {
                 (void)r0.skipField(wt0);
             }
         });
-        std::span<const uint8_t> data2Span;
-        visitFields(data1Span, [&](ProtoReader& r1, uint32_t f1, ProtoWireType wt1) {
+        std::span<const std::uint8_t> data2Span;
+        visitFields(data1Span, [&](ProtoReader& r1, std::uint32_t f1, ProtoWireType wt1) {
             if (f1 == 1 && wt1 == Wire::LengthDelimited) {
                 (void)r1.readBytes(data2Span);
             } else {
                 (void)r1.skipField(wt1);
             }
         });
-        visitFields(data2Span, [&](ProtoReader& r2, uint32_t f2, ProtoWireType wt2) {
+        visitFields(data2Span, [&](ProtoReader& r2, std::uint32_t f2, ProtoWireType wt2) {
             if (f2 == 2 && wt2 == Wire::LengthDelimited) {
-                std::span<const uint8_t> tgtSpan;
+                std::span<const std::uint8_t> tgtSpan;
                 if (r2.readBytes(tgtSpan)) {
-                    visitFields(tgtSpan, [&](ProtoReader& tr, uint32_t tf, ProtoWireType twt) {
+                    visitFields(tgtSpan, [&](ProtoReader& tr, std::uint32_t tf, ProtoWireType twt) {
                         if (tf == 1 && twt == Wire::Varint) {
                             (void)tr.readU64(react.sequence);
                         } else {
@@ -189,10 +195,10 @@ std::expected<PushEvent, std::string> parse0x2DCNotice(
                     });
                 }
             } else if (f2 == 3 && wt2 == Wire::LengthDelimited) {
-                std::span<const uint8_t> d3Span;
+                std::span<const std::uint8_t> d3Span;
                 if (r2.readBytes(d3Span)) {
-                    uint32_t opType = 1;
-                    visitFields(d3Span, [&](ProtoReader& d3r, uint32_t d3f, ProtoWireType d3wt) {
+                    std::uint32_t opType = 1;
+                    visitFields(d3Span, [&](ProtoReader& d3r, std::uint32_t d3f, ProtoWireType d3wt) {
                         if (d3f == 1 && d3wt == Wire::LengthDelimited) {
                             (void)d3r.readString(react.code);
                         } else if (d3f == 3 && d3wt == Wire::Varint) {

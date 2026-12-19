@@ -1,8 +1,9 @@
-#include "deepsuki/qqnt/protocol/group_fs.hpp"
-
-#include "contact_fs_oidb_reply.hpp"
-
+module deepsuki.qqnt.protocol.group_fs;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.contact_fs_oidb_reply;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 namespace {

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/entities.hpp"
 #include "deepsuki/qqnt/session/bot_session.hpp"
 
 #include <expected>
@@ -8,6 +7,8 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::runtime::detail {
 

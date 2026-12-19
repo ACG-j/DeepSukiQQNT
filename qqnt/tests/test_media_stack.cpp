@@ -1,11 +1,3 @@
-#include "../src/runtime/forward_images.hpp"
-#include "../src/runtime/outbound_image.hpp"
-#include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/net/resource_loader.hpp"
-#include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-#include "deepsuki/qqnt/protocol/group_fs.hpp"
-#include "deepsuki/qqnt/protocol/long_msg.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <nlohmann/json.hpp>
@@ -19,9 +11,17 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "../src/runtime/forward_images.hpp"
+#include "../src/runtime/outbound_image.hpp"
+#include "deepsuki/qqnt/codec/sso.hpp"
+#include "deepsuki/qqnt/net/resource_loader.hpp"
+#include "deepsuki/qqnt/onebot11/cq_codec.hpp"
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "../src/util/saturating_u32.hpp"
 
+import deepsuki.qqnt.protocol.group_fs;
+import deepsuki.qqnt.protocol.long_msg;
 import deepsuki.qqnt.protocol.rich_media;
 import deepsuki.qqnt.protocol.oidb;
 
