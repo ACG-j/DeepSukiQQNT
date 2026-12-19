@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
-#include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>

@@ -299,6 +299,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_rich_split.cpp
         tests/test_milky_split.cpp
         tests/test_qr_split.cpp
+        tests/test_qr_code.cpp
         tests/test_msf_split.cpp
         tests/test_sign_split.cpp
         tests/test_session_split_lifecycle.cpp
