@@ -4,14 +4,15 @@
 #include "outbound_image.hpp"
 
 #include "deepsuki/qqnt/net/resource_loader.hpp"
-#include "deepsuki/qqnt/protocol/group_operations.hpp"
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
-#include "deepsuki/qqnt/protocol/rich_media.hpp"
 
 #include <trantor/net/EventLoop.h>
 
 #include <algorithm>
 #include "deepsuki/qqnt/crypto/hash.hpp"
+
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.highway_session;
 
 namespace deepsuki::qqnt::runtime {
 namespace {

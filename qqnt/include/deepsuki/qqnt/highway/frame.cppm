@@ -1,12 +1,7 @@
-#pragma once
+export module deepsuki.qqnt.highway.frame;
+import std;
 
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <string>
-#include <vector>
-
-namespace deepsuki::qqnt::highway {
+export namespace deepsuki::qqnt::highway {
 
 // BDH body used by QQ Highway HTTP upload:
 // 0x28 | headLen u32be | bodyLen u32be | ReqDataHighwayHead | chunk | 0x29

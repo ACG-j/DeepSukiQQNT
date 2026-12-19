@@ -1,16 +1,20 @@
 #pragma once
 
-#include "deepsuki/qqnt/msf/msf_client.hpp"
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
+
+import deepsuki.qqnt.msf.msf_client;
 
 namespace deepsuki::qqnt::cli::probe {
 

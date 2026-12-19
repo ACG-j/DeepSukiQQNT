@@ -2,6 +2,8 @@
 
 #include "group_fs_wire.hpp"
 
+import deepsuki.qqnt.protocol.oidb;
+
 namespace deepsuki::qqnt::protocol {
 namespace {
 

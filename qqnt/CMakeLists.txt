@@ -27,6 +27,7 @@ add_library(deepsuki_qqnt STATIC
     src/net/backup_dns.cpp
     src/net/resource_loader.cpp
     src/highway/frame.cpp
+    src/highway/upload_budget.cpp
     src/highway/uploader.cpp
     src/wtlogin/trans_emp.cpp
     src/wtlogin/login_reply.cpp
@@ -39,6 +40,7 @@ add_library(deepsuki_qqnt STATIC
     src/sign/qsign_client.cpp
     src/sign/qsign_http.cpp
     src/sign/qsign_protocol.cpp
+    src/msf/address_policy.cpp
     src/msf/msf_client.cpp
     src/msf/sso_transport.cpp
     src/msf/sso_frame_codec.cpp
@@ -60,6 +62,8 @@ add_library(deepsuki_qqnt STATIC
     src/session/session_transport.cpp
     src/protocol/system_services.cpp
     src/protocol/contact_services.cpp
+    src/protocol/highway_session.cpp
+    src/protocol/oidb.cpp
     src/protocol/group_operations.cpp
     src/protocol/social_ops.cpp
     src/protocol/message_codec.cpp
@@ -140,6 +144,19 @@ add_library(DeepSuki::QQNT ALIAS deepsuki_qqnt)
 target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
     BASE_DIRS src include
     FILES src/qqnt.cppm
+          src/msf/address_policy.cppm
+          src/highway/upload_budget.cppm
+          include/deepsuki/qqnt/msf/msf_client.cppm
+          include/deepsuki/qqnt/highway/uploader.cppm
+          include/deepsuki/qqnt/highway/frame.cppm
+          src/protocol/proto_fields.cppm
+          include/deepsuki/qqnt/protocol/system_services.cppm
+          include/deepsuki/qqnt/protocol/social_ops.cppm
+          include/deepsuki/qqnt/protocol/rich_media.cppm
+          include/deepsuki/qqnt/protocol/qzone.cppm
+          include/deepsuki/qqnt/protocol/oidb.cppm
+          include/deepsuki/qqnt/protocol/highway_session.cppm
+          include/deepsuki/qqnt/protocol/group_operations.cppm
           include/deepsuki/qqnt/net/http.cppm
           include/deepsuki/qqnt/net/http_server.cppm
           include/deepsuki/qqnt/net/websocket.cppm
@@ -282,6 +299,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_rich_split.cpp
         tests/test_milky_split.cpp
         tests/test_qr_split.cpp
+        tests/test_qr_code.cpp
         tests/test_msf_split.cpp
         tests/test_sign_split.cpp
         tests/test_session_split_lifecycle.cpp
@@ -321,6 +339,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_qzone.cpp
         tests/test_social_ops.cpp
         tests/test_modules.cpp
+        tests/test_service_boundaries.cpp
     )
     target_link_libraries(deepsuki_qqnt_tests PRIVATE DeepSuki::QQNT Catch2::Catch2WithMain)
     target_include_directories(deepsuki_qqnt_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")

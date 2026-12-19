@@ -5,8 +5,6 @@
 #include "deepsuki/qqnt/onebot11/cq_codec.hpp"
 #include "deepsuki/qqnt/protocol/group_fs.hpp"
 #include "deepsuki/qqnt/protocol/long_msg.hpp"
-#include "deepsuki/qqnt/protocol/rich_media.hpp"
-#include "deepsuki/qqnt/protocol/system_services.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -23,6 +21,9 @@
 #include <vector>
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "../src/util/saturating_u32.hpp"
+
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.oidb;
 
 using namespace deepsuki::qqnt;
 

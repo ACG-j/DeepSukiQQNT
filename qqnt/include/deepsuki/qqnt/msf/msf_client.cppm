@@ -1,16 +1,14 @@
-#pragma once
-
+module;
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace trantor {
-class EventLoop;
-}
+export module deepsuki.qqnt.msf.msf_client;
 
-namespace deepsuki::qqnt::msf {
+export namespace deepsuki::qqnt::msf {
 
 struct MsfOptions {
     std::string host{"msfwifi.3g.qq.com"};

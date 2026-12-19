@@ -2,11 +2,7 @@
 
 #include "deepsuki/qqnt/protocol/contact_services.hpp"
 #include "deepsuki/qqnt/protocol/entities.hpp"
-#include "deepsuki/qqnt/protocol/group_operations.hpp"
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
-#include "deepsuki/qqnt/protocol/rich_media.hpp"
-#include "deepsuki/qqnt/protocol/social_ops.hpp"
-#include "deepsuki/qqnt/protocol/system_services.hpp"
 #include "deepsuki/qqnt/runtime/bot_client_callbacks.hpp"
 #include "deepsuki/qqnt/runtime/contact_cache.hpp"
 #include "deepsuki/qqnt/runtime/message_id_store.hpp"
@@ -21,6 +17,12 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deepsuki.qqnt.protocol.group_operations;
+import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.highway_session;
 
 namespace deepsuki::qqnt::runtime {
 

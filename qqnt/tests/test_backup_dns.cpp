@@ -1,3 +1,6 @@
+// Load libstdc++ outside the MinGW WinSock headers' extern "C" block.
+#include <cstdint>
+
 #ifdef _WIN32
 #include <winsock2.h>
 #else
@@ -10,10 +13,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include "deepsuki/qqnt/msf/msf_client.hpp"
-
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThread.h>
+#include <trantor/net/InetAddress.h>
 #include <trantor/net/TcpConnection.h>
 #include <trantor/net/TcpServer.h>
 
@@ -21,12 +23,17 @@
 #include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <functional>
 #include <future>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
+#include <vector>
+
+import deepsuki.qqnt.msf.address_policy;
+import deepsuki.qqnt.msf.msf_client;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;
@@ -142,6 +149,54 @@ private:
 };
 
 } // namespace
+
+TEST_CASE("MSF limits backup DNS to eligible direct hostnames", "[msf][dns]") {
+    using msf::detail::planAddresses;
+    const msf::MsfOptions defaults;
+    const auto builtIn = planAddresses(defaults.host, defaults.port, {}, 0, {});
+    REQUIRE(builtIn);
+    CHECK(builtIn->usingPublicBackup);
+    CHECK(builtIn->backupDnsServers == "223.5.5.5,119.29.29.29");
+
+    const auto custom = planAddresses("msf.example.test", 8080, {}, 0, {});
+    REQUIRE(custom);
+    CHECK(custom->backupDnsServers.empty());
+    for (const auto* host : {"intranet", "LOCALHOST", "msf.LocalHost", "msf.LOCAL", "127.0.0.1"}) {
+        const auto local = planAddresses(host, 8080, {}, 0, "127.0.0.1:53");
+        REQUIRE(local);
+        CHECK(local->backupDnsServers.empty());
+    }
+    auto proxy = planAddresses(defaults.host, defaults.port, "proxy.example.test", 3128, "127.0.0.1:53");
+    REQUIRE(proxy);
+    CHECK(proxy->backupDnsServers.empty());
+    CHECK_FALSE(proxy->appendAddresses({trantor::InetAddress("198.18.0.1", 80)}, false));
+    REQUIRE(proxy->candidates.size() == 1);
+    CHECK(proxy->candidates.front().toPort() == 3128);
+    CHECK_FALSE(planAddresses("bad host", 8080, {}, 0, {}));
+    CHECK_FALSE(planAddresses(defaults.host, defaults.port, "proxy.example.test", 0, {}));
+}
+
+TEST_CASE("MSF filters DNS candidates by source and preserves IPv4-first order", "[msf][dns]") {
+    using trantor::InetAddress;
+    const std::vector<InetAddress> answers{
+        InetAddress("2001:db8::1", 80, true), InetAddress("198.19.0.1", 80),
+        InetAddress("127.0.0.1", 80), InetAddress("192.0.2.2", 80),
+        InetAddress("192.0.2.1", 80), InetAddress("192.0.2.2", 443)};
+    const msf::MsfOptions defaults;
+    auto plan = msf::detail::planAddresses(defaults.host, defaults.port, {}, 0, {});
+    REQUIRE(plan);
+    auto system = *plan;
+    CHECK(system.appendAddresses(answers, false));
+    REQUIRE(system.candidates.size() == 4);
+    CHECK(system.candidates.front().toIp() == "127.0.0.1");
+
+    CHECK(plan->appendAddresses(answers, true));
+    REQUIRE(plan->candidates.size() == 3);
+    CHECK(plan->candidates[0].toIp() == "192.0.2.2");
+    CHECK(plan->candidates[1].toIp() == "192.0.2.1");
+    CHECK(plan->candidates[2].isIpV6());
+    for (const auto& candidate : plan->candidates) CHECK(candidate.toPort() == defaults.port);
+}
 
 TEST_CASE("MsfClient uses numeric backup DNS when system DNS cannot resolve the endpoint",
           "[msf][dns]") {

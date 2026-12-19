@@ -1,5 +1,5 @@
-#pragma once
-
+module;
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -8,11 +8,9 @@
 #include <string_view>
 #include <vector>
 
-namespace trantor {
-class EventLoop;
-}
+export module deepsuki.qqnt.protocol.qzone;
 
-namespace deepsuki::qqnt::protocol {
+export namespace deepsuki::qqnt::protocol {
 
 // Compute the g_tk anti-CSRF value from the supplied key.
 [[nodiscard]] std::uint32_t qzoneGtk(std::string_view key) noexcept;

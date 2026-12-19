@@ -5,6 +5,8 @@
 #include <utility>
 #include "contact_fs_oidb_reply.hpp"
 
+import deepsuki.qqnt.protocol.oidb;
+
 namespace deepsuki::qqnt::protocol {
 namespace {
 

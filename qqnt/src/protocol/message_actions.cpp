@@ -1,6 +1,7 @@
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
-#include "deepsuki/qqnt/protocol/system_services.hpp"
 #include "message_fields.hpp"
+
+import deepsuki.qqnt.protocol.oidb;
 
 namespace deepsuki::qqnt::protocol {
 

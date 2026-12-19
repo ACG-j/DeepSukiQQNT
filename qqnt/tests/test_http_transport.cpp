@@ -1,15 +1,25 @@
-#include "deepsuki/qqnt/net/async_http.hpp"
-#include "../src/net/http_response_reader.hpp"
-#include "../src/highway/upload_budget.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 #include <trantor/net/EventLoopThread.h>
 #include <trantor/net/TcpServer.h>
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
+#include <expected>
+#include <functional>
 #include <future>
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+import deepsuki.qqnt.highway.upload_budget;
+import deepsuki.qqnt.net.async_http;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_response_reader;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

@@ -1,8 +1,4 @@
-#pragma once
-
-#include "deepsuki/qqnt/device_identity.hpp"
-#include "deepsuki/qqnt/platform/profile.hpp"
-
+module;
 #include <cstdint>
 #include <expected>
 #include <map>
@@ -11,7 +7,11 @@
 #include <string_view>
 #include <vector>
 
-namespace deepsuki::qqnt::protocol {
+export module deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.device_identity;
+import deepsuki.qqnt.platform.profile;
+
+export namespace deepsuki::qqnt::protocol {
 
 struct SsoInfoSyncResult {
     bool registered{false};
@@ -44,21 +44,6 @@ struct ClientKeyResult {
     std::string key;
     std::uint32_t expiration{0};
 };
-
-struct OidbEnvelope {
-    std::uint32_t command{0};
-    std::uint32_t service{0};
-    std::uint32_t result{0};
-    std::vector<std::uint8_t> body;
-    std::string message;
-    std::uint32_t reserved{0};
-};
-
-// OIDB framing: Oidb { 1: command, 2: service, 3: result, 4: body, 5: message, 12: reserved }
-std::vector<std::uint8_t> encodeOidb(std::uint32_t command, std::uint32_t service,
-                                     std::span<const std::uint8_t> body,
-                                     std::uint32_t reserved = 0);
-std::expected<OidbEnvelope, std::string> decodeOidb(std::span<const std::uint8_t> payload);
 
 std::vector<std::uint8_t> buildInputStatusOidb(std::string_view uid, std::uint32_t eventType);
 

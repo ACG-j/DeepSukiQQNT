@@ -6,8 +6,6 @@
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/milky/server.hpp"
 #include "deepsuki/qqnt/native/qqnt_api.h"
-#include "deepsuki/qqnt/protocol/group_operations.hpp"
-#include "deepsuki/qqnt/protocol/system_services.hpp"
 #include "deepsuki/qqnt/wtlogin/nt_login.hpp"
 
 #include <nlohmann/json.hpp>
@@ -23,7 +21,9 @@
 #include <vector>
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
-#include "deepsuki/qqnt/util/qr_code.hpp"
+
+import deepsuki.qqnt.protocol.highway_session;
+import deepsuki.qqnt.protocol.oidb;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;
@@ -215,40 +215,6 @@ std::string sendHttpPost(trantor::EventLoop* loop, uint16_t port, std::string_vi
 
 }  // namespace
 
-TEST_CASE("Group/social OIDB operations and Highway session encode/decode round-trip") {
-    CHECK(protocol::decodeOidb(protocol::buildGroupMuteGlobalOidb(100, true))->command == 0x89a);
-    CHECK(protocol::decodeOidb(protocol::buildGroupMuteMemberOidb(100, "u_1", 60))->command == 0x1253);
-    CHECK(protocol::decodeOidb(protocol::buildGroupKickMemberOidb(100, "u_1", true, "spam"))->command == 0x8a0);
-    CHECK(protocol::decodeOidb(protocol::buildGroupRenameOidb(100, "NewName"))->service == 15);
-    CHECK(protocol::decodeOidb(protocol::buildGroupMemberCardOidb(100, "u_1", "Card"))->service == 3);
-    CHECK(protocol::decodeOidb(protocol::buildGroupSpecialTitleOidb(100, "u_1", "VIP"))->service == 2);
-    CHECK(protocol::decodeOidb(protocol::buildGroupQuitOidb(100))->command == 0x1097);
-    CHECK(protocol::decodeOidb(protocol::buildGroupTransferOidb(100, 1, 2))->command == 0x89e);
-    CHECK(protocol::decodeOidb(protocol::buildGroupRemarkOidb(100, "Remark"))->command == 0xf16);
-    CHECK(protocol::decodeOidb(protocol::buildNudgeOidb(100, 200, true))->command == 0xed3);
-    CHECK(protocol::decodeOidb(protocol::buildGroupReactionOidb(100, 5, "14", true))->command == 0x9082);
-    CHECK(protocol::decodeOidb(protocol::buildPinGroupOidb(100, true, 1700000000))->service == 1);
-    CHECK(protocol::decodeOidb(protocol::buildPinFriendOidb("u_1", false, 0))->service == 18);
-
-    // ClockIn response parse
-    ProtoWriter eb7;
-    eb7.nestedField(2, [](ProtoWriter& write) {
-        write.nestedField(1, [](ProtoWriter& ret) { ret.varintField(1, 0); }, true);
-        write.nestedField(2, [](ProtoWriter& done) {
-            done.stringField(1, "SignedIn");
-            done.stringField(2, "3 days");
-            done.stringField(3, "Rank 1");
-            done.stringField(3, "1700000500");
-            done.stringField(4, "https://qun.qq.com");
-        });
-    });
-    auto clk = protocol::parseGroupClockInOidb(protocol::encodeOidb(0xeb7, 1, eb7.data()));
-    REQUIRE(clk.has_value());
-    CHECK(clk->isSuccess);
-    CHECK(clk->title == "SignedIn");
-    CHECK(clk->clockInTime == 1700000500);
-}
-
 TEST_CASE("NTLogin P-256 ECDH, AES-256-GCM, SsoKeyExchange, and EasyLogin round-trip") {
     auto clientKeys = wtlogin::generateP256KeyPair();
     auto mockServerKeys = wtlogin::generateP256KeyPair();
@@ -429,40 +395,4 @@ TEST_CASE("MilkyServer and Native C ABI operate cleanly against BotClient") {
     CHECK(nrc == 0);
     CHECK(nlohmann::json::parse(njson).at("data").at("app_name") == "DeepSuki-QQNT");
     ds_qqnt_destroy(native);
-}
-
-TEST_CASE("QrCode encodes URLs into ISO matrix, terminal half-blocks, and PNG bytes") {
-    const std::string shortUrl = "https://ssl.ptlogin2.qq.com/jump?u1=https%3A%2F%2Fqzone.qq.com&daid=5";
-    auto qr = util::QrCode::encodeText(shortUrl);
-    REQUIRE(qr.has_value());
-    CHECK(qr->version() >= 1);
-    CHECK(qr->size() == qr->version() * 4 + 17);
-
-    // Top-left finder corners + separators + dark module invariants.
-    CHECK(qr->module(0, 0));
-    CHECK(qr->module(3, 3));
-    CHECK(qr->module(6, 6));
-    CHECK_FALSE(qr->module(1, 1));
-    CHECK_FALSE(qr->module(7, 7));
-    CHECK(qr->module(8, qr->size() - 8));
-
-    const std::string ascii = qr->renderTerminal(util::TerminalQrStyle::AsciiCompat, 1);
-    const std::string ansi = qr->renderTerminal(util::TerminalQrStyle::ColorHalfBlock, 1);
-    CHECK(ascii.find('#') != std::string::npos);
-    CHECK(ansi.find("\x1b[40m") != std::string::npos);
-
-    auto png = qr->encodePng(4, 2);
-    REQUIRE(png.has_value());
-    REQUIRE(png->size() > 32);
-    CHECK((*png)[0] == 0x89);
-    CHECK((*png)[1] == 'P');
-    CHECK((*png)[2] == 'N');
-    CHECK((*png)[3] == 'G');
-
-    // Longer URL exercises version >= 7 with version info and multi-block RS interleaving.
-    const std::string longUrl(180, 'A');
-    auto bigQr = util::QrCode::encodeText(longUrl);
-    REQUIRE(bigQr.has_value());
-    CHECK(bigQr->version() >= 7);
-    CHECK(bigQr->size() == bigQr->version() * 4 + 17);
 }

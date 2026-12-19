@@ -1,10 +1,16 @@
-#pragma once
-
-#include "deepsuki/qqnt/highway/uploader.hpp"
-
+module;
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 #include <chrono>
+#include <cstdint>
+#include <expected>
+#include <functional>
+#include <string>
+#include <vector>
 
-namespace deepsuki::qqnt::highway::detail {
+export module deepsuki.qqnt.highway.upload_budget;
+import deepsuki.qqnt.net.http;
+
+export namespace deepsuki::qqnt::highway::detail {
 
 // Bound quiet connections AND trickle responses. Each frame gets at most
 // its own budget, never more than the time left in the whole exchange.

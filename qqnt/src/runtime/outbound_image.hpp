@@ -1,12 +1,12 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/rich_media.hpp"
-
 #include <expected>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deepsuki.qqnt.protocol.rich_media;
 
 namespace deepsuki::qqnt::runtime::detail {
 

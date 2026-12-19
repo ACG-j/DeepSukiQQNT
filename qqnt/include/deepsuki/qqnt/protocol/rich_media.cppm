@@ -1,5 +1,4 @@
-#pragma once
-
+module;
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -8,7 +7,9 @@
 #include <string_view>
 #include <vector>
 
-namespace deepsuki::qqnt::protocol {
+export module deepsuki.qqnt.protocol.rich_media;
+
+export namespace deepsuki::qqnt::protocol {
 
 enum class RichMediaKind : std::uint8_t { Image = 1, Video = 2, Record = 3 };
 

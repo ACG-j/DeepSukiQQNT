@@ -1,10 +1,11 @@
-#include "deepsuki/qqnt/protocol/rich_media.hpp"
-#include "deepsuki/qqnt/protocol/social_ops.hpp"
-#include "deepsuki/qqnt/protocol/system_services.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.oidb;
 
 using namespace deepsuki::qqnt;
 

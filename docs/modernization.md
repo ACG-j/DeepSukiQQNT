@@ -7,6 +7,19 @@
 - 每完成一项就把 `[ ]` 改为 `[x]`，在该行或紧随其后的缩进段落记录**改了什么、如何验证、结果**，可引用 PR、CI 或测试路径。独立任务分行，部分通过只记进展。失败、跳过、未测分别写清；不得附账号、令牌或真实聊天数据。
 - 每批迁移检查：原行为测试通过；新增依赖无环且方向正确；公开接口不泄漏实现；新文件和迁移结果均不超过 600 行；两条构建路径使用同一实现。不要把特性优化、行为变更和机械迁移混在一个 PR 中。
 
+## 业务模块与版本管理推进
+
+- [x] 编译标准保持 C++26，特性选型按 26 → 23 → 20 → 17，记录实际可用性与行为收益；Windows ARM64 接受实验版原生 GNU 工具链，保留原生测试门槛。见 [选型规则](cpp26.md) 和下方原生探针记录。
+- [x] 迁移 Highway 帧、上传、MSF 连接；保持字节、上传顺序、取消和事件循环所有权。`test_highway.cpp`、`test_http_transport.cpp`、`test_backup_dns.cpp` 验证固定帧、回环超时、逐帧确认和地址过滤。连接实现 441 → 347 行。
+- [x] 从系统服务提取 OIDB 帧，从群管理提取 Highway 会话、置顶归入社交，复用字段遍历；先用固定字节和错误语义用例核对旧实现。`test_service_boundaries.cpp` 在旧实现与模块下均通过；群操作实现 542 → 291 行。
+- [x] 迁移系统服务、群操作、社交操作、富媒体、空间等独立协议接口，验证直接导入和既有行为。`test_modules.cpp` 在库外直接导入；Linux x86-64 CMake Release 迁移前后 CTest 分别 204、206 通过，各跳过外部签名 1 项（新增 2 个地址策略用例）。CMake 扫描 35 个模块、37 个实现单元、44 条跨模块边，无环。387 个文件无依赖违规，78 个变更文件体量检查通过。
+  - mcpp 严格离线 Release：Catch2 202 通过、外部签名 1 跳过，Python 22 通过；模块增量探针 11 → 21 → 22。两套编译数据库 244 个 QQNT 单元一致，全为 `-std=c++26`。
+- [x] 修复 [Windows x64 DNS 测试编译失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466109852/job/155716515968)：WinSock 间接在 C 链接区首次加载 libstdc++ 声明，与 MSF 模块冲突。改在 WinSock 前包含 `<cstdint>`，[Windows 原生复测通过](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466665869/job/155718230836)。
+- [ ] 跟踪 mcppls 的 clangd `ExtractFunction` 自检。`highway_session.cpp`、`upload_budget.cpp`、`tlv.cpp`、`async_http.cpp`、`test_modules.cpp` 通过。`oidb.cpp` 和 `msf_client.cpp` 对 `break/continue` 的提取检查退出 3，独立 11 行无模块 `switch` 样例亦可复现；两个文件的 `mcppls serve` 实测定义跳转、悬停、注入诊断和撤销清除通过。保留命令行检查缺口，不关闭重构能力。
+- [ ] 处理 Windows ARM64 新实验版 GCC 17 的 [JSON / 标准库模块声明冲突](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466388884/job/155717394151)。[原生最小复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467499007/job/155720841851) 中先包含 `<algorithm>` 后导入模块触发 `noexcept` 冲突；[先包含 `<functional>`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467360662/job/155720421731) 通过。但[仍在不依赖 JSON 的网络模块复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467810165/job/155721804989)，移除头顺序绕行，改用原生声明合并探针选择工具链。待原生整包复测。
+- [ ] 定义框架版本权威来源、兼容边界、0.x 升级规则、预发布与稳定发布、构建追溯和回滚。版本工具统一检查、预览和更新 C++ 与 mcpp，正常开发不修改版本。
+- [ ] 分离候选、正式发布与补丁维护；发布前防止覆盖旧标签或产物，记录构建来源与依赖；不在一般业务 PR 发版。
+
 ## 工具链决策更新（取代下文旧的双标准计划）
 
 - [x] [Windows 原生探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163)：MSVC 19.52.37032 能用 `import std;`，STL 202609 无 `span::at` 和饱和转换。Linux 本机和 MinGW x64 的 GCC 16.2 分别报告 `202311L` / `202603L`，详见[工具链核查](cpp26.md)。

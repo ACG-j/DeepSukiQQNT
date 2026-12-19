@@ -1,7 +1,6 @@
 #include "action_qzone.hpp"
 
 #include "action_params.hpp"
-#include "deepsuki/qqnt/protocol/qzone.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 
 #include <algorithm>
@@ -11,6 +10,8 @@
 #include <utility>
 #include <vector>
 #include "../util/saturating_u32.hpp"
+
+import deepsuki.qqnt.protocol.qzone;
 
 namespace deepsuki::qqnt::onebot11 {
 

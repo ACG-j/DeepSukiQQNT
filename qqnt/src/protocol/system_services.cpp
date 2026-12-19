@@ -1,9 +1,12 @@
-#include "deepsuki/qqnt/protocol/system_services.hpp"
-
+module;
 #include <openssl/rand.h>
 
-#include <utility>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
+module deepsuki.qqnt.protocol.system_services;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.device_identity;
+import deepsuki.qqnt.platform.profile;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
@@ -29,19 +32,6 @@ std::uint32_t randomU32() {
 
 } // namespace
 
-std::vector<std::uint8_t> encodeOidb(std::uint32_t command, std::uint32_t service,
-                                     std::span<const std::uint8_t> body,
-                                     std::uint32_t reserved) {
-    codec::ProtoWriter w;
-    w.varintField(1, command);
-    w.varintField(2, service);
-    w.messageField(4, body);
-    if (reserved != 0) {
-        w.varintField(12, reserved);
-    }
-    return w.take();
-}
-
 std::vector<std::uint8_t> buildInputStatusOidb(std::string_view uid, std::uint32_t eventType) {
     codec::ProtoWriter body;
     body.nestedField(1, [&](codec::ProtoWriter& request) {
@@ -50,40 +40,6 @@ std::vector<std::uint8_t> buildInputStatusOidb(std::string_view uid, std::uint32
         request.varintField(3, eventType);
     }, true);
     return encodeOidb(0xcd4, 1, body.data());
-}
-
-std::expected<OidbEnvelope, std::string> decodeOidb(std::span<const std::uint8_t> payload) {
-    codec::ProtoReader r(payload);
-    OidbEnvelope env;
-    std::uint32_t field = 0;
-    std::uint32_t wt = 0;
-    while (r.nextField(field, wt)) {
-        switch (field) {
-            case 1:
-                if (wt != 0 || !r.readU32(env.command)) return std::unexpected("oidb: bad command");
-                break;
-            case 2:
-                if (wt != 0 || !r.readU32(env.service)) return std::unexpected("oidb: bad service");
-                break;
-            case 3:
-                if (wt != 0 || !r.readU32(env.result)) return std::unexpected("oidb: bad result");
-                break;
-            case 4:
-                if (wt != 2 || !r.readBytesVec(env.body)) return std::unexpected("oidb: bad body");
-                break;
-            case 5:
-                if (wt != 2 || !r.readString(env.message)) return std::unexpected("oidb: bad message");
-                break;
-            case 12:
-                if (wt != 0 || !r.readU32(env.reserved)) return std::unexpected("oidb: bad reserved");
-                break;
-            default:
-                if (!r.skipField(wt)) return std::unexpected("oidb: malformed field");
-                break;
-        }
-    }
-    if (!r.done()) return std::unexpected("oidb: truncated message");
-    return env;
 }
 
 std::vector<std::uint8_t> buildSsoInfoSyncRequest(
