@@ -39,3 +39,20 @@ TEST_CASE("Event log snapshots own their values and count drops at zero capacity
     CHECK(second.at("items").at(0).at("sequence") == 2);
     CHECK(second.at("dropped") == 1);
 }
+
+TEST_CASE("Event log owns borrowed fields until JSON serialization", "[logging]") {
+    logging::EventLog log(1);
+    std::string level = "warn", message = "initial", category = "security";
+    log.append(level, message, category);
+    level.clear();
+    message.clear();
+    category.clear();
+
+    const auto entry = log.snapshot().at("items").at(0);
+    CHECK(entry.at("level") == "warn");
+    CHECK(entry.at("message") == "initial");
+    CHECK(entry.at("category") == "security");
+    CHECK(entry.at("time") == entry.at("time_ms").get<std::int64_t>() / 1000);
+    CHECK(entry.at("source") == "qqnt");
+    CHECK(entry.at("sequence") == 1);
+}

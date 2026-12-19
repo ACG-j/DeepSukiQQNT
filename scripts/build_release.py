@@ -292,6 +292,7 @@ def main() -> None:
     if not binary.is_file():
         raise SystemExit(f"missing {binary}")
     run([str(binary), "--help"])
+    run([sys.executable, str(ROOT / "qqnt/tests/test_config_integration.py"), str(binary)])
     pack(binary, args.artifact)
 
 

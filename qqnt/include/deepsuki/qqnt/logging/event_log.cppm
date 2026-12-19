@@ -1,8 +1,9 @@
 module;
-#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <cstdint>
 #include <deque>
 #include <mutex>
+#include <string>
 #include <string_view>
 
 export module deepsuki.qqnt.logging.event_log;
@@ -17,9 +18,17 @@ public:
     nlohmann::json snapshot() const;
 
 private:
+    struct Entry {
+        std::int64_t timeMs;
+        std::uint64_t sequence;
+        std::string level;
+        std::string category;
+        std::string message;
+    };
+
     std::size_t capacity_;
     mutable std::mutex mutex_;
-    std::deque<nlohmann::json> items_;
+    std::deque<Entry> items_;
     std::uint64_t sequence_{0};
     std::uint64_t dropped_{0};
 };
