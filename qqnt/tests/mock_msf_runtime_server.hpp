@@ -4,11 +4,13 @@
 
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
+#include "deepsuki/qqnt/protocol/contact_services.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
 
 #include <trantor/net/TcpConnection.h>
 #include <trantor/net/TcpServer.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -77,7 +79,9 @@ public:
     uint16_t msfPort() const { return msfServer_.address().toPort(); }
     uint16_t signPort() const { return signServer_.address().toPort(); }
     std::array<uint8_t, 16> d2Key{};
+    bool paginate{false};
     std::atomic<int> friendPullCount{0};
+    std::atomic<int> memberPullCount{0};
     std::atomic<int> sendMsgCount{0};
     std::atomic<int> pushAckCount{0};
     std::vector<uint8_t> lastPushAckBody;
@@ -147,7 +151,25 @@ private:
             }, true);
             auto rep = buildSsoReplyFrame(seq, cmd, 0, {}, rsp.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+        } else if (cmd == "OidbSvcTrpcTcp.0xfd4_1" && paginate && friendPullCount == 0) {
+            ++friendPullCount;
+            ProtoWriter body;
+            body.bytesField(2, friendCookie);
+            body.boolField(3, false);
+            body.nestedField(101, [](ProtoWriter& f) {
+                f.stringField(1, "u_first_friend");
+                f.varintField(3, 888000);
+            });
+            body.nestedField(102, [](ProtoWriter& category) {
+                category.varintField(1, 1);
+                category.stringField(2, "First page");
+            });
+            auto oidb = protocol::encodeOidb(0xfd4, 1, body.data());
+            auto rep = buildSsoReplyFrame(seq, cmd, 0, {}, oidb, d2Key);
+            conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
         } else if (cmd == "OidbSvcTrpcTcp.0xfd4_1") {
+            const bool valid = !paginate ||
+                std::ranges::equal(bodySpan, protocol::buildFetchFriendsOidb(13, 0, friendCookie));
             ++friendPullCount;
             ProtoWriter body;
             body.varintField(1, 1);
@@ -167,7 +189,26 @@ private:
                 });
             });
             auto oidb = protocol::encodeOidb(0xfd4, 1, body.data());
-            auto rep = buildSsoReplyFrame(seq, cmd, 0, {}, oidb, d2Key);
+            auto rep = buildSsoReplyFrame(seq, cmd, valid ? 0 : 1, {}, oidb, d2Key);
+            conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+        } else if (cmd == "OidbSvcTrpcTcp.0xfe7_3") {
+            const bool first = ++memberPullCount == 1;
+            const auto cookie = first ? std::span<const uint8_t>{} : std::span<const uint8_t>{memberCookie};
+            const bool valid = std::ranges::equal(bodySpan, protocol::buildFetchGroupMembersOidb(555001, cookie));
+            ProtoWriter body;
+            body.varintField(1, 555001);
+            body.nestedField(2, [first](ProtoWriter& member) {
+                member.nestedField(1, [first](ProtoWriter& id) {
+                    id.stringField(2, first ? "u_first_member" : "u_friend_888");
+                    id.varintField(4, first ? 888002 : 888001);
+                });
+                member.nestedField(11, [first](ProtoWriter& card) {
+                    card.stringField(2, first ? "Bob" : "Group Alice");
+                });
+            });
+            if (first) body.bytesField(15, memberCookie);
+            auto oidb = protocol::encodeOidb(0xfe7, 3, body.data());
+            auto rep = buildSsoReplyFrame(seq, cmd, valid ? 0 : 1, {}, oidb, d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
         } else if (cmd == "MessageSvc.PbSendMsg") {
             {
@@ -198,6 +239,8 @@ private:
         }
     }
 
+    static constexpr std::array<uint8_t, 2> friendCookie{0, 13};
+    static constexpr std::array<uint8_t, 2> memberCookie{42, 0};
     trantor::EventLoop* loop_;
     trantor::TcpServer msfServer_;
     trantor::TcpServer signServer_;

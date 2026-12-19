@@ -76,6 +76,8 @@ TEST_CASE("BotClient resolves UID lazily, sends messages, and tracks push/recall
     loopThread.run();
 
     MockMsfRuntimeServer mock(loopThread.getLoop());
+    SECTION("one friend page and a cached member") {}
+    SECTION("friend and member resolved on the second page") { mock.paginate = true; }
     mock.d2Key = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     std::promise<void> srvPromise;
     auto srvFuture = srvPromise.get_future();
@@ -141,7 +143,12 @@ TEST_CASE("BotClient resolves UID lazily, sends messages, and tracks push/recall
     loopThread.getLoop()->queueInLoop([&callbackComplete]() { callbackComplete.set_value(); });
     REQUIRE(callbackCompleteFuture.wait_for(2s) == std::future_status::ready);
     CHECK(callbackLifetime.expired());
-    CHECK(mock.friendPullCount.load() == 1);
+    CHECK(mock.friendPullCount.load() == (mock.paginate ? 2 : 1));
+    if (mock.paginate) {
+        CHECK(client->contacts().resolveUid(888000) == "u_first_friend");
+        REQUIRE(client->contacts().friendCategories().size() == 1);
+        CHECK(client->contacts().friendCategories().front().name == "First page");
+    }
     CHECK(mock.sendMsgCount.load() == 1);
     CHECK(sendRes->messageId >= 1);
     CHECK(sendRes->protocolResult.sequence == 4201);
@@ -165,7 +172,7 @@ TEST_CASE("BotClient resolves UID lazily, sends messages, and tracks push/recall
     member.uid = "u_friend_888";
     member.nickname = "Alice";
     member.card = "Group Alice";
-    client->contacts().setGroupMembers(555001, {member});
+    if (!mock.paginate) client->contacts().setGroupMembers(555001, {member});
     std::promise<std::expected<runtime::SentMessageInfo, std::string>> mentionPromise;
     auto mentionFuture = mentionPromise.get_future();
     client->sendGroupMessage(555001, {protocol::MessageSegment::makeMention(888001)},
@@ -178,6 +185,12 @@ TEST_CASE("BotClient resolves UID lazily, sends messages, and tracks push/recall
     REQUIRE(mentionRecord->segments.size() == 1);
     CHECK(mentionRecord->segments[0].targetUid == "u_friend_888");
     CHECK(mentionRecord->segments[0].text == "@Group Alice");
+
+    CHECK(mock.memberPullCount.load() == (mock.paginate ? 2 : 0));
+    if (mock.paginate) {
+        CHECK(client->contacts().resolveUid(888002) == "u_first_member");
+        CHECK(client->contacts().groupMembers(555001).size() == 2);
+    }
 
     // The fake server reuses its sequence. Conversation IDs must remain distinct,
     // while both outbound paths draw from the same client sequence.
