@@ -14,6 +14,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <span>
 #include <string>
@@ -80,6 +81,7 @@ public:
     uint16_t signPort() const { return signServer_.address().toPort(); }
     std::array<uint8_t, 16> d2Key{};
     bool paginate{false};
+    std::function<void()> beforeSendReply;
     std::atomic<int> friendPullCount{0};
     std::atomic<int> memberPullCount{0};
     std::atomic<int> sendMsgCount{0};
@@ -216,6 +218,7 @@ private:
                 lastSendBody.assign(bodySpan.begin(), bodySpan.end());
             }
             ++sendMsgCount;
+            if (beforeSendReply) beforeSendReply();
             ProtoWriter rsp;
             rsp.varintField(1, 0);
             rsp.varintField(3, 1700000100);
