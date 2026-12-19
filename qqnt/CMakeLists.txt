@@ -258,6 +258,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
     add_executable(deepsuki_qqnt_tests
         tests/test_crypto.cpp
         tests/test_http_transport.cpp
+        tests/test_http_boundaries.cpp
         tests/test_console_logger.cpp
         tests/test_codec.cpp
         tests/test_wire.cpp

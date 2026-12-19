@@ -1,0 +1,55 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+#include "deepsuki/qqnt/net/http_ws_util.hpp"
+
+using namespace deepsuki::qqnt::net;
+
+TEST_CASE("Endpoint parsing keeps IPv6, query and scheme defaults", "[http-boundaries]") {
+    const auto url = parseSimpleUrl("WSS://[::1]?a=b");
+    REQUIRE(url);
+    CHECK(url->host == "::1");
+    CHECK(url->port == 443);
+    CHECK(url->path == "/?a=b");
+    CHECK_FALSE(parseSimpleUrl("http://localhost:0/"));
+    CHECK_FALSE(parseSimpleUrl("http://localhost:65536/"));
+}
+
+TEST_CASE("Request reader consumes one complete body and leaves pipelined bytes", "[http-boundaries]") {
+    std::string input = "POST /items?q=a%2Bb HTTP/1.1\r\nContent-Length: 3\r\n\r\nab";
+    const auto incomplete = input;
+    bool malformed = false;
+    CHECK_FALSE(tryConsumeHttpRequest(input, malformed));
+    CHECK_FALSE(malformed);
+    CHECK(input == incomplete);
+    input += "cGET /next";
+    const auto request = tryConsumeHttpRequest(input, malformed);
+    REQUIRE(request);
+    CHECK(request->method == "post");
+    CHECK(request->query.at("q") == "a+b");
+    CHECK(request->body == "abc");
+    CHECK(input == "GET /next");
+
+    input = "POST / HTTP/1.1\r\nContent-Length: 8388609\r\n\r\n";
+    CHECK_FALSE(tryConsumeHttpRequest(input, malformed));
+    CHECK(malformed);
+}
+
+TEST_CASE("WebSocket frame length switches at both extended boundaries", "[http-boundaries]") {
+    for (const auto size : {125u, 126u, 65535u, 65536u}) {
+        const std::vector<std::uint8_t> payload(size, 0x42);
+        const auto frame = encodeWsFrame(1, payload, false);
+        const unsigned extra = size < 126 ? 0 : size <= 65535 ? 2 : 8;
+        REQUIRE(frame.size() == size + 2 + extra);
+        CHECK(frame[0] == 0x81);
+        CHECK(frame[1] == (extra == 0 ? size : extra == 2 ? 126 : 127));
+        std::uint64_t length = extra ? 0 : frame[1];
+        for (unsigned i = 0; i < extra; ++i) {
+            length = (length << 8) | frame[2 + i];
+        }
+        CHECK(length == size);
+        CHECK(frame[2 + extra] == 0x42);
+    }
+}
