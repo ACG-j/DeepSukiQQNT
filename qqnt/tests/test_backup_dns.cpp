@@ -1,3 +1,6 @@
+// Load libstdc++ outside the MinGW WinSock headers' extern "C" block.
+#include <cstdint>
+
 #ifdef _WIN32
 #include <winsock2.h>
 #else
@@ -20,7 +23,6 @@
 #include <atomic>
 #include <cerrno>
 #include <chrono>
-#include <cstdint>
 #include <functional>
 #include <future>
 #include <optional>
