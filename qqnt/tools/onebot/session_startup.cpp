@@ -2,11 +2,11 @@
 #include "options.hpp"
 #include "option_values.hpp"
 #include "process_stop.hpp"
-#include "deepsuki/qqnt/logging/console_logger.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include "deepsuki/qqnt/logging/console_logger.hpp"
 
 namespace deepsuki::qqnt::cli::onebot {
 

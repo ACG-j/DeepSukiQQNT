@@ -1,8 +1,16 @@
+#ifdef DEEPSUKI_QQNT_MODULES
+module;
+#include <openssl/rand.h>
+
+module deepsuki.qqnt.device_identity;
+import std;
+#else
 #include "deepsuki/qqnt/device_identity.hpp"
 
 #include <openssl/rand.h>
 
 #include <utility>
+#endif
 
 namespace deepsuki::qqnt {
 

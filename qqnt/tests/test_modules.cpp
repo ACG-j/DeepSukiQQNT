@@ -2,4 +2,19 @@
 import std;
 import deepsuki.qqnt;
 
-static_assert(std::string_view{deepsuki::qqnt::kFrameworkVersion}.size() > 0);
+import deepsuki.qqnt.device_identity;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.logging.event_log;
+import deepsuki.qqnt.logging.console_logger;
+import deepsuki.qqnt.util.qr_code;
+import deepsuki.qqnt.util.saturating_u32;
+
+namespace qq = deepsuki::qqnt;
+static_assert(std::string_view{qq::kFrameworkVersion}.size() > 0);
+static_assert(std::default_initializable<qq::DeviceIdentity>);
+static_assert(std::same_as<decltype(qq::platform::ClientProfile::windows()), qq::platform::ClientProfile>);
+static_assert(std::constructible_from<qq::logging::EventLog, std::size_t>);
+static_assert(std::same_as<decltype(qq::logging::console()), qq::logging::ConsoleLogger&>);
+static_assert(std::same_as<decltype(qq::util::QrCode::encodeText("fixture")),
+                           std::expected<qq::util::QrCode, std::string>>);
+static_assert(qq::detail::saturatingU32(0x100000000ULL) == 0xffffffffU);

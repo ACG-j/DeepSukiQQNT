@@ -1,12 +1,12 @@
 #include "server_lifecycle.hpp"
 #include "options.hpp"
 #include "qr_output.hpp"
-#include "deepsuki/qqnt/logging/console_logger.hpp"
 
 #include <atomic>
 #include <chrono>
 #include <future>
 #include <trantor/net/EventLoop.h>
+#include "deepsuki/qqnt/logging/console_logger.hpp"
 
 namespace deepsuki::qqnt::cli::onebot {
 

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace deepsuki::qqnt::platform { struct ClientProfile; }
+#include "deepsuki/qqnt/platform/profile.hpp"
 
 namespace deepsuki::qqnt::cli::probe {
 

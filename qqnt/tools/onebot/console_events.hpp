@@ -5,11 +5,11 @@
 #include <atomic>
 #include <memory>
 #include <string>
+#include "deepsuki/qqnt/logging/event_log.hpp"
 
 namespace deepsuki::qqnt {
 namespace session { class BotSession; }
 namespace runtime { class BotClient; }
-namespace logging { class EventLog; }
 }
 
 namespace deepsuki::qqnt::cli::onebot {

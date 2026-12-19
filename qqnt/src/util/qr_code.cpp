@@ -1,8 +1,9 @@
+#ifdef DEEPSUKI_QQNT_MODULES
+module deepsuki.qqnt.util.qr_code;
+import std;
+#else
 #include "deepsuki/qqnt/util/qr_code.hpp"
-
-#include "qr_encoding.hpp"
-#include "qr_matrix_view.hpp"
-#include "qr_render.hpp"
+#endif
 
 namespace deepsuki::qqnt::util {
 
