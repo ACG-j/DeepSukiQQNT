@@ -43,14 +43,9 @@ TEST_CASE("QQNT can use an explicitly configured external signing service", "[si
         CHECK_FALSE(result->sign.empty());
         client.closeChannelSession(url, machineId);
     }
-    loop->quit();
-    thread.wait();
 }
 
 TEST_CASE("qsign bounds requests queued while its loop is busy", "[sign][backpressure]") {
-    trantor::EventLoopThread thread("qsign-backpressure-test");
-    thread.run();
-    auto* loop = thread.getLoop();
     std::promise<void> entered;
     std::promise<void> release;
     auto enteredFuture = entered.get_future();
@@ -65,6 +60,10 @@ TEST_CASE("qsign bounds requests queued while its loop is busy", "[sign][backpre
     bool completedOnTime = false;
 
     {
+        // The owner stops and joins the loop before the test reads callback state.
+        trantor::EventLoopThread thread("qsign-backpressure-test");
+        thread.run();
+        auto* loop = thread.getLoop();
         sign::QSignClient client(loop);
         loop->queueInLoop([&entered, releaseFuture] {
             entered.set_value();
@@ -76,7 +75,7 @@ TEST_CASE("qsign bounds requests queued while its loop is busy", "[sign][backpre
             const std::array<std::uint8_t, 1> body{0};
             for (int i = 0; i < 65; ++i) {
                 client.sign("invalid", "test", i, body,
-                            [&](std::expected<sign::QSignResult, std::string> result) {
+                            [&, loop](std::expected<sign::QSignResult, std::string> result) {
                     std::lock_guard lock(mutex);
                     wrongThread = wrongThread || !loop->isInLoopThread();
                     if (!result && result.error() == "qsign: too many pending requests") {
@@ -96,8 +95,6 @@ TEST_CASE("qsign bounds requests queued while its loop is busy", "[sign][backpre
                                            [&] { return completed == 65; });
         }
     }
-    loop->quit();
-    thread.wait();
 
     REQUIRE(enteredOnTime);
     REQUIRE(completedOnTime);
@@ -107,12 +104,12 @@ TEST_CASE("qsign bounds requests queued while its loop is busy", "[sign][backpre
 }
 
 TEST_CASE("qsign optional channel endpoints handle 404 fallback and inline channel requests", "[sign][channel]") {
+    std::atomic<int> mode{0}; // 0: 404 on /channel/*, 1: 200 on /sign with channel_requests
     trantor::EventLoopThread thread("qsign-channel-test");
     thread.run();
     auto* loop = thread.getLoop();
 
     trantor::TcpServer mockServer(loop, trantor::InetAddress("127.0.0.1", 0), "MockQSignChannel", true, false);
-    std::atomic<int> mode{0}; // 0: 404 on /channel/*, 1: 200 on /sign with channel_requests
     mockServer.setRecvMessageCallback(
         [&mode](const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* buf) {
             const std::string raw(buf->peek(), buf->readableBytes());
@@ -182,16 +179,14 @@ TEST_CASE("qsign optional channel endpoints handle 404 fallback and inline chann
         stopPromise.set_value();
     });
     stopPromise.get_future().get();
-    loop->quit();
-    thread.wait();
 }
 
 TEST_CASE("qsign sends the API key on signing and every channel endpoint", "[sign][auth]") {
+    std::atomic<int> authorized{0}, unauthorized{0};
     trantor::EventLoopThread thread("qsign-auth-test");
     thread.run();
     auto* loop = thread.getLoop();
     trantor::TcpServer mock(loop, trantor::InetAddress("127.0.0.1", 0), "auth-mock", true, false);
-    std::atomic<int> authorized{0}, unauthorized{0};
     mock.setRecvMessageCallback([&](const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* buf) {
         const std::string request(buf->peek(), buf->readableBytes());
         buf->retrieveAll();
@@ -254,6 +249,4 @@ TEST_CASE("qsign sends the API key on signing and every channel endpoint", "[sig
     std::promise<void> stopped;
     loop->runInLoop([&] { mock.stop(); stopped.set_value(); });
     stopped.get_future().get();
-    loop->quit();
-    thread.wait();
 }

@@ -114,9 +114,6 @@ TEST_CASE("Linux profile completes QR login, SsoHeartBeat and logout", "[session
         REQUIRE(server.msf().unregisterCount() == 1);
         server.stop();
     }
-
-    loop->quit();
-    thread.wait();
 }
 
 TEST_CASE("Rejected restored session can safely fall back to QR login", "[session][recovery]") {
@@ -165,8 +162,6 @@ TEST_CASE("Rejected restored session can safely fall back to QR login", "[sessio
         bot.cancel();
         server.stop();
     }
-    loop->quit();
-    thread.wait();
 }
 
 TEST_CASE("BotSession gates Online on registration success and handles KickNT and cancel", "[session][integration]") {
@@ -266,7 +261,4 @@ TEST_CASE("BotSession gates Online on registration success and handles KickNT an
         bot.logout();
         server.stop();
     }
-
-    loop->quit();
-    thread.wait();
 }

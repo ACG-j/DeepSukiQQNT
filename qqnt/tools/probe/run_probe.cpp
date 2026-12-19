@@ -7,30 +7,9 @@
 #include "qr_observation.hpp"
 
 #include <iostream>
-#include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThread.h>
 
 namespace deepsuki::qqnt::cli::probe {
-
-namespace {
-
-// Clients and their callbacks must be destroyed while the loop is still
-// processing work. Declaring this before the clients also covers early returns.
-struct LoopRuntime {
-    trantor::EventLoopThread thread{"qqnt-probe"};
-    trantor::EventLoop* loop;
-
-    LoopRuntime() {
-        thread.run();
-        loop = thread.getLoop();
-    }
-    ~LoopRuntime() {
-        loop->quit();
-        thread.wait();
-    }
-};
-
-} // namespace
 
 int runProbe(const Args& args) {
     platform::ClientProfile profile;
@@ -42,9 +21,13 @@ int runProbe(const Args& args) {
         return runDryRun(args);
     }
 
-    LoopRuntime runtime;
-    MsfLink msf(runtime.loop);
-    SigningClient signing(runtime.loop);
+    // Clients must be destroyed while the loop can still process their callbacks.
+    // The thread owner retains the loop through quit and join, including on early returns.
+    trantor::EventLoopThread thread("qqnt-probe");
+    thread.run();
+    auto* loop = thread.getLoop();
+    MsfLink msf(loop);
+    SigningClient signing(loop);
     if (!msf.connect(args)) return 1;
 
     if (args.heartbeat) runHeartbeat(args, msf);
