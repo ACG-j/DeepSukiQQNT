@@ -1,5 +1,14 @@
 module;
+// TcpServer pulls in <unordered_set> via TimingWheel. Avoid merging its
+// declarations with the std BMI on Arm GCC.
 #include <atomic>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <unordered_map>
 #include <cstddef>
 #include <cstdint>
 #include <openssl/crypto.h>
@@ -11,7 +20,6 @@ module;
 #include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.forward_server;
-import std;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.net.http_server;
 import deepsuki.qqnt.net.websocket;
@@ -121,6 +129,8 @@ nlohmann::json queryMapToParams(const std::unordered_map<std::string, std::strin
 ForwardServer::ForwardServer(trantor::EventLoop* eventLoop, std::shared_ptr<const OneBot11Config> cfg,
                              std::shared_ptr<ActionRouter> router, MetaEvents events)
     : loop(eventLoop), config(std::move(cfg)), actions(std::move(router)), meta(std::move(events)) {}
+
+ForwardServer::~ForwardServer() = default;
 
 std::unique_ptr<trantor::TcpServer> ForwardServer::listen(uint16_t port, bool allowHttp, bool allowWs) {
     const auto& host = config->host;

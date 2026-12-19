@@ -1,12 +1,21 @@
 module;
+// TcpServer pulls in <unordered_set> via TimingWheel. Avoid merging its
+// declarations with the std BMI on Arm GCC.
 #include <atomic>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <ctime>
+#include <unordered_set>
 #include <nlohmann/json.hpp>
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/TcpConnection.h>
 #include <trantor/net/TcpServer.h>
 
 module deepsuki.qqnt.milky.server;
-import std;
 import deepsuki.qqnt.milky.api_router;
 import deepsuki.qqnt.milky.protocol_adapter;
 import deepsuki.qqnt.net.http;

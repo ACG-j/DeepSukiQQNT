@@ -1,12 +1,8 @@
 module;
 #include <trantor/net/EventLoop.h>
-#include <cstdint>
-#include <functional>
-#include <string>
-#include <unordered_set>
-#include <vector>
 
 export module deepsuki.qqnt.session.session_channel;
+import std;
 import deepsuki.qqnt.sign.qsign_types;
 import deepsuki.qqnt.session.bot_session_types;
 import deepsuki.qqnt.session.session_epoch;

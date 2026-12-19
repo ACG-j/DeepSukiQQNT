@@ -6,9 +6,8 @@ module;
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
-#include <trantor/net/TcpServer.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/utils/MsgBuffer.h>
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
+#include <trantor/net/callbacks.h>
 
 export module deepsuki.qqnt.onebot11.forward_server;
 import deepsuki.qqnt.onebot11.action_router;
@@ -23,6 +22,7 @@ class ForwardServer : public std::enable_shared_from_this<ForwardServer> {
 public:
     ForwardServer(trantor::EventLoop* loop, std::shared_ptr<const OneBot11Config> config,
                   std::shared_ptr<ActionRouter> actions, MetaEvents meta);
+    ~ForwardServer();
 
     void start();
     void closeWebSockets();
