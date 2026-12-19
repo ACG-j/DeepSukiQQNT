@@ -52,8 +52,6 @@ TEST_CASE("The security handshake and its report wait for login tickets", "[sess
         bot.logout();
         server.stop();
     }
-    loop->quit();
-    thread.wait();
 }
 
 TEST_CASE("SecurityChannelProxy relays pre-login and post-login O3 requests and closes on logout",
@@ -138,7 +136,4 @@ TEST_CASE("SecurityChannelProxy relays pre-login and post-login O3 requests and 
         CHECK(server.channel().channelClosed());
         server.stop();
     }
-
-    loop->quit();
-    thread.wait();
 }

@@ -86,6 +86,9 @@
 
 ### 测试
 
+- [x] probe 和 13 处测试交由 `EventLoopThread` 持有事件循环并负责停止、等待；客户端先析构，背压计数在循环退出后读取。`ccc8bca` 下用 C++23 TSan 同时编译 QQNT 和 Trantor，3 个会话／签名用例和 probe 的回环超时场景均报 `EventLoop::wakeup` 写入与析构关闭描述符竞态。未增加休眠、重试或抑制规则。
+  - 修复后 Linux x86-64 TSan 完整 CTest 201 通过；`ctest --repeat until-fail:10 -R 'qqnt_probe_integration|Heartbeat.Alive timeout|Rejected restored session|qsign optional channel|SSO correlates explicit'` 共 50 次通过。C++23 ASan/UBSan、CMake C++23 非模块及 C++26 模块各 CTest 201 通过；mcpp C++26 Catch2 197 通过、Python 22 通过。完整套件各跳过 1 项外部签名；不代替第 6 节发布矩阵与性能验收。
+
 - [x] `MockMsfRuntimeServer` 的帧校验不再从事件循环调用 Catch2。保留各字段检查，失败只记录静态阶段名，五个调用场景都在测试线程断言。#44 的 GCC 模块 CI 曾在 `[msf_split]` 触发 Catch2 `OutputRedirect` 断言，本地改前 300 次未复现，不能据此断言唯一原因；改后 C++26 模块 300 次通过，CMake 两条路径各 CTest 198 通过、1 外部签名跳过。
 
 - [x] 反向 WebSocket 的分片状态随连接保留，重连前清空。`test_onebot_reverse_ws.cpp` 用 Ping/Pong 分隔两次读取，再用完整动作标记回复序列结束。`ad71456` 同一连接只收到 `[2]`；仅保留状态而不重置会在重连后收到 `[1, 2]`。修复后同一连接为 `[1, 2]`、重连后为 `[2]`，Linux x86-64 CMake C++26 模块与 C++23 非模块各连跑 30 轮通过，完整 CTest 各 139 通过。mcpp C++26 135 通过、Python 19 通过，各构建跳过 1 项外部服务。

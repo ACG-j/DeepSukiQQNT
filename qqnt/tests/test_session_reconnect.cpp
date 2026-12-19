@@ -55,8 +55,6 @@ TEST_CASE("SSO connection times out when a proxy never responds", "[session][rec
         loop->runInLoop([&] { proxy.stop(); stopped.set_value(); });
         stoppedFuture.wait();
     }
-    loop->quit();
-    thread.wait();
 }
 
 TEST_CASE("BotSession reconnects a placeholder session after transport closure", "[session][reconnect]") {
@@ -138,8 +136,6 @@ TEST_CASE("BotSession reconnects a placeholder session after transport closure",
         REQUIRE(bot.state() == session::QrLoginState::Idle);
         server.stop();
     }
-    thread.getLoop()->quit();
-    thread.wait();
 }
 
 TEST_CASE("Heartbeat.Alive timeout disconnects and BotSession auto-reconnects cleanly",
@@ -204,9 +200,6 @@ TEST_CASE("Heartbeat.Alive timeout disconnects and BotSession auto-reconnects cl
         bot.logout();
         server.stop();
     }
-
-    loop->quit();
-    thread.wait();
 }
 
 TEST_CASE("SsoHeartBeat server response interval adapts polling cadence",
@@ -257,7 +250,4 @@ TEST_CASE("SsoHeartBeat server response interval adapts polling cadence",
         bot.logout();
         server.stop();
     }
-
-    loop->quit();
-    thread.wait();
 }
