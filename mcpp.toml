@@ -8,13 +8,18 @@ license = "AGPL-3.0-only"
 [build]
 sources = [
     "qqnt/include/**/*.cppm", "qqnt/src/**/*.cppm", "qqnt/src/**/*.cpp",
-    # CLI helpers are archive members; only the two targets below own main().
+    # Include entry points in the editor model; targets below own their main().
+    "qqnt/tools/qqnt_*.cpp",
     "qqnt/tools/onebot/*.cpp", "qqnt/tools/probe/*.cpp",
 ]
 include_dirs = ["qqnt/include"]
 compile_commands = "target/compile_commands.json"
-cache = "local"
 cxx_runtime = "host-coupled"
+
+# MSYS2 enables SSE3 by default. std's <random> and winnt.h must agree on
+# intrinsic declarations, so the flag must also reach the std BMI.
+[target.'cfg(all(windows, arch = "x86_64"))'.build]
+dialect_cxxflags = ["-march=x86-64"]
 
 [lib]
 path = "qqnt/src/qqnt.cppm"

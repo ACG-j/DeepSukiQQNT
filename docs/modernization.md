@@ -7,6 +7,22 @@
 - 每完成一项就把 `[ ]` 改为 `[x]`，在该行或紧随其后的缩进段落记录**改了什么、如何验证、结果**，可引用 PR、CI 或测试路径。独立任务分行，部分通过只记进展。失败、跳过、未测分别写清；不得附账号、令牌或真实聊天数据。
 - 每批迁移检查：原行为测试通过；新增依赖无环且方向正确；公开接口不泄漏实现；新文件和迁移结果均不超过 600 行；两条构建路径使用同一实现。不要把特性优化、行为变更和机械迁移混在一个 PR 中。
 
+## 开发环境与 mcpp 主构建切换
+
+- [x] 真实 Neovim 工作区：`python3 scripts/prepare_mcpp.py --trantor` 补齐开发依赖。离线模型来源 `mcpp`，264 个自有 C++ 单元与 CMake 一致（53 个模块接口/分区）。`qqnt.cppm` 诊断 0，`std` BMI 构建成功，从 `rich_media_requests.cpp` 定义跳转到 `saturating_u32.cppm:10`。
+- [x] 复核 `mcpplibs` 索引 `b10888eb`：JSON/Catch2 继续用 mcpp 管理；未收录 Trantor，OpenSSL、zlib 和 c-ares 保持与 Trantor 同源，避免混用 OpenSSL 3/4。两个 CLI 的隔离进度见第 1 节。
+- [x] `scripts/test_mcpp_abi.py` 从同次 mcpp 构建的工具链契约编译纯 C17 消费者，在 Linux x64 实际链接静态库并运行通过，接入 Linux 两架构 CI。
+- [x] [Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486155877/job/155778537463) 和 [Windows x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486155877/job/155778537047) 原生 mcpp 通过。Windows 用同一套 UCRT64 GCC 构建 Trantor 和主程序，`dialect_cxxflags` 使 `std` BMI 也使用基线 ISA；两个 CLI 的 PE 导入检查通过，22 例通过、2 项 POSIX 跳过。
+- [ ] [Linux ARM64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487350576/job/155782180689) 使用系统 GCC 和 glibc，已解决宿主和目标内核头问题。链接时和加载时的 libstdc++ 不同，改用分发版的静态 C++ 运行时，待原生验收。Windows ARM64 缺官方原生 mcpp 宿主，暂保留原生 GCC + CTest。
+- [x] Linux x64 Docker 由 mcpp 编译 QQNT，使用系统 glibc、静态 C++ 运行时，移除构建 RPATH。`docker build -f deploy/qqnt/Dockerfile` 成功，最终镜像断网执行 `--help`、临时配置初始化及检查通过；未部署或登录。
+- [ ] Linux ARM64 Docker 构建和运行；手动候选切换 mcpp（Windows ARM64 例外），待原生包验收后再改标签发布。
+- [x] 普通 PR 取消 Linux 和 Windows x64 上的重复 CMake 构建，mcpp 使用 `-j auto`。[Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50484860459/job/155774574012) 主构建 2m32s、Catch2 编译 117.93s，实际用例执行 23.13s。
+- [x] [Windows x64 第二次构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486818770/job/155780551997) 命中 mcpp 主缓存键，主构建 3m12s，两个 CLI 导入检查与回环通过。
+- [x] [Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487350576/job/155782180630) 经前缀键恢复缓存后显式刷新包索引，主构建 2m18s，C17、回环和 Catch2 通过（外部签名跳过）。
+- [ ] Windows vcpkg 按工具链和实际 ABI 计划分键，待验证跨运行复用。
+- [ ] Windows ARM64 普通 PR 只运行原生模块探针、纯 C 接口及四组 CLI 集成，手动保留完整 CTest。
+- [x] `scripts/report_mcpp_build.py` 复用同次构建报告、GCC 扫描结果与 Ninja 日志，无需再构建。Linux x64 实测 53 个接口/分区，最长导入链 3 层，`platform.profile` 有 72 个直接导入者。
+
 ## 协议模块与原生回归
 
 - [x] Windows ARM64 原生检查扩展到完整离线 CTest。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699089) 发现 203 个 Catch2 用例和 3 个集成入口，205 通过、外部签名 1 跳过。Catch2 只在测试时启用，默认发布清单不安装。
@@ -67,7 +83,7 @@
 - [x] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
   - [六库评估](mcpp.md#mcpp-原生依赖评估)：mcpp 默认清单接管 JSON 及测试专用 Catch2，其余四库保留显式供应。Linux x86-64/glibc 在 `6dde28f` 副本从空 `target/` 离线构建，Catch2 123 通过、1 外部服务跳过，Python 19 通过，模块探针 11 → 21 → 22。[干净 Debian CI](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50338853369) 未预装系统 JSON 和 Catch2，在线解析并编译 3.12.0 / 3.15.2，结果相同。此项验收限 Linux x86-64/glibc，不含额外的 bubblewrap 隔离。
 - [x] 验收真实业务模块的 mcppls 诊断和跳转。移除条件模块声明后，Linux x86-64 下 mcppls 0.0.16 的 `check --root .` 对 `tlv.cpp`、`async_http.cpp` 通过；用 `requires` 验证两个异步入口的调用和返回类型后，`test_modules.cpp` 不再触发 clangd 的 `ExpandDeducedType` 失败，检查也通过。stdio 实测从 TLV 跳到 `wire.cppm` 的 `Reader`，悬停、补全、错误诊断及撤销清除通过。未验收图形编辑器。
-- [ ] 隔离 mcpp 的两个 CLI 辅助实现。实测 `--strict` 拒绝 `[targets.*].sources` 和 `[targets.*.build].sources`；当前使用包级源文件。Linux `nm -C` 在两个 mcpp 产物均能看到两组 `cli::` 符号，CMake 已分别链接。后续比较工作区分包与目标级源码支持，保留现有运行和测试命令。
+- [ ] 隔离 mcpp 的两个 CLI 辅助实现。实测 `--strict` 拒绝 `[targets.*].sources` 和 `[targets.*.build].sources`；当前使用包级源文件。Linux Release 加 `--gc-sections` 后 `nm -C` 确认两个 CLI 不再含对方的 `cli::` 符号。工作区分包小样可隔离输入，但会改变根包 `mcpp build` 与数据库发现；尚未迁移真实工程。
 - [x] Windows 控制台：MinGW x86-64 在 `39ad1d0` 的 C++26 模块路径缺少 `_fileno`、`stdout` 和 `stderr`，将 `<cstdio>` 放到 Windows 边界。交叉复查 19 个模块接口、10 个实现单元通过；C++23 同一批实现通过，日志消费者两种模式均链接为 x86-64 PE。未覆盖依赖 Trantor 的 3 个模块接口，不是完整 Windows 构建或原生运行。Linux x86-64 mcpp 197 通过、Python 22 通过、CMake 两条路径各 CTest 201 通过，各跳过外部签名 1 项。
 - [ ] 在其他目标复核 mcpp 依赖的 ABI 和头文件来源，分别记录交叉编译和原生测试，特别检查 Windows 静态依赖与 CRT。
 - [x] `version.hpp` 的 `kFrameworkVersion` 是版本来源，`mcpp.toml` 仅保留受检副本。PR 和发布入口共用 `check_version()`。`python3 scripts/test_release_version.py` 5 项通过；本地模拟 `v0.3.0` 通过，`v0.2.76` 和清单不符均在构建前拒绝，未发布。

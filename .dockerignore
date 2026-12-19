@@ -2,6 +2,7 @@
 build
 /target
 /.mcpp
+/mcpp.lock
 out
 data
 logs

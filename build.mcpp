@@ -61,6 +61,13 @@ int main() {
         paths.remove_prefix(split + 1);
     }
     if (native && os == "linux" && abi == "gnu") {
+        // Native workspace bootstrap only; explicit and cross prefixes stay isolated.
+        if (!prefixes || !*prefixes) {
+            const auto local = std::filesystem::path(mcpp::manifest_dir()) / "build/mcpp-deps";
+            const auto archive = (local / "lib/libtrantor.a").generic_string();
+            mcpp::rerun_if_changed(archive.c_str());
+            if (std::filesystem::is_regular_file(archive)) add_prefix(local, false, library_dirs);
+        }
         add_linux_system_paths();
     }
 
@@ -76,9 +83,6 @@ int main() {
     }
 
     if (windows) {
-        if (std::string_view(mcpp::target_arch()) == "x86_64") {
-            mcpp::cxxflag("-march=x86-64");
-        }
         // Keep the GNU exception runtime in the executable, as in release builds.
         mcpp::link_flag("-static");
         for (const auto* define : {"NOMINMAX", "WIN32_LEAN_AND_MEAN", "_WIN32_WINNT=0x0A00", "CARES_STATICLIB"}) {
@@ -92,5 +96,12 @@ int main() {
     } else if (os == "linux") {
         mcpp::cxxflag("-pthread");
         mcpp::link_flag("-pthread");
+        // mcpp links the package objects into each CLI. Discard the other CLI's code.
+        mcpp::link_flag("-Wl,--gc-sections");
+        mcpp::rerun_if_env_changed("DEEPSUKI_MCPP_DISTRIBUTE");
+        if (std::getenv("DEEPSUKI_MCPP_DISTRIBUTE")) {
+            mcpp::link_flag("-static-libstdc++");
+            mcpp::link_flag("-static-libgcc");
+        }
     }
 }

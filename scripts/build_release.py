@@ -180,7 +180,7 @@ def assert_windows_binary(path: Path, artifact: str) -> None:
     banned = []
     for name in imports:
         lowered = name.lower()
-        if lowered in {"z.dll", "zlib1.dll"} or any(token in lowered for token in WINDOWS_BANNED):
+        if lowered in {"z.dll", "zlib1.dll", "libz-1.dll"} or any(token in lowered for token in WINDOWS_BANNED):
             banned.append(name)
     if banned:
         raise SystemExit("release binary still imports non-system libraries: " + ", ".join(banned))
@@ -255,6 +255,7 @@ def test_archive(archive: Path, artifact: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--triplet", required=True)
+    parser.add_argument("--backend", choices=("cmake", "mcpp"), default="cmake")
     parser.add_argument("--artifact", required=True)
     parser.add_argument("--vcpkg-root", type=Path, default=ROOT / "build" / "vcpkg")
     args = parser.parse_args()
@@ -273,17 +274,23 @@ def main() -> None:
             f"-DCMAKE_CXX_FLAGS=-ffile-prefix-map={ROOT}=.",
         ]
     build_trantor(ROOT / "build" / "trantor-build", prefix, toolchain, args.triplet, link)
-    cmake_configure(
-        ROOT,
-        ROOT / "build" / "qqnt-build",
-        prefix,
-        toolchain,
-        args.triplet,
-        ["-DDEEPSUKI_QQNT_BUILD_TESTS=OFF"] + link,
-    )
-    run(["cmake", "--build", str(ROOT / "build" / "qqnt-build"), "--target", "qqnt_onebot"])
-    binary_name = "qqnt_onebot.exe" if windows else "qqnt_onebot"
-    binary = ROOT / "build" / "qqnt-build" / "qqnt" / binary_name
+    if args.backend == "mcpp":
+        from mcpp_binary import build_binary
+        name = "qqnt_onebot.exe" if windows else "qqnt_onebot"
+        binary = build_binary(ROOT / "build" / "package" / name,
+                              [prefix, ROOT / "vcpkg_installed" / args.triplet])
+    else:
+        cmake_configure(
+            ROOT,
+            ROOT / "build" / "qqnt-build",
+            prefix,
+            toolchain,
+            args.triplet,
+            ["-DDEEPSUKI_QQNT_BUILD_TESTS=OFF"] + link,
+        )
+        run(["cmake", "--build", str(ROOT / "build" / "qqnt-build"), "--target", "qqnt_onebot"])
+        binary_name = "qqnt_onebot.exe" if windows else "qqnt_onebot"
+        binary = ROOT / "build" / "qqnt-build" / "qqnt" / binary_name
     if not binary.is_file():
         raise SystemExit(f"missing {binary}")
     archive = pack(binary, args.artifact)

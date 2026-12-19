@@ -8,9 +8,9 @@ on:
       - 'qqnt/**'
       - 'scripts/build_release.py'
       - 'scripts/qqnt_version.py'
-      - 'scripts/check_mcpp_modules.py'
+      - 'scripts/test_release_version.py'
+      - 'scripts/*mcpp*'
       - 'scripts/module_probe/**'
-      - 'scripts/test_mcpp_integration.py'
       - '.github/workflows/mcpp.yml'
   workflow_dispatch:
 
@@ -23,44 +23,164 @@ concurrency:
 
 jobs:
   linux:
-    name: mcpp C++26 (Linux x86-64)
-    runs-on: ubuntu-24.04
-    container: debian:trixie-slim
+    name: mcpp C++26 (Linux ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x64, runner: ubuntu-24.04, image: debian:trixie-slim}
+          - {arch: arm64, runner: ubuntu-24.04-arm, image: debian:sid-slim}
     steps:
-      - name: Install dependencies and verify mcpp archive
+      - name: Install native dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git xz-utils unzip \
+          apt-get install -y --no-install-recommends ca-certificates curl git xz-utils unzip zstd \
             cmake ninja-build build-essential python3 libssl-dev zlib1g-dev libc-ares-dev
-          cd "$RUNNER_TEMP"
-          url=https://github.com/mcpp-community/mcpp/releases/latest/download
-          archive=mcpp-linux-x86_64.tar.gz
-          curl -fsSLO --retry 3 "$url/$archive"
-          curl -fsSLO --retry 3 "$url/$archive.sha256"
-          sha256sum -c "$archive.sha256"
-          mkdir mcpp
-          tar xzf "$archive" -C mcpp --strip-components=1
-          echo "$PWD/mcpp/bin" >> "$GITHUB_PATH"
-          mcpp/bin/mcpp --version
-          mcpp/bin/mcpp self config --mirror GLOBAL
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build Trantor from the release source
+      - name: Select verified mcpp and identify dependency environment
+        id: tools
         run: |
-          python3 -c 'from scripts.build_release import fetch_trantor; fetch_trantor()'
-          cmake -S build/trantor-1.5.28 -B build/trantor-ci -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF
-          cmake --build build/trantor-ci -j2
-          cmake --install build/trantor-ci
-      - name: Build QQNT and run Python integration suites
+          sh scripts/install_mcpp.sh "$RUNNER_TEMP/mcpp"
+          echo "$RUNNER_TEMP/mcpp/bin" >> "$GITHUB_PATH"
+          if [ "$(uname -m)" = aarch64 ]; then
+            echo "MCPP_TOOLCHAIN=path:$RUNNER_TEMP/mcpp/native"
+            echo "MCPP_SYSROOT=glibc@system"
+            # Use the same static GNU runtime as the distributed ARM64 CLI.
+            # sid's GCC linker library and system libstdc++.so.6 can differ.
+            echo "DEEPSUKI_MCPP_DISTRIBUTE=1"
+          else
+            echo "MCPP_TOOLCHAIN=gcc@latest"
+          fi >> "$GITHUB_ENV"
+          echo "id=$( ("$RUNNER_TEMP/mcpp/bin/mcpp" --version; dpkg-query -W) | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      # Cache mcpp's content-checked units, not target/, local configuration or logs.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/mcpp/registry
+            !${{ runner.temp }}/mcpp/registry/bin
+            !${{ runner.temp }}/mcpp/registry/logs
+            ${{ runner.temp }}/mcpp/indices
+            ${{ runner.temp }}/mcpp/xpkgs
+            ${{ runner.temp }}/mcpp/build-cache
+          key: mcpp-v2-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'qqnt/**') }}
+          restore-keys: |
+            mcpp-v2-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-
+      - name: Prepare native Trantor and refresh the package index
+        run: |
+          # Restored xlings state can mark a missing package index as fresh.
+          if [ -d "$RUNNER_TEMP/mcpp/registry/data/xpkgs" ]; then mcpp index update; fi
+          python3 scripts/qqnt_version.py check
+          PYTHONPATH=scripts python3 -c 'from prepare_mcpp import install_trantor; install_trantor()'
+      - name: Build QQNT once and verify the C ABI and CLI integrations
         run: |
           report="$RUNNER_TEMP/build.jsonl"
-          mcpp build --release --strict -j2 --message-format json > "$report" || { cat "$report"; exit 1; }
+          mcpp build --release --strict -j auto --message-format json > "$report" || { tail -1 "$report"; exit 1; }
+          python3 scripts/report_mcpp_build.py "$report" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/test_mcpp_abi.py "$report"
           python3 scripts/test_mcpp_integration.py "$report"
-      - name: Run Catch2 and verify module rebuilds
+      - name: Run Catch2
+        if: matrix.arch == 'x64' || github.event_name == 'workflow_dispatch'
+        run: mcpp test --profile release --timeout 90 --strict
+      - name: Check version policy and incremental module rebuilds
+        if: matrix.arch == 'x64'
         run: |
-          # The first test build also resolves dev-dependencies (Catch2).
-          mcpp test --profile release --timeout 90 --strict
+          python3 scripts/test_release_version.py
           python3 scripts/check_mcpp_modules.py
+
+  windows-x64:
+    name: mcpp C++26 (Windows x64, UCRT64)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-c-ares
+      - name: Verify official mcpp archive and select the UCRT64 compiler
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:RUNNER_ARCH -ne 'X64') { throw 'Expected a native Windows x64 runner' }
+          $prefix = (msys2 -c 'cygpath -m /ucrt64').Trim()
+          if ((& "$prefix/bin/g++.exe" -dumpmachine) -ne 'x86_64-w64-mingw32') {
+            throw 'Expected UCRT64 MinGW-w64 GCC'
+          }
+          & "$prefix/bin/g++.exe" --version
+          "$prefix/bin" >> $env:GITHUB_PATH
+          "UCRT64_PREFIX=$prefix" >> $env:GITHUB_ENV
+          # PATH alone does not select mcpp's compiler. Name the same tree that
+          # builds Trantor so neither a private GCC nor MSVC can mix C++ ABIs.
+          "MCPP_TOOLCHAIN=path:$prefix" >> $env:GITHUB_ENV
+
+          ./scripts/install_mcpp.ps1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.MCPP_ROOT }}/indices
+            ${{ env.MCPP_ROOT }}/build-cache
+            ${{ env.MCPP_ROOT }}/xpkgs
+          key: mcpp-win-x64-${{ env.MCPP_ID }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'qqnt/**') }}
+          restore-keys: |
+            mcpp-win-x64-${{ env.MCPP_ID }}-
+      - name: Build static Trantor with the same UCRT64 GCC
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $prefix = $env:UCRT64_PREFIX
+          foreach ($name in 'libssl.a', 'libcrypto.a', 'libcares.a', 'libz.a') {
+            if (-not (Test-Path -LiteralPath "$prefix/lib/$name" -PathType Leaf)) {
+              throw "Missing UCRT64 static archive: $name"
+            }
+          }
+          $trantor = python -c 'from scripts.build_release import fetch_trantor; print(fetch_trantor().as_posix())' |
+            Select-Object -Last 1
+          $install = "$($env:RUNNER_TEMP.Replace('\', '/'))/qqnt-trantor"
+          cmake -S $trantor -B build/trantor-mcpp-windows -G Ninja `
+            "-DCMAKE_C_COMPILER=$prefix/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=$prefix/bin/g++.exe" `
+            "-DCMAKE_PREFIX_PATH=$prefix" "-DCMAKE_INSTALL_PREFIX=$install" -DCMAKE_INSTALL_LIBDIR=lib `
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF `
+            -DTRANTOR_USE_TLS=openssl -DOPENSSL_USE_STATIC_LIBS=ON `
+            "-DOPENSSL_INCLUDE_DIR=$prefix/include" "-DOPENSSL_SSL_LIBRARY=$prefix/lib/libssl.a" `
+            "-DOPENSSL_CRYPTO_LIBRARY=$prefix/lib/libcrypto.a" `
+            "-DC-ARES_INCLUDE_DIRS=$prefix/include" "-DC-ARES_LIBRARIES=$prefix/lib/libcares.a"
+          cmake --build build/trantor-mcpp-windows -j3
+          cmake --install build/trantor-mcpp-windows
+          "DEEPSUKI_MCPP_PREFIX=$install;$prefix" >> $env:GITHUB_ENV
+      - name: Build both CLIs, audit PE imports and run loopback integration
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:NO_PROXY = '127.0.0.1,localhost'
+          $env:PYTHONUTF8 = '1'
+          $report = Join-Path $env:RUNNER_TEMP 'mcpp-windows-build.jsonl'
+          $PSNativeCommandUseErrorActionPreference = $false
+          mcpp build --release --strict -j auto --message-format json > $report
+          if ($LASTEXITCODE -ne 0) { Get-Content $report; exit 1 }
+          $PSNativeCommandUseErrorActionPreference = $true
+          @'
+          import json
+          from pathlib import Path
+          import sys
+          from scripts.build_release import assert_windows_binary
+
+          report = Path(sys.argv[1]).read_text(encoding='utf-8').splitlines()
+          artifacts = {item['name']: item for item in json.loads(report[-1])['data']['artifacts']}
+          for name in ('qqnt_onebot', 'qqnt_probe'):
+              path = Path(artifacts[name]['path'])
+              assert_windows_binary(path, 'windows-x64')
+          '@ | python - $report
+          python scripts/test_mcpp_integration.py $report
