@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      backend:
+        description: Candidate builder (Windows ARM64 uses native CMake)
+        type: choice
+        options: [mcpp, cmake]
+        default: mcpp
 
 permissions:
   contents: read
@@ -35,6 +41,8 @@ jobs:
             runner: ubuntu-24.04-arm
             triplet: arm64-linux-static-release
     env:
+      # Only opt in branch candidates until archives pass the native release gate.
+      QQNT_BACKEND: ${{ github.event_name == 'workflow_dispatch' && matrix.artifact != 'windows-arm64' && inputs.backend == 'mcpp' && 'mcpp' || 'cmake' }}
       VCPKG_DISABLE_METRICS: "1"
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
       VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}/.github/vcpkg-triplets
@@ -88,6 +96,20 @@ jobs:
         run: |
           "CC=gcc" >> $env:GITHUB_ENV
           "CXX=g++" >> $env:GITHUB_ENV
+
+      - name: Prepare Linux mcpp
+        if: runner.os == 'Linux' && env.QQNT_BACKEND == 'mcpp'
+        run: |
+          sudo apt-get install -y --no-install-recommends patchelf
+          sh scripts/install_mcpp.sh "$RUNNER_TEMP/mcpp"
+          echo "$RUNNER_TEMP/mcpp/bin" >> "$GITHUB_PATH"
+      - name: Prepare UCRT64 mcpp
+        if: runner.os == 'Windows' && env.QQNT_BACKEND == 'mcpp'
+        shell: pwsh
+        run: |
+          $prefix = (msys2 -c 'cygpath -m /ucrt64').Trim()
+          "MCPP_TOOLCHAIN=path:$prefix" >> $env:GITHUB_ENV
+          ./scripts/install_mcpp.ps1
 
       - name: Check C++26 toolchain
         shell: bash
@@ -163,7 +185,7 @@ jobs:
 
       - name: Build and package
         shell: bash
-        run: python scripts/build_release.py --triplet "${{ matrix.triplet }}" --artifact "${{ matrix.artifact }}"
+        run: python scripts/build_release.py --backend "$QQNT_BACKEND" --triplet "${{ matrix.triplet }}" --artifact "${{ matrix.artifact }}"
 
       - name: Build Windows all-in-one package
         if: matrix.artifact == 'windows-x64'
@@ -189,6 +211,11 @@ jobs:
             echo "ref=$GITHUB_REF"
             echo "run=$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
             echo "triplet=$TRIPLET"
+            echo "backend=$QQNT_BACKEND"
+            if [[ "$QQNT_BACKEND" == mcpp ]]; then
+              mcpp --version
+              cat mcpp.lock
+            fi
             if [[ "$ARTIFACT" == windows-arm64 ]]; then
               echo "arm-gcc=$ARM_GCC_ARCHIVE"
             fi

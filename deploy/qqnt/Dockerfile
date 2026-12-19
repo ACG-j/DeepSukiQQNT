@@ -35,20 +35,26 @@ RUN curl -fsSL -o /tmp/trantor.tar.gz \
 
 FROM dependencies AS build
 WORKDIR /src
-COPY CMakeLists.txt ./
+COPY scripts/install_mcpp.sh scripts/mcpp_binary.py ./scripts/
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git patchelf unzip xz-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && sh scripts/install_mcpp.sh /opt/mcpp
+ENV PATH="/opt/mcpp/bin:${PATH}"
+COPY mcpp.toml build.mcpp ./
 COPY qqnt ./qqnt
-RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDEEPSUKI_QQNT_BUILD_TESTS=OFF \
-    && cmake --build build --target qqnt_onebot
+RUN python3 scripts/mcpp_binary.py /out/qqnt_onebot
 
 FROM runtime
 RUN useradd --system --uid 10001 --home-dir /data --shell /usr/sbin/nologin deepsuki \
     && mkdir -p /data && chown deepsuki:deepsuki /data
 ENV HOME=/data \
     CLICOLOR_FORCE=1
-COPY --from=build /src/build/qqnt/qqnt_onebot /usr/local/bin/qqnt_onebot
+COPY --from=build /out/qqnt_onebot /usr/local/bin/qqnt_onebot
 COPY deploy/qqnt/entrypoint.sh /usr/local/bin/deepsuki-qqnt-entrypoint
 COPY LICENSE /usr/share/licenses/deepsuki/LICENSE
 RUN chmod 755 /usr/local/bin/qqnt_onebot /usr/local/bin/deepsuki-qqnt-entrypoint
+RUN /usr/local/bin/qqnt_onebot --help >/dev/null
 WORKDIR /data
 EXPOSE 5700
 ENTRYPOINT ["/usr/local/bin/deepsuki-qqnt-entrypoint"]

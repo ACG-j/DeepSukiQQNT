@@ -13,9 +13,10 @@
 - [ ] 复核包管理能力并隔离两个 CLI 的构建输入。
 - [x] `scripts/test_mcpp_abi.py` 从同次 mcpp 构建的工具链契约编译纯 C17 消费者，在 Linux x64 实际链接静态库并运行通过，接入 Linux 两架构 CI。
 - [ ] 接入 Linux、Windows 双架构原生 mcpp CI，CMake 转兼容检查。Windows ARM64 暂保留原生 CTest。
-- [ ] 迁移 Docker 与发布构建，保持平台 ABI、归档和运行约束。
+- [x] Linux x64 Docker 由 mcpp 编译 QQNT，使用系统 glibc、静态 C++ 运行时，移除构建 RPATH。`docker build -f deploy/qqnt/Dockerfile` 成功，最终镜像断网执行 `--help`、临时配置初始化及检查通过；未部署或登录。
+- [ ] Linux ARM64 Docker 构建和运行；手动候选切换 mcpp（Windows ARM64 例外），待原生包验收后再改标签发布。
 - [ ] 复用工具链和构建缓存，优化 Windows 依赖缓存与并行度，减少日常 PR 重复构建。
-- [ ] 记录模块关键路径、高扇出接口和构建时间。
+- [x] `scripts/report_mcpp_build.py` 复用同次构建报告、GCC 扫描结果与 Ninja 日志，无需再构建。Linux x64 实测 53 个接口/分区，最长导入链 3 层，`platform.profile` 有 72 个直接导入者。
 
 ## 协议模块与原生回归
 

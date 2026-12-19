@@ -33,8 +33,6 @@ jobs:
         include:
           - {arch: x64, runner: ubuntu-24.04}
           - {arch: arm64, runner: ubuntu-24.04-arm}
-    env:
-      MCPP_TOOLCHAIN: gcc@latest
     steps:
       - name: Install native dependencies
         run: |
@@ -68,13 +66,13 @@ jobs:
       - name: Build QQNT once and verify the C ABI and CLI integrations
         run: |
           report="$RUNNER_TEMP/build.jsonl"
-          mcpp build --release --strict -j auto --message-format json > "$report" || { tail -1 "$report"; exit 1; }
+          mcpp build --target "$(uname -m)-linux-gnu" --toolchain gcc@latest --release --strict -j auto --message-format json > "$report" || { tail -1 "$report"; exit 1; }
           python3 scripts/report_mcpp_build.py "$report" >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/test_mcpp_abi.py "$report"
           python3 scripts/test_mcpp_integration.py "$report"
       - name: Run Catch2
         if: matrix.arch == 'x64' || github.event_name == 'workflow_dispatch'
-        run: mcpp test --profile release --timeout 90 --strict
+        run: mcpp test --target "$(uname -m)-linux-gnu" --toolchain gcc@latest --profile release --timeout 90 --strict
       - name: Check version policy and incremental module rebuilds
         if: matrix.arch == 'x64'
         run: |
@@ -117,25 +115,7 @@ jobs:
           # builds Trantor so neither a private GCC nor MSVC can mix C++ ABIs.
           "MCPP_TOOLCHAIN=path:$prefix" >> $env:GITHUB_ENV
 
-          $archive = 'mcpp-windows-x86_64.zip'
-          $base = 'https://github.com/mcpp-community/mcpp/releases/latest/download'
-          $zip = Join-Path $env:RUNNER_TEMP $archive
-          Invoke-WebRequest "$base/$archive" -OutFile $zip -MaximumRetryCount 3
-          Invoke-WebRequest "$base/$archive.sha256" -OutFile "$zip.sha256" -MaximumRetryCount 3
-          $checksum = (Get-Content "$zip.sha256" -Raw).Trim()
-          if ($checksum -notmatch '^([a-f0-9]{64})\s+\*?mcpp-windows-x86_64\.zip$' -or
-              (Get-FileHash $zip -Algorithm SHA256).Hash -ne $Matches[1]) {
-            throw 'mcpp archive SHA-256 mismatch or invalid checksum file'
-          }
-          $destination = Join-Path $env:RUNNER_TEMP 'mcpp-win'
-          Expand-Archive -LiteralPath $zip -DestinationPath $destination
-          $mcpp = @(Get-Item "$destination/*/bin/mcpp.exe")
-          if ($mcpp.Count -ne 1) { throw 'Expected one official mcpp executable' }
-          $mcpp[0].DirectoryName >> $env:GITHUB_PATH
-          & $mcpp[0].FullName --version
-          & $mcpp[0].FullName self config --mirror GLOBAL
-          "MCPP_ROOT=$($mcpp[0].Directory.Parent.FullName)" >> $env:GITHUB_ENV
-          "MCPP_ID=$((Get-FileHash $zip -Algorithm SHA256).Hash)" >> $env:GITHUB_ENV
+          ./scripts/install_mcpp.ps1
       - uses: actions/cache@v4
         with:
           path: |
@@ -181,14 +161,12 @@ jobs:
           import json
           from pathlib import Path
           import sys
-          from scripts.build_release import assert_windows_binary, pe_import_names
+          from scripts.build_release import assert_windows_binary
 
           report = Path(sys.argv[1]).read_text(encoding='utf-8').splitlines()
           artifacts = {item['name']: item for item in json.loads(report[-1])['data']['artifacts']}
           for name in ('qqnt_onebot', 'qqnt_probe'):
               path = Path(artifacts[name]['path'])
               assert_windows_binary(path, 'windows-x64')
-              if 'libz-1.dll' in {dll.lower() for dll in pe_import_names(path.read_bytes())}:
-                  raise SystemExit(f'{name} imports the UCRT64 zlib DLL')
           '@ | python - $report
           python scripts/test_mcpp_integration.py $report

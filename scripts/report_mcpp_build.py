@@ -43,6 +43,10 @@ def summarize(report):
         cost, chain = max((paths[dep] for dep in edges[name]), default=(0, []))
         paths[name] = cost + costs[outputs[name]], chain + [name]
     cost, chain = max(paths.values())
+    deepest = {}
+    for name in paths:
+        deepest[name] = max((deepest[d] for d in edges[name]), key=len, default=[]) + [name]
+    print('\nDeepest interface chain: ' + ' → '.join(max(deepest.values(), key=len)))
     print(f'\nLongest observed interface chain ({len(edges)} modules/partitions, '
           f'{cost / 1000:.2f} s of compile steps): ' + ' → '.join(chain))
     print('\nDirect importers: ' + ', '.join(f'{k} ({v})' for k, v in consumers.most_common(5)))

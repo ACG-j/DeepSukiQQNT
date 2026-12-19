@@ -83,9 +83,6 @@ int main() {
     }
 
     if (windows) {
-        if (std::string_view(mcpp::target_arch()) == "x86_64") {
-            mcpp::cxxflag("-march=x86-64");
-        }
         // Keep the GNU exception runtime in the executable, as in release builds.
         mcpp::link_flag("-static");
         for (const auto* define : {"NOMINMAX", "WIN32_LEAN_AND_MEAN", "_WIN32_WINNT=0x0A00", "CARES_STATICLIB"}) {
