@@ -171,6 +171,9 @@ jobs:
             echo "ref=$GITHUB_REF"
             echo "run=$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
             echo "triplet=$TRIPLET"
+            if [[ "$ARTIFACT" == windows-arm64 ]]; then
+              echo "arm-gcc=$ARM_GCC_ARCHIVE"
+            fi
             python -c 'from scripts.build_release import check_version, TRANTOR_TAG, TRANTOR_SHA256; print("framework=" + check_version()); print("trantor=" + TRANTOR_TAG, TRANTOR_SHA256)'
             "$CXX" --version
             "$CXX" -dumpmachine
