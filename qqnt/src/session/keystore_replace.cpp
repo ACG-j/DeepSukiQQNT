@@ -1,4 +1,6 @@
 module;
+// MinGW's winnt.h can otherwise include stdlib.h inside extern "C".
+#include <cstdlib>
 #ifdef _WIN32
 #include <windows.h>
 #include <sddl.h>
@@ -6,7 +8,6 @@ module;
 #else
 #include <cerrno>
 #include <cstdio>
-#include <cstdlib>
 #include <fcntl.h>
 #include <unistd.h>
 #endif

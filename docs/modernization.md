@@ -16,6 +16,7 @@
 - [x] OneBot（25 个接口，最长 379 行）：配置、九组动作、CQ 段解析、消息转换、订阅及传输分别导入。`test_onebot_actions`、`test_onebot_management`、`test_onebot_reverse_ws` 及进程消息回环通过。
 - [x] Milky（3 个接口，最长 320 行）：`protocol_adapter` 只转换协议，`api_router` 调用运行时，`server` 管传输和启停。`test_milky_split` 通过 HTTP、WS 回环和 `HistoryRequest` 生命周期用例；后者直接验证停止、重启和销毁后旧请求失效，不是真实群历史查询。
 - 本批 Linux x64：`mcpp build --release --strict --offline`、`test_mcpp_abi.py` 和 `test_mcpp_integration.py`（24 例）通过；同源 CMake Release `ctest -E '^qsign_auth$'` 212 通过、外部签名 1 跳过。`prepare_mcpp.py` 与 CMake 两份编译数据库的 358 个 QQNT C++ 单元一致。未使用真实账号或签名服务。
+- [ ] [Windows x64 首轮失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50493957650/job/155802527476)：`keystore_replace.cpp` 先包含 `windows.h`，MinGW 在 C 链接上下文中引入标准库声明，与 `import std` 冲突。将 `<cstdlib>` 放在平台头之前，待原生 CI 复验。
 - [ ] 缩短 OneBot 的编译依赖链。`report_mcpp_build.py` 显示最长接口链为 10 层，检查 `action_history → action_router → ws_actions → forward_server → event_subscription`，避免为缩短链条增加转发层。
 
 ## 开发环境与 mcpp 主构建切换
