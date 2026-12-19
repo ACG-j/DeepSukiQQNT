@@ -10,10 +10,11 @@
 ## 工具链决策更新（取代下文旧的双标准计划）
 
 - [x] [Windows 原生探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163)：MSVC 19.52.37032 能用 `import std;`，STL 202609 无 `span::at` 和饱和转换。Linux 本机和 MinGW x64 的 GCC 16.2 分别报告 `202311L` / `202603L`，详见[工具链核查](cpp26.md)。
-- [x] mcpp、CMake 和测试统一 C++26 命名模块。移除 89 处条件分支，22 个接口、22 个实现单元、13 条跨模块依赖无环。Linux x86-64 CTest 201 通过，mcpp 严格离线 Release 下 Catch2 197 通过，两者各跳过外部服务 1 项；Python 集成 22 通过。模块探针新增跨单元异常与线程检查，mcpp 增量结果 11 → 21 → 22。
+- [x] mcpp、CMake 和测试统一 C++26 命名模块。移除 89 处条件分支，22 个接口、22 个实现单元、13 条跨模块依赖无环。Linux x86-64 两套编译数据库的 225 个 QQNT 翻译单元均只用 `-std=c++26`，CTest 202 通过，mcpp 严格离线 Release 下 Catch2 198 通过，两者各跳过外部服务 1 项；Python 集成 22 通过。模块探针新增跨单元异常与线程检查，mcpp 增量结果 11 → 21 → 22。
 - [ ] Linux 与 Windows 转向支持现用特性的 g++，验证两个架构的构建、打包及运行时依赖；未通过的目标不发布。
-- [ ] 修复 Windows ARM64 的 GCC 在配置初始化时报告的 `apply_identity_attributes` 编译器内部错误，保留配置和日志快照行为。
-- [x] Docker 改用同一套 C++26 模块源码。Linux x86-64 上 Ubuntu 26.04、GCC 16.0.1、CMake 4.5.1、Ninja 构建镜像 `bca9138dd189`，`ldd` 无缺失依赖，断网容器 `qqnt_onebot --help` 返回 0。未做 ARM64 镜像及部署验收。
+- [ ] 修复 Windows ARM64 的 GCC 在配置初始化时报告的 `apply_identity_attributes` 编译器内部错误，保留配置和日志快照行为。[隔离复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457937889/job/155690636742) 中原实现和只调头文件顺序均失败，前置声明 JSON 后通过。事件队列改为拥有字段，快照时序列化；新增字段所有权用例在改动前后均通过。待核对完整候选包。
+- [ ] 修复 Windows 上资源回调销毁测试与后台读文件句柄之间的清理竞争，保留退出时的立即断言。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457656592/job/155689739270) 后改为借用只读夹具，不在测试结束时删除后台可能仍持有的文件。Linux 重复 50 次通过，待 Windows 复测。
+- [x] Docker 改用同一套 C++26 模块源码。Linux x86-64 上 Ubuntu 26.04、GCC 16.0.1、CMake 4.5.1、Ninja 构建镜像 `3608a2ca35e4`，`ldd` 无缺失依赖，断网容器 `--help`、临时目录生成和检查配置均通过。未做 ARM64 镜像及部署验收。
 
 ## 0. 建立基线
 
