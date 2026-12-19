@@ -1,0 +1,147 @@
+#include "media_access.hpp"
+#include "sso_dispatch.hpp"
+
+#include "deepsuki/qqnt/logging/console_logger.hpp"
+
+#include <utility>
+
+namespace deepsuki::qqnt::runtime::detail {
+
+MediaAccess::MediaAccess(std::shared_ptr<session::BotSession> bot) : session(std::move(bot)) {}
+
+void MediaAccess::fetchRKeys(
+    std::function<void(std::expected<std::vector<protocol::RKeyEntry>, std::string>)> callback) {
+    dispatchTypedSso(
+        session,
+        "OidbSvcTrpcTcp.0x9067_202",
+        protocol::buildFetchRKeyOidb(),
+        protocol::parseFetchRKeyOidb,
+        std::move(callback));
+}
+
+void MediaAccess::rememberRKeys(std::vector<protocol::RKeyEntry> keys) {
+    std::string groupKey;
+    std::string privateKey;
+    std::uint64_t ttl = 0;
+    for (auto& key : keys) {
+        if (key.rkey.empty()) {
+            continue;
+        }
+        if (key.ttlSeconds > 0 && (ttl == 0 || key.ttlSeconds < ttl)) {
+            ttl = key.ttlSeconds;
+        }
+        if (key.type == 20) {
+            groupKey = std::move(key.rkey);
+        } else if (key.type == 10) {
+            privateKey = std::move(key.rkey);
+        } else if (groupKey.empty()) {
+            groupKey = key.rkey;
+        }
+    }
+    std::lock_guard lock(rkeyMutex);
+    if (!groupKey.empty()) {
+        groupRKey = std::move(groupKey);
+    }
+    if (!privateKey.empty()) {
+        privateRKey = std::move(privateKey);
+    }
+    rkeyFetched = std::chrono::steady_clock::now();
+    rkeyTtl = std::chrono::seconds{ttl == 0 ? 600 : ttl};
+}
+
+bool MediaAccess::hasFreshRKeys() const {
+    std::lock_guard lock(rkeyMutex);
+    if (groupRKey.empty() && privateRKey.empty()) {
+        return false;
+    }
+    return std::chrono::steady_clock::now() - rkeyFetched < rkeyTtl;
+}
+
+std::string MediaAccess::imageDownloadUrl(std::string_view fileId, bool isGroup) const {
+    std::lock_guard lock(rkeyMutex);
+    const std::string& preferred = isGroup ? groupRKey : privateRKey;
+    const std::string& fallback = isGroup ? privateRKey : groupRKey;
+    const std::string& rkey = !preferred.empty() ? preferred : fallback;
+    return protocol::ntImageDownloadUrl(fileId, rkey, isGroup);
+}
+
+void MediaAccess::resolveImageDownloadUrl(
+    bool isGroup,
+    uint64_t peerUin,
+    protocol::MessageSegment segment,
+    std::function<void(std::string url)> callback) {
+    if (segment.ntv2IndexNode.empty() || segment.url.find("&rkey=") != std::string::npos ||
+        !session || !session->isOnline()) {
+        if (callback) callback(std::move(segment.url));
+        return;
+    }
+    const std::string selfUid = session->uid();
+    if (isGroup ? peerUin == 0 : selfUid.empty()) {
+        logging::console().warn("image", isGroup ? "download url failed: group uin is empty"
+                                                 : "download url failed: self uid is empty");
+        if (callback) callback(std::move(segment.url));
+        return;
+    }
+    const auto command = protocol::oidbTrpcCommand(
+        protocol::richDownloadCommand(protocol::RichMediaKind::Image, isGroup), 200);
+    auto payload = protocol::buildRichDownloadOidb(
+        protocol::RichMediaKind::Image, isGroup, peerUin, selfUid, segment.ntv2IndexNode);
+    dispatchTypedSso(
+        session,
+        command,
+        std::move(payload),
+        protocol::parseRichDownloadOidb,
+        [callback = std::move(callback), fallbackUrl = std::move(segment.url)](
+            std::expected<protocol::DownloadUrl, std::string> res) mutable {
+            if (!callback) {
+                return;
+            }
+            if (!res.has_value()) {
+                logging::console().warn("image", "download url failed: " + res.error());
+                callback(std::move(fallbackUrl));
+                return;
+            }
+            logging::console().success("image", "download url ready");
+            callback(std::move(res->url));
+        });
+}
+
+void MediaAccess::ocrImage(
+    std::string imageUrl,
+    std::function<void(std::expected<protocol::OcrResult, std::string>)> callback) {
+    if (imageUrl.empty()) {
+        if (callback) callback(std::unexpected(std::string("image URL is empty")));
+        return;
+    }
+    dispatchTypedSso(
+        session,
+        "OidbSvcTrpcTcp.0xe07_0",
+        protocol::buildImageOcrOidb(imageUrl),
+        protocol::parseImageOcrOidb,
+        std::move(callback));
+}
+
+void MediaAccess::fetchHighwaySession(
+    std::function<void(std::expected<protocol::HighwaySessionResult, std::string>)> callback) {
+    if (!session || !session->isOnline()) {
+        if (callback) callback(std::unexpected(std::string("BotSession is not online")));
+        return;
+    }
+    const uint64_t botUin = session->uin();
+    session->sendHighwaySessionRequest(
+        [botUin, callback = std::move(callback)](
+            std::expected<codec::SsoResponse, msf::SsoError> resp) mutable {
+            if (!callback) return;
+            if (!resp.has_value()) {
+                callback(std::unexpected(resp.error().message));
+                return;
+            }
+            if (resp->retcode != 0) {
+                callback(std::unexpected("HttpConn.0x6ff_501 failed with retcode " + std::to_string(resp->retcode)));
+                return;
+            }
+            callback(protocol::parseHighwaySessionResp(resp->payload, botUin));
+        });
+}
+
+}  // namespace deepsuki::qqnt::runtime::detail
