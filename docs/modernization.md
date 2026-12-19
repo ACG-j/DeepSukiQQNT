@@ -11,6 +11,7 @@
 
 - [x] Windows ARM64 原生检查扩展到完整离线 CTest。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699089) 发现 203 个 Catch2 用例和 3 个集成入口，205 通过、外部签名 1 跳过。Catch2 只在测试时启用，默认发布清单不安装。
 - [x] 修复 Linux ARM64 心跳重连回归中的 Catch2 并发断言崩溃，并检查 OneBot 回环夹具同类问题；不能删掉对帧的校验。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699385) 为 Catch2 在两线程重入输出重定向；会话夹具把首个异常交给停止屏障后的测试线程，OneBot 夹具回传静态错误标签。Linux x64 心跳重连 60 次、模拟坏帧回传 15 次通过；[原生 Linux ARM64 复验通过](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50476423833/job/155748791036)。
+- [ ] 在四平台打包任务中解包后运行 CLI、临时配置、管理接口和 OneBot 消息回环，不用构建目录的未剥离程序代替交付物。
 - [ ] 修复 [Windows x64 链接失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50476423833/job/155748790825)：消息分区内联函数的静态十六进制表被多个实现单元定义。改用局部常量视图，复验 Windows 两种架构。
 - [x] 领域值拆为 `contact_types`、`message_types`、`push_events`，替代 448 行的 `entities.hpp`。联系人、文件、消息协议及共享 OIDB 回复均改为模块，群操作与社交运行时头不再导入联系人编解码。协议目录不再有项目头文件。CMake 依赖扫描：46 个主模块、7 个内部分区、60 个实现单元，88 条边无环；395 个文件无分层违规。两套编译数据库的 264 个 QQNT 单元一致，只有 `-std=c++26`。
 - [x] 群提醒额度独立于群文件，长消息复用 `proto_fields::visitFields`。`test_long_msg.cpp` 在旧实现上 3 例 13 项断言通过，固定群聊和私聊请求、重复资源 ID、缺失字段、损坏压缩包和 16 MiB 解压边界。迁移后 `test_group_fs_split.cpp`、`test_message_bytes.cpp` 和长消息回归通过。
