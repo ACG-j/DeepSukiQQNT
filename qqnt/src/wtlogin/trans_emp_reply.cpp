@@ -9,13 +9,13 @@
 #include <vector>
 
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/platform/profile.hpp"
 #include "sensitive_vector.hpp"
 
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
 #include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 namespace deepsuki::qqnt::wtlogin {
 namespace {

@@ -12,7 +12,6 @@
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/platform/profile.hpp"
 #include "test_vectors.hpp"
 #include "wtlogin_hex_fixture.hpp"
@@ -21,6 +20,7 @@
 #include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 using namespace deepsuki::qqnt;
 using wtlogin_fixture::fixedFromHex;

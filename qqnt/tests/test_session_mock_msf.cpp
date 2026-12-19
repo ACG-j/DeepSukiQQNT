@@ -11,10 +11,10 @@
 #include "session_mock_channel.hpp"
 #include "session_mock_login.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
 
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 using namespace deepsuki::qqnt;
 

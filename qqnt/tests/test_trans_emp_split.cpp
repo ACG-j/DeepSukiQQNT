@@ -8,9 +8,9 @@
 #include <string_view>
 #include <vector>
 
-#include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 using namespace deepsuki::qqnt;
 

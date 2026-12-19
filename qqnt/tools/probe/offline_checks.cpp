@@ -1,7 +1,6 @@
 #include "offline_checks.hpp"
 #include "arguments.hpp"
 #include "frame_inspection.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
 
 #include <openssl/rand.h>
 #include <algorithm>
@@ -9,6 +8,7 @@
 #include <iostream>
 #include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 namespace deepsuki::qqnt::cli::probe {
 

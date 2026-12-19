@@ -1,9 +1,8 @@
 #include "deepsuki/qqnt/session/ticket_import.hpp"
 
-#include "deepsuki/qqnt/crypto/tea.hpp"
-
 #include <openssl/crypto.h>
 #include "deepsuki/qqnt/wtlogin/login_reply.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 namespace deepsuki::qqnt::session {
 namespace {
