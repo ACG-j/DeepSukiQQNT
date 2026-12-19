@@ -11,13 +11,13 @@
 
 - [x] [Windows 原生探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163)：MSVC 19.52.37032 能用 `import std;`，STL 202609 无 `span::at` 和饱和转换。Linux 本机和 MinGW x64 的 GCC 16.2 分别报告 `202311L` / `202603L`，详见[工具链核查](cpp26.md)。
 - [x] mcpp、CMake 和测试统一 C++26 命名模块。移除 89 处条件分支，22 个接口、22 个实现单元、13 条跨模块依赖无环。Linux x86-64 两套编译数据库的 225 个 QQNT 翻译单元均只用 `-std=c++26`，CTest 202 通过，mcpp 严格离线 Release 下 Catch2 198 通过，两者各跳过外部服务 1 项；Python 集成 22 通过。模块探针新增跨单元异常与线程检查，mcpp 增量结果 11 → 21 → 22。
-- [ ] Linux 与 Windows 转向支持现用特性的 g++，验证两个架构的构建、打包及运行时依赖；未通过的目标不发布。
+- [x] Linux 和 Windows 的 x86-64、ARM64 统一使用 g++。[`9edcb1d` 四目标原生候选构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459960285) 的模块探针、CLI、临时配置、打包及依赖检查通过，分支未发布。Linux 双架构和 Windows x64 的[完整工程 CTest](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459961343) 各 201 通过、1 外部签名跳过。Windows ARM64 使用实验性工具链，尚未运行完整 Catch2 套件。
 - [x] 修复 Windows ARM64 的 GCC 在配置初始化时报告的 `apply_identity_attributes` 编译器内部错误，保留配置和日志快照行为。[隔离复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457937889/job/155690636742) 中原实现和只调头文件顺序均失败，前置声明 JSON 后通过。事件队列改为拥有字段，快照时序列化；新增字段所有权用例在改动前后均通过。[原生复测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50458310881/job/155691812785) 中两个原失败单元均已编译通过，构建在另一个单元失败。
-- [ ] 解决 Windows ARM64 GCC 17 在 `session_qr_login.cpp` 中合并 `std::unordered_set` 构造函数的 `noexcept` 声明冲突，不改会话逻辑。[最小对照](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459668920/job/155696103639) 中调换导入顺序能解决 GCC 17 的冲突，但会破坏本机 GCC 16。将 TLV 接口限制为所需的标准头，`import std;` 留在实现单元。
+- [x] 解决 Windows ARM64 GCC 17 在 `session_qr_login.cpp` 中合并 `std::unordered_set` 构造函数的 `noexcept` 声明冲突，不改会话逻辑。[最小对照](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459668920/job/155696103639) 中调换导入顺序能解决 GCC 17 的冲突，但会破坏本机 GCC 16。将 TLV 接口限制为所需的标准头，`import std;` 留在实现单元。[ARM64 原生整包](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459960285/job/155697064929) 通过。
 - [x] 修复 Windows 上资源回调销毁测试与后台读文件句柄之间的清理竞争，保留退出时的立即断言。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457656592/job/155689739270) 后改为借用只读夹具，不在测试结束时删除后台可能仍持有的文件。Linux 重复 50 次通过；[Windows x64 原生复测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50458732498/job/155693148802) 201 通过，1 项跳过。
-- [x] 修复 GNU 模块默认开发档与 `-O0` 消毒器构建中 `std::memory_order` 运算符重复定义。4 个受影响的翻译单元在导入模块前引入 `<atomic>`。Linux x86-64 下 mcpp 严格离线 dev 构建成功，Catch2 198 通过，1 项跳过；Python 集成 9 通过。
+- [x] 修复 GNU 模块默认开发档与 `-O0` 消毒器构建中 `std::memory_order` 运算符重复定义。4 个受影响的翻译单元在导入模块前引入 `<atomic>`。Linux x86-64 下 mcpp 严格离线 dev 构建成功，Catch2 198 通过，1 项跳过；Python 集成 22 通过。一次复测在管理监听就绪前进程退出，原样重跑通过，单独重复该用例 50 次均通过，原因未定位。
 - [x] 普通 CMake 开发构建在 Windows ARM64 也静态链接 GNU 运行时。[原生对照](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50460356971/job/155698294358) 用根目录 CMake 添加独立探针、去掉探针显式链接参数，识别 `ARM64`，Ninja 生成 `LINK_FLAGS = -static`，线程和跨模块异常测试通过。
-- [x] Docker 改用同一套 C++26 模块源码。Linux x86-64 上 Ubuntu 26.04、GCC 16.0.1、CMake 4.5.1、Ninja 构建镜像 `3608a2ca35e4`，`ldd` 无缺失依赖，断网容器 `--help`、临时目录生成和检查配置均通过。未做 ARM64 镜像及部署验收。
+- [x] Docker 改用同一套 C++26 模块源码。Linux x86-64 上 Ubuntu 26.04、GCC 16.0.1、CMake 4.5.1、Ninja 从 `76abe7e` 构建镜像 `2b9a1a9cba09`，`ldd` 无缺失依赖；断网容器 `--help`、临时配置生成和连续两次检查均通过，检查前后文件逐字节一致。未做 ARM64 镜像及部署验收。
 
 ## 0. 建立基线
 
@@ -124,13 +124,15 @@
 
 按 [C++26 迁移与回滚](cpp26.md) 执行。同一提交在四个目标上连续通过两轮 C++26 构建和原生验证，核对架构、依赖、CLI、临时配置、打包和行为差异。分别记录原生执行与交叉构建，不用模拟结果代替原生验收。
 
+[`9edcb1d` 的候选构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459960285) 中两个 Linux 原生目标构建、打包均通过。下载复核 x86-64 与 AArch64 ELF，均只需要 libc 和加载器，最高所需 GLIBC 符号版本为 2.38。x86-64 上从解压产物再跑配置集成测试，4 项通过。不同提交的成功记录不合并计算轮次。
+
 - [ ] Linux x86-64 候选包原生验证。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456426865/job/155685989840) 原生构建、CLI 和打包通过，下载后复核 ELF、依赖及 `test_config_integration.py` 4 项通过。
 - [ ] Linux ARM64 候选包原生验证。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456426865/job/155685989795) 原生构建、CLI 和打包通过，下载后复核 ELF AArch64、动态依赖仅 libc 和加载器。
-- [ ] Windows x86-64 候选包与一键运行包原生验证。
-- [ ] Windows ARM64 候选包原生验证。动态链接探针抛出 `out_of_range` 后终止；改用与发布包相同的静态运行时，[跨模块异常和线程探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 通过，不代表完整产物验收。
+- [ ] Windows x86-64 候选包与一键运行包原生验证。[`9edcb1d`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459960285/job/155697065135) 上 GCC 16.2 原生构建、CLI、配置（3 项通过、POSIX 信号 1 项跳过）和两类打包通过。复核 PE 架构、导入表、一键包 CRC、Python、WebUI、启动脚本及两个包内主程序一致性。尚未实际双击启动或复测回滚。
+- [ ] Windows ARM64 候选包原生验证。动态链接探针抛出 `out_of_range` 后终止；改用与发布包相同的静态运行时，[跨模块异常和线程探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 通过。[`9edcb1d`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459960285/job/155697064929) 上 Arm 原生 GCC 17.0.0 实验版构建、CLI、配置（3 项通过、POSIX 信号 1 项跳过）、打包通过，解压后复核 PE 为 ARM64，导入表无编译器或第三方运行库。仍缺同提交第二轮与完整原生回归。
 - [ ] Docker 构建、启动与回滚验证；确认复用配置不会重置设备标识。
 - [ ] 分别运行 ASan/UBSan 和 TSan，复测断连、并发取消和退出；对照第 0 节构建指标与运行性能，解释回退。
-  - Linux x86-64 GCC 16.2.1 下 `-O0` 分别启用 `-fsanitize=address,undefined` 和 `-fsanitize=thread`，两轮完整 CTest 各 202 通过、跳过外部签名 1 项；性能对照仍未完成。
+  - Linux x86-64 GCC 16.2.1 下 `-O0` 分别启用 `-fsanitize=address,undefined` 和 `-fsanitize=thread`，两轮完整 CTest 各 202 通过、跳过外部签名 1 项；[两个 CLI 的构建复测](build-baseline.md#统一-c26-模块后的复测) 已完成，仍缺运行性能对照。
 - [ ] 单独评审生产默认值变更，更新开发、部署和回滚文档；回滚使用之前验收的整套产物，不在当前源码切换标准。
 
 ## 复查文件体量
