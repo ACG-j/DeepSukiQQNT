@@ -13,10 +13,14 @@
 - [x] 迁移 Highway 帧、上传、MSF 连接；保持字节、上传顺序、取消和事件循环所有权。`test_highway.cpp`、`test_http_transport.cpp`、`test_backup_dns.cpp` 验证固定帧、回环超时、逐帧确认和地址过滤。连接实现 441 → 347 行。
 - [x] 从系统服务提取 OIDB 帧，从群管理提取 Highway 会话、置顶归入社交，复用字段遍历；先用固定字节和错误语义用例核对旧实现。`test_service_boundaries.cpp` 在旧实现与模块下均通过；群操作实现 542 → 291 行。
 - [x] 迁移系统服务、群操作、社交操作、富媒体、空间等独立协议接口，验证直接导入和既有行为。`test_modules.cpp` 在库外直接导入；Linux x86-64 CMake Release 迁移前后 CTest 分别 204、206 通过，各跳过外部签名 1 项（新增 2 个地址策略用例）。CMake 扫描 35 个模块、37 个实现单元、44 条跨模块边，无环。387 个文件无依赖违规，78 个变更文件体量检查通过。
+  - mcpp 严格离线 Release：Catch2 202 通过、外部签名 1 跳过，Python 22 通过；模块增量探针 11 → 21 → 22。两套编译数据库 244 个 QQNT 单元一致，全为 `-std=c++26`。
+- [ ] 修复 [Windows x64 DNS 测试编译失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466109852/job/155716515968)：WinSock 间接在 C 链接区首次加载 libstdc++ 声明，与 MSF 模块冲突。改在 WinSock 前包含 `<cstdint>`，待原生复测。
+- [ ] 跟踪 mcppls 的 clangd `ExtractFunction` 自检。`highway_session.cpp`、`upload_budget.cpp`、`tlv.cpp`、`async_http.cpp`、`test_modules.cpp` 通过。`oidb.cpp` 和 `msf_client.cpp` 对 `break/continue` 的提取检查退出 3，不等于 g++ 构建失败。
 - [x] 定义框架版本权威来源、兼容边界、0.x 升级规则、预发布与稳定发布、构建追溯和回滚。版本工具统一检查、预览和更新 C++ 与 mcpp，正常开发不修改版本。[版本工具](../scripts/qqnt_version.py) 的 15 项回归通过。隔离副本实测 `0.3.0` → `0.4.0-rc.1`、模拟匹配标签和 `mcpp build --configure-only --strict --offline` 通过，仓库仍为 `0.3.0`。
 - [ ] 移除顶层 vcpkg 清单遗留的 `0.1.1`，让它只描述依赖，不再成为第三份框架版本。用四平台分支候选构建检查解析和打包。
 - [x] 分离候选、预发布、正式版与旧线补丁。发布步骤只接受新建标签，不使用 `--clobber` 或 `release edit`；本机用模拟 `gh` 执行工作流片段，验证 RC、Latest、旧线补丁、拒绝覆盖及校验文件；未创建标签或发布。
 - [ ] 核验四目标候选包的源码、工具链、依赖清单和 SHA-256。下一次经授权的真实发布另核对标签保护、Release 标记和资产，不用模拟结果代替。
+
 
 ## 工具链决策更新（取代下文旧的双标准计划）
 
