@@ -8,6 +8,8 @@ on:
       - 'qqnt/**'
       - 'scripts/build_release.py'
       - 'scripts/test_release_version.py'
+      - 'scripts/module_probe/**'
+      - 'scripts/setup_windows_arm_gcc.ps1'
       - '.github/workflows/cxx-compat.yml'
   workflow_dispatch:
 
@@ -122,32 +124,27 @@ jobs:
           cmake --build build/qqnt-ci -j3
           ctest --test-dir build/qqnt-ci --no-tests=error --output-on-failure --timeout 90 -E '^qsign_auth$'
 
-  msvc-probe:
-    name: Check MSVC STL capabilities
-    runs-on: windows-latest
+  windows-arm64:
+    name: MinGW g++ C++26 module probe (Windows ARM64)
+    runs-on: windows-11-arm
+    timeout-minutes: 15
     steps:
-      - uses: ilammy/msvc-dev-cmd@v1
-      - shell: pwsh
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select native GNU toolchain
+        shell: pwsh
+        run: ./scripts/setup_windows_arm_gcc.ps1
+      - name: Check module linkage, bounds exceptions and threads
+        shell: pwsh
+        env:
+          CC: gcc
+          CXX: g++
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          @'
-          #include <version>
-          import std;
-          template<class S> constexpr bool has_at = requires(S s) { s.at(0); };
-          int main() {
-              std::expected<std::span<const int>, int> result;
-              std::cout << "MSVC " << _MSC_FULL_VER << " STL " << _MSVC_STL_UPDATE
-                        << " span=" << __cpp_lib_span << " has_at=" << has_at<std::span<int>>
-                        << " to_chars=" << __cpp_lib_to_chars << " saturation="
-          #ifdef __cpp_lib_saturation_arithmetic
-                        << __cpp_lib_saturation_arithmetic
-          #else
-                        << "absent"
-          #endif
-                        << '\n';
-              return result->empty() ? 0 : 1;
-          }
-          '@ | Set-Content -Encoding ascii smoke.cpp
-          cl /EHsc /std:c++latest /Zc:__cplusplus /c "$env:VCToolsInstallDir\modules\std.ixx"
-          cl /EHsc /std:c++latest /Zc:__cplusplus /reference std=std.ifc smoke.cpp std.obj
-          .\smoke.exe
+          python -m pip install --upgrade --only-binary=:all: 'cmake>=4.5'
+          if ((g++ -dumpmachine) -ne 'aarch64-w64-mingw32') { throw 'Wrong GCC target' }
+          g++ --version
+          cmake -S scripts/module_probe -B build/probe -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/probe
+          ctest --test-dir build/probe --no-tests=error --output-on-failure

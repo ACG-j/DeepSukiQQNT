@@ -22,9 +22,11 @@ def verify(root, expected):
 def prepare(root):
     # Keep the real manifest, but not the native dependency linker in build.mcpp.
     shutil.copyfile(ROOT / 'mcpp.toml', root / 'mcpp.toml')
-    for folder in ('include', 'tools', 'tests', 'src/probe'):
+    for folder in ('include', 'tools', 'tests', 'src/probe', 'src/util'):
         (root / 'qqnt' / folder).mkdir(parents=True)
     shutil.copyfile(ROOT / 'qqnt/src/qqnt.cppm', root / 'qqnt/src/qqnt.cppm')
+    saturation = Path('qqnt/src/util/saturating_u32.cppm')
+    shutil.copyfile(ROOT / saturation, root / saturation)
     version = Path('qqnt/include/deepsuki/qqnt/version.hpp')
     (root / version).parent.mkdir(parents=True)
     shutil.copyfile(ROOT / version, root / version)
