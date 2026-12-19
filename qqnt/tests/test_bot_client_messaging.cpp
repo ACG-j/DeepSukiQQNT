@@ -1,3 +1,5 @@
+// GCC -O0: include <atomic> before module imports to avoid duplicate memory_order operators.
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 
 #include "deepsuki/qqnt/codec/sso.hpp"
@@ -8,7 +10,6 @@
 #include <trantor/net/EventLoopThread.h>
 
 #include <array>
-#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <expected>

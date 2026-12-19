@@ -13,7 +13,8 @@
 - [x] mcpp、CMake 和测试统一 C++26 命名模块。移除 89 处条件分支，22 个接口、22 个实现单元、13 条跨模块依赖无环。Linux x86-64 两套编译数据库的 225 个 QQNT 翻译单元均只用 `-std=c++26`，CTest 202 通过，mcpp 严格离线 Release 下 Catch2 198 通过，两者各跳过外部服务 1 项；Python 集成 22 通过。模块探针新增跨单元异常与线程检查，mcpp 增量结果 11 → 21 → 22。
 - [ ] Linux 与 Windows 转向支持现用特性的 g++，验证两个架构的构建、打包及运行时依赖；未通过的目标不发布。
 - [ ] 修复 Windows ARM64 的 GCC 在配置初始化时报告的 `apply_identity_attributes` 编译器内部错误，保留配置和日志快照行为。[隔离复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457937889/job/155690636742) 中原实现和只调头文件顺序均失败，前置声明 JSON 后通过。事件队列改为拥有字段，快照时序列化；新增字段所有权用例在改动前后均通过。待核对完整候选包。
-- [ ] 修复 Windows 上资源回调销毁测试与后台读文件句柄之间的清理竞争，保留退出时的立即断言。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457656592/job/155689739270) 后改为借用只读夹具，不在测试结束时删除后台可能仍持有的文件。Linux 重复 50 次通过，待 Windows 复测。
+- [x] 修复 Windows 上资源回调销毁测试与后台读文件句柄之间的清理竞争，保留退出时的立即断言。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457656592/job/155689739270) 后改为借用只读夹具，不在测试结束时删除后台可能仍持有的文件。Linux 重复 50 次通过；[Windows x64 原生复测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50458732498/job/155693148802) 201 通过，1 项跳过。
+- [x] 修复 GNU 模块默认开发档与 `-O0` 消毒器构建中 `std::memory_order` 运算符重复定义。4 个受影响的翻译单元在导入模块前引入 `<atomic>`。Linux x86-64 下 mcpp 严格离线 dev 构建成功，Catch2 198 通过，1 项跳过；Python 集成 9 通过。
 - [x] Docker 改用同一套 C++26 模块源码。Linux x86-64 上 Ubuntu 26.04、GCC 16.0.1、CMake 4.5.1、Ninja 构建镜像 `3608a2ca35e4`，`ldd` 无缺失依赖，断网容器 `--help`、临时目录生成和检查配置均通过。未做 ARM64 镜像及部署验收。
 
 ## 0. 建立基线
@@ -127,6 +128,7 @@
 - [ ] Windows ARM64 候选包原生验证。动态链接探针抛出 `out_of_range` 后终止；改用与发布包相同的静态运行时，[跨模块异常和线程探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 通过，不代表完整产物验收。
 - [ ] Docker 构建、启动与回滚验证；确认复用配置不会重置设备标识。
 - [ ] 分别运行 ASan/UBSan 和 TSan，复测断连、并发取消和退出；对照第 0 节构建指标与运行性能，解释回退。
+  - Linux x86-64 GCC 16.2.1 下 `-O0` 分别启用 `-fsanitize=address,undefined` 和 `-fsanitize=thread`，两轮完整 CTest 各 202 通过、跳过外部签名 1 项；性能对照仍未完成。
 - [ ] 单独评审生产默认值变更，更新开发、部署和回滚文档；回滚使用之前验收的整套产物，不在当前源码切换标准。
 
 ## 复查文件体量
