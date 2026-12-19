@@ -100,4 +100,5 @@ TEST_CASE("SSO correlates explicit sequences across cancellation, expiry and reu
     CHECK(reply->sequence == sequence);
     CHECK(reply->command == unanswered.command);
     CHECK(server.sendMsgCount.load() == 1);
+    CHECK(server.frameError() == "");
 }

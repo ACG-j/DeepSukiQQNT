@@ -8,11 +8,10 @@
 #include <string>
 #include <vector>
 
-#include "deepsuki/qqnt/crypto/tea.hpp"
-
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 using namespace deepsuki::qqnt;
 

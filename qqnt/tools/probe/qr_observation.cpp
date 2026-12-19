@@ -3,7 +3,6 @@
 #include "frame_inspection.hpp"
 #include "msf_link.hpp"
 #include "signing.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/session/qr_login_flow.hpp"
 
 #include <openssl/crypto.h>
@@ -13,6 +12,7 @@
 #include <iostream>
 #include <thread>
 #include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 namespace deepsuki::qqnt::cli::probe {
 

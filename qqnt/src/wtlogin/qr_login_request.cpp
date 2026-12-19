@@ -10,11 +10,11 @@
 #include <vector>
 
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/platform/profile.hpp"
 #include "sensitive_vector.hpp"
 
 #include "request_envelope.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 namespace deepsuki::qqnt::wtlogin {
 namespace {

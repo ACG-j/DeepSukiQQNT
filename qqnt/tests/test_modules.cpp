@@ -1,6 +1,11 @@
 // Compile outside the library to check that its public module is reachable.
 import std;
 import deepsuki.qqnt;
+import deepsuki.qqnt.crypto.hash;
+import deepsuki.qqnt.crypto.tea;
+import deepsuki.qqnt.crypto.secp192k1;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
 
 import deepsuki.qqnt.device_identity;
 import deepsuki.qqnt.platform.profile;
@@ -18,3 +23,11 @@ static_assert(std::same_as<decltype(qq::logging::console()), qq::logging::Consol
 static_assert(std::same_as<decltype(qq::util::QrCode::encodeText("fixture")),
                            std::expected<qq::util::QrCode, std::string>>);
 static_assert(qq::detail::saturatingU32(0x100000000ULL) == 0xffffffffU);
+
+using Bytes = std::vector<std::uint8_t>;
+static_assert(std::same_as<decltype(qq::crypto::md5({})), std::array<std::uint8_t, 16>>);
+static_assert(std::same_as<decltype(qq::crypto::teaEncrypt({}, qq::crypto::kZeroTeaKey)), Bytes>);
+static_assert(std::same_as<decltype(qq::crypto::Secp192K1::generate()),
+                           std::expected<qq::crypto::Secp192K1::KeyPair, std::string>>);
+static_assert(std::same_as<decltype(qq::codec::parseServiceFrame({})), std::optional<qq::codec::ServiceFrame>>);
+static_assert(std::same_as<decltype(qq::codec::buildSso12Head({})), Bytes>);

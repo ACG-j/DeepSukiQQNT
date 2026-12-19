@@ -1,7 +1,7 @@
 #include "sso_frame_codec.hpp"
 
-#include "deepsuki/qqnt/crypto/tea.hpp"
 #include <openssl/crypto.h>
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 namespace deepsuki::qqnt::msf::detail {
 namespace {

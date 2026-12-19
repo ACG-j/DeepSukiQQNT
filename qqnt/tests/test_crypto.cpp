@@ -1,8 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/crypto/hash.hpp"
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
 #include "test_vectors.hpp"
 
 #include <algorithm>
@@ -12,6 +10,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "deepsuki/qqnt/crypto/hash.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 using namespace deepsuki::qqnt;
 

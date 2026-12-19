@@ -2,10 +2,10 @@
 #include "arguments.hpp"
 #include "frame_inspection.hpp"
 #include "msf_link.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
 
 #include <chrono>
 #include <iostream>
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 namespace deepsuki::qqnt::cli::probe {
 

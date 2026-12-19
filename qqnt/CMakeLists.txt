@@ -148,6 +148,11 @@ if(DEEPSUKI_QQNT_MODULES)
     target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
         BASE_DIRS src include
         FILES src/qqnt.cppm
+              include/deepsuki/qqnt/crypto/hash.cppm
+              include/deepsuki/qqnt/crypto/tea.cppm
+              include/deepsuki/qqnt/crypto/secp192k1.cppm
+              include/deepsuki/qqnt/codec/service_frame.cppm
+              include/deepsuki/qqnt/codec/sso.cppm
               include/deepsuki/qqnt/device_identity.cppm
               include/deepsuki/qqnt/platform/profile.cppm
               include/deepsuki/qqnt/logging/event_log.cppm

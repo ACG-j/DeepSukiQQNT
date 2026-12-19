@@ -68,7 +68,9 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 两个 CLI 的 `main` 分别放在 `qqnt/tools/qqnt_onebot.cpp`、`qqnt/tools/qqnt_probe.cpp`。各自的实现放在 `tools/onebot/` 和 `tools/probe/`，不互相调用。新增 `.cpp` 时，mcpp 通过包级 `sources` 发现，CMake 则要加入对应的 `add_executable`。当前 mcpp 构建会将两组辅助实现都链接进两个程序，不能假定另一组符号已被裁剪。
 
-按需导入 `deepsuki.qqnt.codec.wire`、`deepsuki.qqnt.codec.mini_proto` 或 `deepsuki.qqnt.codec.tlv`，不通过根模块转发。`tlv` 只在实现单元导入 `wire`。声明只在 [codec 的 `.cppm` 接口](../qqnt/include/deepsuki/qqnt/codec/)，实现只在[对应的 `.cpp`](../qqnt/src/codec/)。旧翻译单元使用同名 `.hpp` 过渡：mcpp 和 CMake 模块构建时它只导入模块，非模块 CMake 构建时引入同一份声明。混合迁移期间先写所有传统头，再导入模块（包括这种过渡头），避免 GCC 在 `import std` 后重新声明标准库类型。
+编解码按需导入 `deepsuki.qqnt.codec.` 下的 `wire`、`mini_proto`、`tlv`、`sso`、`service_frame`；密码库适配按需导入 `deepsuki.qqnt.crypto.` 下的 `hash`、`tea`、`secp192k1`。例如 `service_frame` 只在实现中导入 `wire` 和 `tea`，业务层拿到帧类型不必导入加密实现。OpenSSL 和 zlib 头不进入这些接口。
+
+声明只在 `.cppm` 接口，实现只在对应的 `.cpp`。旧翻译单元使用同名 `.hpp` 过渡：mcpp 和 CMake 模块构建时它导入模块，非模块 CMake 构建时引入同一份声明。混合迁移期间先写所有传统头，再导入模块（包括这种过渡头），避免 GCC 在 `import std` 后重新声明标准库类型。
 
 基础设施也按职责导入：`deepsuki.qqnt.device_identity`、`deepsuki.qqnt.platform.profile`、`deepsuki.qqnt.logging.event_log`、`deepsuki.qqnt.logging.console_logger`、`deepsuki.qqnt.util.qr_code` 和 `deepsuki.qqnt.util.saturating_u32`。控制台不重导出事件日志；使用 `snapshot()` 的消费者需先包含 `<nlohmann/json.hpp>`。二维码的编码、布阵与渲染细节不导出。
 

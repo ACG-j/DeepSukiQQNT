@@ -1,8 +1,7 @@
-#include "deepsuki/qqnt/crypto/tea.hpp"
-
 #include <openssl/crypto.h>
 
 #include "request_envelope.hpp"
+#include "deepsuki/qqnt/crypto/tea.hpp"
 
 namespace deepsuki::qqnt::wtlogin::detail {
 

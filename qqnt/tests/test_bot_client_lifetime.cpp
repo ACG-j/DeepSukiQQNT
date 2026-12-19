@@ -70,4 +70,5 @@ TEST_CASE("BotClient drops a pending send reply after destruction without stoppi
     CHECK(mock.sendMsgCount.load() == 1);
     REQUIRE(status == std::future_status::ready);
     CHECK_FALSE(released.get());
+    CHECK(mock.frameError() == "");
 }
