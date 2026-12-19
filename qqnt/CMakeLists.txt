@@ -218,6 +218,8 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_group_fs_split.cpp
         tests/test_message_bytes.cpp
         tests/test_rich_split.cpp
+        tests/test_milky_split.cpp
+        tests/test_qr_split.cpp
         tests/test_message_codec.cpp
         tests/test_bot_client_actions.cpp
         tests/test_bot_client_cache.cpp
