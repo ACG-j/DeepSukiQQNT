@@ -13,6 +13,7 @@ import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -231,6 +232,26 @@ def pack(binary: Path, artifact: str) -> Path:
     return archive_path
 
 
+def test_archive(archive: Path, artifact: str) -> None:
+    """Exercise the actual stripped payload, outside the build tree."""
+    with tempfile.TemporaryDirectory() as tmp:
+        windows = archive.suffix == ".zip"
+        if windows:
+            shutil.unpack_archive(archive, tmp)
+        else:
+            shutil.unpack_archive(archive, tmp, filter="data")
+        binary = Path(tmp) / f"qqnt_onebot-{artifact}" / ("qqnt_onebot.exe" if windows else "qqnt_onebot")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("DEEPSUKI_")}
+        env["QQNT_ONEBOT_BIN"] = str(binary)
+        subprocess.run([str(binary), "--help"], cwd=tmp, env=env, check=True, timeout=30)
+        for suite in ("config", "management", "onebot_message"):
+            print(f"Testing {archive.name}: {suite}", flush=True)
+            command = [sys.executable, str(ROOT / f"qqnt/tests/test_{suite}_integration.py")]
+            if suite != "management":
+                command.append(str(binary))
+            subprocess.run(command, cwd=tmp, env=env, check=True, timeout=90)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--triplet", required=True)
@@ -265,9 +286,8 @@ def main() -> None:
     binary = ROOT / "build" / "qqnt-build" / "qqnt" / binary_name
     if not binary.is_file():
         raise SystemExit(f"missing {binary}")
-    run([str(binary), "--help"])
-    run([sys.executable, str(ROOT / "qqnt/tests/test_config_integration.py"), str(binary)])
-    pack(binary, args.artifact)
+    archive = pack(binary, args.artifact)
+    test_archive(archive, args.artifact)
 
 
 if __name__ == "__main__":
