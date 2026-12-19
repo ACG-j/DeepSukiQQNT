@@ -10,10 +10,11 @@
 #include <cstdio>
 #include <iostream>
 #include <thread>
-#include "deepsuki/qqnt/crypto/tea.hpp"
 
 import deepsuki.qqnt.session.qr_login_flow;
 import deepsuki.qqnt.wtlogin.trans_emp;
+
+import deepsuki.qqnt.crypto.tea;
 
 namespace deepsuki::qqnt::cli::probe {
 

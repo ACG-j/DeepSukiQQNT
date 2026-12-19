@@ -89,13 +89,13 @@ void SsoPendingRequests::cancel(SsoRequestId id, sign::QSignClient* signer) {
 }
 
 void SsoPendingRequests::failAll(SsoError::Kind kind, const std::string& reason,
-                                  const std::unique_ptr<sign::QSignClient>& signer) {
+                                  sign::QSignClient* signer) {
     auto items = std::move(bySeq_);
     bySeq_.clear();
     byId_.clear();
     for (auto& [seq, request] : items) {
         stopTimer(request);
-        cancelSign(request, signer.get());
+        cancelSign(request, signer);
         if (request.callback) request.callback(std::unexpected(SsoError{kind, reason}));
     }
 }

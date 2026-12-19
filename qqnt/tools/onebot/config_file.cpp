@@ -1,11 +1,12 @@
 #include "config_file.hpp"
 #include "options.hpp"
 #include "option_values.hpp"
-#include "deepsuki/qqnt/device_identity.hpp"
 
 #include <fstream>
 #include <nlohmann/json.hpp>
-#include "deepsuki/qqnt/logging/console_logger.hpp"
+
+import deepsuki.qqnt.device_identity;
+import deepsuki.qqnt.logging.console_logger;
 
 namespace deepsuki::qqnt::cli::onebot {
 

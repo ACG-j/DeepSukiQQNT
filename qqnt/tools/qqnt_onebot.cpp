@@ -3,7 +3,8 @@
 #include "onebot/options.hpp"
 #include "onebot/process_stop.hpp"
 #include "onebot/run_server.hpp"
-#include "deepsuki/qqnt/logging/console_logger.hpp"
+
+import deepsuki.qqnt.logging.console_logger;
 
 int main(int argc, char** argv) {
     using namespace deepsuki::qqnt::cli::onebot;

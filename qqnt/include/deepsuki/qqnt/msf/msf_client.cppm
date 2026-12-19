@@ -7,17 +7,9 @@ module;
 #include <vector>
 
 export module deepsuki.qqnt.msf.msf_client;
+export import deepsuki.qqnt.msf.msf_options;
 
 export namespace deepsuki::qqnt::msf {
-
-struct MsfOptions {
-    std::string host{"msfwifi.3g.qq.com"};
-    std::uint16_t port{8080};
-    std::string proxyHost;  // empty = direct connection
-    std::uint16_t proxyPort{0};
-    // Empty uses built-in resolvers only for the default public MSF hostname.
-    std::string backupDnsServers;
-};
 
 // MSF transport over Trantor: optional HTTP CONNECT proxy, then raw frames
 // ([u32 BE total_len][payload], length includes the prefix).

@@ -1,8 +1,5 @@
 #pragma once
 
-#include "deepsuki/qqnt/codec/service_frame.hpp"
-#include "deepsuki/qqnt/codec/sso.hpp"
-
 #include <trantor/net/TcpConnection.h>
 #include <trantor/net/TcpServer.h>
 
@@ -16,12 +13,14 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
 #include "sso_reply_fixture.hpp"
 
 import deepsuki.qqnt.protocol.contact_services;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.codec.wire;
 
 namespace deepsuki::qqnt::messaging_test {
 

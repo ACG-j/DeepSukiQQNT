@@ -24,7 +24,7 @@ import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.net.http_server;
 import deepsuki.qqnt.net.websocket;
 import deepsuki.qqnt.onebot11.action_response;
-import deepsuki.qqnt.onebot11.action_router;
+import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.meta_events;
 import deepsuki.qqnt.onebot11.ws_actions;
@@ -127,8 +127,8 @@ nlohmann::json queryMapToParams(const std::unordered_map<std::string, std::strin
 } // namespace
 
 ForwardServer::ForwardServer(trantor::EventLoop* eventLoop, std::shared_ptr<const OneBot11Config> cfg,
-                             std::shared_ptr<ActionRouter> router, MetaEvents events)
-    : loop(eventLoop), config(std::move(cfg)), actions(std::move(router)), meta(std::move(events)) {}
+                             ActionInvoker actionInvoker, MetaEvents events)
+    : loop(eventLoop), config(std::move(cfg)), actions(std::move(actionInvoker)), meta(std::move(events)) {}
 
 ForwardServer::~ForwardServer() = default;
 
@@ -235,7 +235,7 @@ void ForwardServer::receive(
     msgBuf->retrieveAll();
 
     if (ctx->mode == ConnSession::Mode::WebSocket) {
-        drainWsActions(*actions, conn, ctx->buffer, ctx->reader, ctx->role, false);
+        drainWsActions(actions, conn, ctx->buffer, ctx->reader, ctx->role, false);
         return;
     }
 
@@ -304,7 +304,7 @@ void ForwardServer::receive(
             if (role == WsRole::Universal || role == WsRole::EventOnly) {
                 net::sendWsText(conn, meta.lifecycle("connect").dump(), false);
             }
-            drainWsActions(*actions, conn, ctx->buffer, ctx->reader, role, false);
+            drainWsActions(actions, conn, ctx->buffer, ctx->reader, role, false);
             return;
         }
 
@@ -366,7 +366,7 @@ void ForwardServer::receive(
         }
 
         std::weak_ptr<trantor::TcpConnection> weakConn = conn;
-        actions->invokeAction(
+        actions(
             action,
             params,
             [weakConn, closeAfter](nlohmann::json resp) {

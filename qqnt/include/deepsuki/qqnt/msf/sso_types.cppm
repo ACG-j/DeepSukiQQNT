@@ -13,7 +13,7 @@ module;
 export module deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.codec.sso;
-import deepsuki.qqnt.msf.msf_client;
+import deepsuki.qqnt.msf.msf_options;
 import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.sign.qsign_types;
 

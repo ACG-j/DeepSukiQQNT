@@ -10,7 +10,8 @@ sources = [
     "qqnt/include/**/*.cppm", "qqnt/src/**/*.cppm", "qqnt/src/**/*.cpp",
     # Include entry points in the editor model; targets below own their main().
     "qqnt/tools/qqnt_*.cpp",
-    "qqnt/tools/onebot/*.cpp", "qqnt/tools/probe/*.cpp",
+    "qqnt/tools/onebot/*.cpp",
+    "qqnt/tools/probe/*.cpp",
 ]
 include_dirs = ["qqnt/include"]
 compile_commands = "target/compile_commands.json"

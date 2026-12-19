@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/platform/profile.hpp"
+import deepsuki.qqnt.platform.profile;
 
 using namespace deepsuki::qqnt::platform;
 

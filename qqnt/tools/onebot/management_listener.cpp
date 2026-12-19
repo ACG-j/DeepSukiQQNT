@@ -8,12 +8,13 @@
 #include "options.hpp"
 #include "management_listener.hpp"
 
-#include "deepsuki/qqnt/version.hpp"
 
 import deepsuki.qqnt.management.config;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.logging.event_log;
+
+import deepsuki.qqnt;
 
 namespace deepsuki::qqnt::cli::onebot {
 

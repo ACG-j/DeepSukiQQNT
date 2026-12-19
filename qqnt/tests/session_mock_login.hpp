@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-#include "deepsuki/qqnt/crypto/secp192k1.hpp"
+import deepsuki.qqnt.crypto.secp192k1;
 
 namespace session_lifecycle_test {
 

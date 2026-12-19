@@ -6,7 +6,8 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
-#include "deepsuki/qqnt/logging/console_logger.hpp"
+
+import deepsuki.qqnt.logging.console_logger;
 
 namespace deepsuki::qqnt::cli::onebot {
 

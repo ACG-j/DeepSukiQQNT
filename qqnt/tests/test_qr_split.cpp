@@ -9,7 +9,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include "deepsuki/qqnt/util/qr_code.hpp"
+
+import deepsuki.qqnt.util.qr_code;
 
 namespace {
 

@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <variant>
 #include <vector>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "messaging_push_fixture.hpp"
 
 import deepsuki.qqnt.protocol.message_codec;
+import deepsuki.qqnt.codec.mini_proto;
 
 using namespace deepsuki::qqnt;
 using codec::ProtoWriter;

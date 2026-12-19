@@ -10,7 +10,7 @@ module;
 #include <trantor/net/callbacks.h>
 
 export module deepsuki.qqnt.onebot11.forward_server;
-import deepsuki.qqnt.onebot11.action_router;
+import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.meta_events;
 import deepsuki.qqnt.onebot11.ws_actions;
@@ -21,7 +21,7 @@ export namespace deepsuki::qqnt::onebot11 {
 class ForwardServer : public std::enable_shared_from_this<ForwardServer> {
 public:
     ForwardServer(trantor::EventLoop* loop, std::shared_ptr<const OneBot11Config> config,
-                  std::shared_ptr<ActionRouter> actions, MetaEvents meta);
+                  ActionInvoker actions, MetaEvents meta);
     ~ForwardServer();
 
     void start();
@@ -39,7 +39,7 @@ private:
 
     trantor::EventLoop* loop;
     std::shared_ptr<const OneBot11Config> config;
-    std::shared_ptr<ActionRouter> actions;
+    ActionInvoker actions;
     MetaEvents meta;
     std::atomic<uint16_t> boundHttpPort{0};
     std::atomic<uint16_t> boundWsPort{0};

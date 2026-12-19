@@ -5,7 +5,8 @@
 
 #include <chrono>
 #include <iostream>
-#include "deepsuki/qqnt/crypto/tea.hpp"
+
+import deepsuki.qqnt.crypto.tea;
 
 namespace deepsuki::qqnt::cli::probe {
 

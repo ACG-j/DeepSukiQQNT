@@ -8,10 +8,8 @@ module deepsuki.qqnt.onebot11.event_subscription;
 import std;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.cq_codec;
-import deepsuki.qqnt.onebot11.forward_server;
 import deepsuki.qqnt.onebot11.message_payload;
 import deepsuki.qqnt.onebot11.meta_events;
-import deepsuki.qqnt.onebot11.reverse_ws;
 import deepsuki.qqnt.onebot11.server_lifetime;
 import deepsuki.qqnt.onebot11.webhook_sender;
 import deepsuki.qqnt.protocol.message_types;
@@ -24,10 +22,9 @@ namespace deepsuki::qqnt::onebot11 {
 
 EventSubscription::EventSubscription(
     std::shared_ptr<const ServerLifetime> state, std::shared_ptr<runtime::BotClient> bot,
-    std::shared_ptr<const OneBot11Config> cfg, std::shared_ptr<ForwardServer> listeners,
-    std::shared_ptr<ReverseWs> outbound)
-    : lifetime(std::move(state)), client(std::move(bot)), config(std::move(cfg)), forward(std::move(listeners)),
-      reverse(std::move(outbound)), meta(client) {}
+    std::shared_ptr<const OneBot11Config> cfg, std::function<void(std::string_view)> eventPublisher)
+    : lifetime(std::move(state)), client(std::move(bot)), config(std::move(cfg)),
+      publish(std::move(eventPublisher)), meta(client) {}
 
 void EventSubscription::startHeartbeat() {
     if (config->enableHeartbeats && config->heartbeatIntervalMs > 0) {
@@ -53,8 +50,9 @@ void EventSubscription::stop() {
 
 void EventSubscription::broadcastEvent(const nlohmann::json& event) {
     const auto text = event.dump();
-    forward->broadcast(text);
-    reverse->broadcast(text);
+    if (publish) {
+        publish(text);
+    }
     if (lifetime->running.load() && !config->httpPostUrls.empty()) {
         webhooks.post(lifetime->loop, *config, meta.selfId(), text);
     }

@@ -1,4 +1,5 @@
 // Compile outside the library to check that its public module is reachable.
+
 import std;
 import deepsuki.qqnt;
 import deepsuki.qqnt.net.http;
