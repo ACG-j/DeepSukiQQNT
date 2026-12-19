@@ -8,19 +8,20 @@
 - 每批迁移检查：原行为测试通过；新增依赖无环且方向正确；公开接口不泄漏实现；新文件和迁移结果均不超过 600 行；两条构建路径使用同一实现。不要把特性优化、行为变更和机械迁移混在一个 PR 中。
 
 ## 开发环境与 mcpp 主构建切换
+- [x] [PR #57](https://github.com/xiaojiang233/DeepSukiQQNT/pull/57) `37b5638` [三平台 mcpp](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487993911) 和 Windows ARM64 原生检查通过。Linux x64、Windows x64 均命中 mcpp 缓存，主构建分别为 2m46s、4m14s；仅 Linux x64 编译 Catch2，206 通过、1 项外部签名跳过。
 
 - [x] 真实 Neovim 工作区：`python3 scripts/prepare_mcpp.py --trantor` 补齐开发依赖。离线模型来源 `mcpp`，264 个自有 C++ 单元与 CMake 一致（53 个模块接口/分区）。`qqnt.cppm` 诊断 0，`std` BMI 构建成功，从 `rich_media_requests.cpp` 定义跳转到 `saturating_u32.cppm:10`。
 - [x] 复核 `mcpplibs` 索引 `b10888eb`：JSON/Catch2 继续用 mcpp 管理；未收录 Trantor，OpenSSL、zlib 和 c-ares 保持与 Trantor 同源，避免混用 OpenSSL 3/4。两个 CLI 的隔离进度见第 1 节。
 - [x] `scripts/test_mcpp_abi.py` 从同次 mcpp 构建的工具链契约编译纯 C17 消费者，在 Linux x64 实际链接静态库并运行通过，接入 Linux 两架构 CI。
 - [x] [Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486155877/job/155778537463) 和 [Windows x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486155877/job/155778537047) 原生 mcpp 通过。Windows 用同一套 UCRT64 GCC 构建 Trantor 和主程序，`dialect_cxxflags` 使 `std` BMI 也使用基线 ISA；两个 CLI 的 PE 导入检查通过，22 例通过、2 项 POSIX 跳过。
-- [ ] [Linux ARM64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487350576/job/155782180689) 使用系统 GCC 和 glibc，已解决宿主和目标内核头问题。链接时和加载时的 libstdc++ 不同，改用分发版的静态 C++ 运行时，待原生验收。Windows ARM64 缺官方原生 mcpp 宿主，暂保留原生 GCC + CTest。
+- [x] [Linux ARM64 原生 mcpp](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487993911/job/155784192955) 使用系统 GCC、glibc 和分发版的静态 C++ 运行时，解决宿主内核头与 [libstdc++ 不一致](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487350576/job/155782180689)。主构建 2m03s，C17 消费者和 24 例回环通过。
 - [x] Linux x64 Docker 由 mcpp 编译 QQNT，使用系统 glibc、静态 C++ 运行时，移除构建 RPATH。`docker build -f deploy/qqnt/Dockerfile` 成功，最终镜像断网执行 `--help`、临时配置初始化及检查通过；未部署或登录。
 - [ ] Linux ARM64 Docker 构建和运行；手动候选切换 mcpp（Windows ARM64 例外），待原生包验收后再改标签发布。
 - [x] 普通 PR 取消 Linux 和 Windows x64 上的重复 CMake 构建，mcpp 使用 `-j auto`。[Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50484860459/job/155774574012) 主构建 2m32s、Catch2 编译 117.93s，实际用例执行 23.13s。
 - [x] [Windows x64 第二次构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486818770/job/155780551997) 命中 mcpp 主缓存键，主构建 3m12s，两个 CLI 导入检查与回环通过。
 - [x] [Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487350576/job/155782180630) 经前缀键恢复缓存后显式刷新包索引，主构建 2m18s，C17、回环和 Catch2 通过（外部签名跳过）。
-- [ ] Windows vcpkg 按工具链和实际 ABI 计划分键，待验证跨运行复用。
-- [ ] Windows ARM64 普通 PR 只运行原生模块探针、纯 C 接口及四组 CLI 集成，手动保留完整 CTest。
+- [ ] Windows vcpkg 按工具链和实际 ABI 计划分键。ARM64 冷启动依赖安装 8m43s，已保存缓存，待下一次正常构建确认复用。
+- [x] [Windows ARM64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487993883/job/155784231483) 缺官方原生 mcpp 宿主，保留原生 MinGW GCC 和 CMake。普通 PR 模块探针通过，纯 C 接口与四组 CLI 集成 5/5 通过（CTest 11.83s），手动保留完整测试。
 - [x] `scripts/report_mcpp_build.py` 复用同次构建报告、GCC 扫描结果与 Ninja 日志，无需再构建。Linux x64 实测 53 个接口/分区，最长导入链 3 层，`platform.profile` 有 72 个直接导入者。
 
 ## 协议模块与原生回归
