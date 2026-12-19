@@ -1,37 +1,18 @@
 #include "deepsuki/qqnt/msf/sso_transport.hpp"
+#include "sso_frame_codec.hpp"
+#include "sso_pending_requests.hpp"
 
-#include "deepsuki/qqnt/crypto/tea.hpp"
 #include "deepsuki/qqnt/sign/whitelist.hpp"
 
 #include <openssl/crypto.h>
 #include <trantor/net/EventLoop.h>
-
+#include <algorithm>
 #include <atomic>
 #include <future>
-#include <optional>
 #include <random>
-#include <unordered_map>
 
 namespace deepsuki::qqnt::msf {
 namespace {
-
-std::string toHex(std::span<const std::uint8_t> data) {
-    static constexpr char kHex[] = "0123456789abcdef";
-    std::string out;
-    out.reserve(data.size() * 2);
-    for (const std::uint8_t b : data) {
-        out.push_back(kHex[b >> 4]);
-        out.push_back(kHex[b & 0x0F]);
-    }
-    return out;
-}
-
-void cleanseVector(std::vector<std::uint8_t>& v) noexcept {
-    if (!v.empty()) {
-        OPENSSL_cleanse(v.data(), v.size());
-        v.clear();
-    }
-}
 
 std::int32_t initialSequenceSeed() {
     std::random_device rd;
@@ -42,18 +23,16 @@ std::int32_t initialSequenceSeed() {
 
 struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
     Impl(trantor::EventLoop* loop, SsoTransportConfig cfg)
-        : loop(loop),
-          config(std::move(cfg)),
-          guidHex(toHex(config.guid)),
+        : loop(loop), config(std::move(cfg)), frames(config.guid), pending(loop),
           sequence(initialSequenceSeed()) {}
-
-    ~Impl() {
-        clearSecrets();
-    }
 
     trantor::EventLoop* loop;
     SsoTransportConfig config;
-    std::string guidHex;
+    // The same loop-owned identity is used for wire frames and signing.
+    detail::SsoFrameCodec frames;
+    // The pending table is drained before destroying the signer and link.
+    detail::SsoPendingRequests pending;
+    std::string qimei;
 
     std::unique_ptr<MsfClient> msf;
     std::unique_ptr<sign::QSignClient> qsign;
@@ -68,31 +47,8 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
     bool hasConnectTimer{false};
     trantor::TimerId connectTimer{0};
     std::uint64_t connectEpoch{0};
-
-    std::uint64_t uin{0};
-    std::string uinString{"0"};
-    std::string uid;
-    std::string qimei;
-    std::vector<std::uint8_t> a2;
-    std::vector<std::uint8_t> d2;
-    std::array<std::uint8_t, 16> d2Key{};
-    bool hasCredentials{false};
-
     std::atomic<std::int32_t> sequence;
     std::atomic<SsoRequestId> nextRequestId{1};
-
-    struct PendingRequest {
-        SsoRequestId id{0};
-        std::int32_t seq{0};
-        std::string command;
-        bool hasTimer{false};
-        trantor::TimerId timerId{0};
-        sign::SignRequestId signId{0};
-        SsoResponseCallback callback;
-    };
-
-    std::unordered_map<std::int32_t, PendingRequest> pendingBySeq;
-    std::unordered_map<SsoRequestId, std::int32_t> seqByRequestId;
 
     SsoConnectCallback connectCallback;
     SsoPushCallback pushCallback;
@@ -104,13 +60,6 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
             qsign = std::make_unique<sign::QSignClient>(loop, config.signApiKey);
         }
         return qsign.get();
-    }
-
-    void clearSecrets() noexcept {
-        cleanseVector(a2);
-        cleanseVector(d2);
-        OPENSSL_cleanse(d2Key.data(), d2Key.size());
-        hasCredentials = false;
     }
 
     std::int32_t nextSeq() {
@@ -174,30 +123,7 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
                 }
             });
         }
-        const std::array<std::uint8_t, 4> body{0x00, 0x00, 0x00, 0x04};
-        const auto inner = codec::buildSsoFrame(
-            codec::buildSso13Head("Heartbeat.Alive", {}, {}, guidHex, uid), body);
-        auto frame = codec::buildServiceFrame(
-            codec::ServiceProtocol::Protocol13, codec::EncryptType::None,
-            uinString, hbSeq, inner);
-        msf->send(std::move(frame));
-    }
-
-    void failAllPending(SsoError::Kind kind, const std::string& reason) {
-        auto items = std::move(pendingBySeq);
-        pendingBySeq.clear();
-        seqByRequestId.clear();
-        for (auto& [seq, req] : items) {
-            if (req.hasTimer) {
-                loop->invalidateTimer(req.timerId);
-            }
-            if (req.signId != 0 && qsign) {
-                qsign->cancel(req.signId);
-            }
-            if (req.callback) {
-                req.callback(std::unexpected(SsoError{kind, reason}));
-            }
-        }
+        msf->send(frames.heartbeat(hbSeq));
     }
 
     void handleDisconnect(const std::string& reason) {
@@ -219,7 +145,7 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
             connectCallback = {};
             cb(reason);
         }
-        failAllPending(SsoError::Kind::Transport, reason);
+        pending.failAll(SsoError::Kind::Transport, reason, qsign);
         if (disconnectCallback) {
             disconnectCallback(reason);
         }
@@ -233,14 +159,7 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
         pushCallback = {};
         disconnectCallback = {};
         channelRequestsCallback = {};
-        for (auto& [seq, req] : pendingBySeq) {
-            if (req.hasTimer) {
-                loop->invalidateTimer(req.timerId);
-            }
-            req.callback = {};
-        }
-        pendingBySeq.clear();
-        seqByRequestId.clear();
+        pending.discard();
         if (qsign) {
             qsign->cancelAll();
             qsign.reset();
@@ -249,55 +168,16 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
             msf->stop();
             msf.reset();
         }
-        clearSecrets();
+        frames.clearSecrets();
     }
 
     void handleFrame(std::vector<std::uint8_t> frame) {
         if (state != State::Connected) {
             return;
         }
-        auto svc = codec::parseServiceFrame(frame);
-        if (!svc) {
-            return;
-        }
-        std::expected<std::vector<std::uint8_t>, std::string> plain;
-        switch (svc->encrypt) {
-            case codec::EncryptType::None:
-                plain = svc->cipher;
-                break;
-            case codec::EncryptType::Empty:
-                plain = codec::decryptServicePayload(*svc, crypto::kZeroTeaKey);
-                break;
-            case codec::EncryptType::D2Key:
-                if (!hasCredentials) {
-                    return;
-                }
-                plain = codec::decryptServicePayload(*svc, d2Key);
-                break;
-        }
-        if (!plain) {
-            return;
-        }
-        auto sso = codec::parseSsoResponse(*plain);
-        if (!plain->empty()) {
-            OPENSSL_cleanse(plain->data(), plain->size());
-        }
-        if (!sso) {
-            return;
-        }
-
-        if (auto it = pendingBySeq.find(sso->sequence); it != pendingBySeq.end()) {
-            PendingRequest req = std::move(it->second);
-            seqByRequestId.erase(req.id);
-            pendingBySeq.erase(it);
-            if (req.hasTimer) {
-                loop->invalidateTimer(req.timerId);
-            }
-            if (req.callback) {
-                req.callback(std::move(*sso));
-            }
-            return;
-        }
+        auto sso = frames.decode(frame);
+        if (!sso) return;
+        if (pending.complete(*sso)) return;
 
         if (sso->command == "Heartbeat.Alive") {
             pendingHeartbeatSeq.reset();
@@ -320,62 +200,13 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
         if (state != State::Connected || !msf) {
             return;
         }
-        if (options.encrypt == codec::EncryptType::D2Key && !hasCredentials) {
-            if (auto it = pendingBySeq.find(seq); it != pendingBySeq.end()) {
-                auto req = std::move(it->second);
-                seqByRequestId.erase(req.id);
-                pendingBySeq.erase(it);
-                if (req.hasTimer) loop->invalidateTimer(req.timerId);
-                if (req.callback) {
-                    req.callback(std::unexpected(SsoError{
-                        SsoError::Kind::MissingCredentials,
-                        "sso: credentials cleared before transmit"}));
-                }
-            }
+        if (options.encrypt == codec::EncryptType::D2Key && !frames.hasCredentials()) {
+            pending.fail(seq, {SsoError::Kind::MissingCredentials, "sso: credentials cleared before transmit"});
             return;
         }
-        std::vector<std::uint8_t> head;
-        if (options.protocol == codec::ServiceProtocol::Protocol12) {
-            codec::Sso12Options ssoOpts;
-            ssoOpts.sequence = seq;
-            ssoOpts.subAppId = config.profile.subAppId;
-            ssoOpts.command = options.command;
-            ssoOpts.guidHex = guidHex;
-            ssoOpts.version = config.profile.version;
-            ssoOpts.traceParent = codec::makeTraceParent();
-            ssoOpts.uid = uid;
-            ssoOpts.secInfo = secInfo;
-            if (options.encrypt == codec::EncryptType::D2Key) {
-                ssoOpts.tgt = a2;
-            }
-            head = codec::buildSso12Head(ssoOpts);
-        } else {
-            head = codec::buildSso13Head(options.command, {}, secInfo, guidHex, uid);
-        }
-        const auto ssoFrame = codec::buildSsoFrame(head, options.payload);
-        std::vector<std::uint8_t> outer;
-        if (options.encrypt == codec::EncryptType::D2Key) {
-            outer = codec::buildServiceFrame(
-                options.protocol, options.encrypt, uinString, seq,
-                ssoFrame, d2Key,
-                options.protocol == codec::ServiceProtocol::Protocol12
-                    ? std::span<const std::uint8_t>(d2)
-                    : std::span<const std::uint8_t>{});
-        } else {
-            outer = codec::buildServiceFrame(
-                options.protocol, options.encrypt, uinString, seq, ssoFrame);
-        }
+        auto outer = frames.encode(options, seq, secInfo, config.profile);
         if (outer.empty()) {
-            if (auto it = pendingBySeq.find(seq); it != pendingBySeq.end()) {
-                auto req = std::move(it->second);
-                seqByRequestId.erase(req.id);
-                pendingBySeq.erase(it);
-                if (req.hasTimer) loop->invalidateTimer(req.timerId);
-                if (req.callback) {
-                    req.callback(std::unexpected(SsoError{SsoError::Kind::InvalidRequest,
-                                                          "sso: failed to build service frame"}));
-                }
-            }
+            pending.fail(seq, {SsoError::Kind::InvalidRequest, "sso: failed to build service frame"});
             return;
         }
         msf->send(std::move(outer));
@@ -396,7 +227,7 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
             }
             return;
         }
-        if (options.encrypt == codec::EncryptType::D2Key && !hasCredentials) {
+        if (options.encrypt == codec::EncryptType::D2Key && !frames.hasCredentials()) {
             if (callback) {
                 callback(std::unexpected(SsoError{SsoError::Kind::MissingCredentials,
                                                   "sso: credentials required for D2Key request"}));
@@ -411,44 +242,18 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
                                !config.signUrl.empty();
 
         if (!isOneWay) {
-            if (pendingBySeq.contains(seq)) {
+            if (pending.contains(seq)) {
                 callback(std::unexpected(SsoError{SsoError::Kind::InvalidRequest,
                                                   "sso: duplicate in-flight sequence"}));
                 return;
             }
-            PendingRequest entry;
-            entry.id = id;
-            entry.seq = seq;
-            entry.command = options.command;
-            entry.callback = std::move(callback);
-
             const auto timeout = options.timeout.count() > 0
                                      ? options.timeout
                                      : config.defaultRequestTimeout;
-            if (timeout.count() > 0) {
-                const double seconds = static_cast<double>(timeout.count()) / 1000.0;
-                const std::weak_ptr<Impl> weak = shared_from_this();
-                entry.hasTimer = true;
-                entry.timerId = loop->runAfter(seconds, [weak, seq] {
-                    auto self = weak.lock();
-                    if (!self) return;
-                    auto it = self->pendingBySeq.find(seq);
-                    if (it == self->pendingBySeq.end()) return;
-                    PendingRequest expired = std::move(it->second);
-                    self->seqByRequestId.erase(expired.id);
-                    self->pendingBySeq.erase(it);
-                    if (expired.signId != 0 && self->qsign) {
-                        self->qsign->cancel(expired.signId);
-                    }
-                    if (expired.callback) {
-                        expired.callback(std::unexpected(
-                            SsoError{SsoError::Kind::Timeout,
-                                     "sso: request timed out (" + expired.command + ")"}));
-                    }
-                });
-            }
-            seqByRequestId[id] = seq;
-            pendingBySeq.emplace(seq, std::move(entry));
+            const std::weak_ptr<Impl> weak = shared_from_this();
+            pending.add(id, seq, options.command, timeout, std::move(callback), [weak, seq] {
+                if (auto self = weak.lock()) self->pending.expire(seq, self->qsign.get());
+            });
         }
 
         if (!needsSign) {
@@ -465,22 +270,9 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
                 auto self = weak.lock();
                 if (!self || self->state != State::Connected) return;
                 if (!isOneWay) {
-                    auto it = self->pendingBySeq.find(seq);
-                    if (it == self->pendingBySeq.end()) {
-                        return;
-                    }
-                    it->second.signId = 0;
+                    if (!self->pending.setSignId(seq, 0)) return;
                     if (!signedRes) {
-                        PendingRequest failed = std::move(it->second);
-                        self->seqByRequestId.erase(failed.id);
-                        self->pendingBySeq.erase(it);
-                        if (failed.hasTimer) {
-                            self->loop->invalidateTimer(failed.timerId);
-                        }
-                        if (failed.callback) {
-                            failed.callback(std::unexpected(
-                                SsoError{SsoError::Kind::Signing, signedRes.error()}));
-                        }
+                        self->pending.fail(seq, {SsoError::Kind::Signing, signedRes.error()});
                         return;
                     }
                 } else if (!signedRes) {
@@ -494,12 +286,8 @@ struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {
                 sec.token = std::move(signedRes->token);
                 sec.extra = std::move(signedRes->extra);
                 self->transmit(options, seq, sec);
-            }, uinString, guidHex, qimei);
-        if (!isOneWay) {
-            if (auto it = pendingBySeq.find(seq); it != pendingBySeq.end()) {
-                it->second.signId = signId;
-            }
-        }
+            }, frames.uin(), frames.machineId(), qimei);
+        if (!isOneWay) pending.setSignId(seq, signId);
     }
 };
 
@@ -626,24 +414,15 @@ void SsoTransport::setCredentials(std::uint64_t uin, std::string uid,
                            a2Copy = std::move(a2Copy),
                            d2Copy = std::move(d2Copy),
                            d2KeyCopy]() mutable {
-        impl->uin = uin;
-        impl->uinString = std::to_string(uin);
-        impl->uid = std::move(uid);
-        impl->clearSecrets();
-        impl->a2 = std::move(a2Copy);
-        impl->d2 = std::move(d2Copy);
-        impl->d2Key = d2KeyCopy;
+        impl->frames.setCredentials(uin, std::move(uid), std::move(a2Copy), std::move(d2Copy), d2KeyCopy);
         OPENSSL_cleanse(d2KeyCopy.data(), d2KeyCopy.size());
-        impl->hasCredentials = !impl->a2.empty() && !impl->d2.empty();
     });
 }
 
 void SsoTransport::setIdentity(std::uint64_t uin, std::string uid) {
     auto impl = impl_;
     impl->loop->runInLoop([impl, uin, uid = std::move(uid)]() mutable {
-        impl->uin = uin;
-        impl->uinString = std::to_string(uin);
-        impl->uid = std::move(uid);
+        impl->frames.setIdentity(uin, std::move(uid));
     });
 }
 
@@ -651,7 +430,7 @@ void SsoTransport::setDeviceGuid(std::array<std::uint8_t, 16> guid) {
     auto impl = impl_;
     impl->loop->runInLoop([impl, guid] {
         impl->config.guid = guid;
-        impl->guidHex = toHex(impl->config.guid);
+        impl->frames.setDeviceGuid(guid);
     });
 }
 
@@ -665,10 +444,7 @@ void SsoTransport::setQimei(std::string qimei) {
 void SsoTransport::clearCredentials() {
     auto impl = impl_;
     impl->loop->runInLoop([impl] {
-        impl->uin = 0;
-        impl->uinString = "0";
-        impl->uid.clear();
-        impl->clearSecrets();
+        impl->frames.clearCredentials();
     });
 }
 
@@ -682,9 +458,9 @@ void SsoTransport::updateSecurityChannelSession(std::string uinOverride,
             if (callback) callback(sign::SecurityChannelBatch{false, {}});
             return;
         }
-        const std::string effectiveUin = uinOverride.empty() ? impl->uinString : uinOverride;
+        const std::string effectiveUin = uinOverride.empty() ? impl->frames.uin() : uinOverride;
         (void)impl->ensureQSign()->updateChannelSession(
-            impl->config.signUrl, effectiveUin, impl->guidHex, impl->qimei,
+            impl->config.signUrl, effectiveUin, impl->frames.machineId(), impl->qimei,
             impl->config.signTimeout, std::move(callback), wait);
     });
 }
@@ -703,7 +479,7 @@ void SsoTransport::completeSecurityChannelRequest(std::uint64_t requestId,
             return;
         }
         (void)impl->ensureQSign()->completeChannelRequest(
-            impl->config.signUrl, impl->guidHex, requestId, ok, cmdOrError, copy,
+            impl->config.signUrl, impl->frames.machineId(), requestId, ok, cmdOrError, copy,
             impl->config.signTimeout, std::move(callback));
     });
 }
@@ -717,7 +493,7 @@ void SsoTransport::pollSecurityChannelRequests(std::chrono::milliseconds wait,
             return;
         }
         (void)impl->ensureQSign()->pollChannelRequests(
-            impl->config.signUrl, impl->guidHex, wait, impl->config.signTimeout,
+            impl->config.signUrl, impl->frames.machineId(), wait, impl->config.signTimeout,
             std::move(callback));
     });
 }
@@ -726,7 +502,7 @@ void SsoTransport::closeSecurityChannelSession() {
     auto impl = impl_;
     impl->loop->runInLoop([impl] {
         if (impl->qsign && !impl->config.signUrl.empty()) {
-            impl->qsign->closeChannelSession(impl->config.signUrl, impl->guidHex);
+            impl->qsign->closeChannelSession(impl->config.signUrl, impl->frames.machineId());
         }
     });
 }
@@ -748,27 +524,12 @@ void SsoTransport::sendOneWay(SsoRequestOptions options) {
     });
 }
 
+
 void SsoTransport::cancelRequest(SsoRequestId id) {
     if (id == 0) return;
     auto impl = impl_;
     impl->loop->runInLoop([impl, id] {
-        auto seqIt = impl->seqByRequestId.find(id);
-        if (seqIt == impl->seqByRequestId.end()) return;
-        const std::int32_t seq = seqIt->second;
-        impl->seqByRequestId.erase(seqIt);
-        auto reqIt = impl->pendingBySeq.find(seq);
-        if (reqIt == impl->pendingBySeq.end()) return;
-        auto req = std::move(reqIt->second);
-        impl->pendingBySeq.erase(reqIt);
-        if (req.hasTimer) {
-            impl->loop->invalidateTimer(req.timerId);
-        }
-        if (req.signId != 0 && impl->qsign) {
-            impl->qsign->cancel(req.signId);
-        }
-        if (req.callback) {
-            req.callback(std::unexpected(SsoError{SsoError::Kind::Cancelled, "sso: cancelled"}));
-        }
+        impl->pending.cancel(id, impl->qsign.get());
     });
 }
 
