@@ -10,7 +10,10 @@
 #include <utility>
 
 #include "onebot_transport_fixture.hpp"
-#include "deepsuki/qqnt/milky/server.hpp"
+
+import deepsuki.qqnt.milky.api_router;
+import deepsuki.qqnt.milky.server;
+import deepsuki.qqnt.runtime.bot_client;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;
@@ -173,4 +176,19 @@ TEST_CASE("Milky event WebSocket stays read-only and is closed by stop", "[milky
     REQUIRE(fixture.server->port() != 0);
     CHECK(fixture.server->wsClientCount() == 0);
     checkFailure(fixture.post("/api/none", "{}", kBearer), "200 OK", 404, "Unsupported Milky API: none");
+}
+
+TEST_CASE("Milky history callbacks belong to one server run", "[milky_split]") {
+    auto context = std::make_shared<milky::detail::ApiContext>(nullptr);
+    REQUIRE(context->start());
+    const milky::detail::HistoryRequest pending(context);
+    REQUIRE(pending.lock() == context);
+    REQUIRE(context->stop());
+    CHECK_FALSE(pending.lock());
+    REQUIRE(context->start());
+    CHECK_FALSE(pending.lock());
+    const milky::detail::HistoryRequest current(context);
+    REQUIRE(current.lock() == context);
+    context.reset();
+    CHECK_FALSE(current.lock());
 }

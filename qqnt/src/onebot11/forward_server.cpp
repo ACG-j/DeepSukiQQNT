@@ -1,14 +1,25 @@
-#include "forward_server.hpp"
-
-#include "action_response.hpp"
-#include "action_router.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
-#include "deepsuki/qqnt/net/http_server.hpp"
-#include "deepsuki/qqnt/onebot11/server.hpp"
-
+module;
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <openssl/crypto.h>
+#include <trantor/net/EventLoop.h>
+#include <trantor/net/InetAddress.h>
+#include <trantor/net/TcpConnection.h>
+#include <trantor/utils/MsgBuffer.h>
+#include <trantor/net/TcpServer.h>
+#include <nlohmann/json.hpp>
 
-#include <utility>
+module deepsuki.qqnt.onebot11.forward_server;
+import std;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_server;
+import deepsuki.qqnt.net.websocket;
+import deepsuki.qqnt.onebot11.action_response;
+import deepsuki.qqnt.onebot11.action_router;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.meta_events;
+import deepsuki.qqnt.onebot11.ws_actions;
 
 namespace deepsuki::qqnt::onebot11 {
 
@@ -169,6 +180,14 @@ void ForwardServer::stopListeners() {
     }
     boundHttpPort.store(0);
     boundWsPort.store(0);
+}
+
+uint16_t ForwardServer::httpPort() const noexcept {
+    return boundHttpPort.load();
+}
+
+uint16_t ForwardServer::wsPort() const noexcept {
+    return boundWsPort.load();
 }
 
 size_t ForwardServer::wsCount() const noexcept {

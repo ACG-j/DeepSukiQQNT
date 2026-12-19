@@ -1,6 +1,9 @@
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
+module deepsuki.qqnt.wtlogin.login_reply;
+import std;
+import deepsuki.qqnt.codec.tlv;
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.crypto.tea;
+import deepsuki.qqnt.wtlogin.qr_attempt;
 
 namespace deepsuki::qqnt::wtlogin {
 

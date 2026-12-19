@@ -1,18 +1,16 @@
-#include "action_account.hpp"
-
-#include "action_params.hpp"
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-
+module;
 #include <cstdint>
-#include <expected>
-#include <map>
-#include <string_view>
-#include <utility>
+#include <nlohmann/json.hpp>
 
-#include "deepsuki/qqnt/version.hpp"
-
-import deepsuki.qqnt.protocol.system_services;
+module deepsuki.qqnt.onebot11.action_account;
+import std;
+import deepsuki.qqnt;
+import deepsuki.qqnt.onebot11.action_params;
+import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.qzone;
+import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::onebot11 {
 

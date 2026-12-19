@@ -1,19 +1,16 @@
 #include <catch2/catch_test_macros.hpp>
-
-#include "deepsuki/qqnt/session/ticket_import.hpp"
-#include "deepsuki/qqnt/session/qr_login_flow.hpp"
-
 #include <openssl/crypto.h>
 
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <cstdint>
-#include <vector>
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
-#include "deepsuki/qqnt/codec/tlv.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
+import std;
+import deepsuki.qqnt.codec.tlv;
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.crypto.tea;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.session.credential_store;
+import deepsuki.qqnt.session.qr_login_flow;
+import deepsuki.qqnt.session.ticket_import;
+import deepsuki.qqnt.wtlogin.login_reply;
+import deepsuki.qqnt.wtlogin.trans_emp;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

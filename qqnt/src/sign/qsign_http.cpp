@@ -1,12 +1,16 @@
-#include "qsign_http.hpp"
-
+module;
+#include <atomic>
+#include <nlohmann/json.hpp>
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/InetAddress.h>
 #include <trantor/net/Resolver.h>
 #include <trantor/net/TcpClient.h>
 #include <trantor/net/TcpConnection.h>
 #include <trantor/utils/MsgBuffer.h>
-#include <algorithm>
+
+module deepsuki.qqnt.sign.qsign_http;
+import std;
+import deepsuki.qqnt.sign.qsign_types;
 
 namespace deepsuki::qqnt::sign::detail {
 

@@ -1,16 +1,13 @@
 #pragma once
 
-#include "deepsuki/qqnt/runtime/bot_client_callbacks.hpp"
-
 #include <atomic>
 #include <memory>
 #include <string>
-#include "deepsuki/qqnt/logging/event_log.hpp"
 
-namespace deepsuki::qqnt {
-namespace session { class BotSession; }
-namespace runtime { class BotClient; }
-}
+import deepsuki.qqnt.logging.event_log;
+import deepsuki.qqnt.runtime.bot_client_callbacks;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.runtime.bot_client;
 
 namespace deepsuki::qqnt::cli::onebot {
 

@@ -1,17 +1,23 @@
-#include "deepsuki/qqnt/runtime/message_id_store.hpp"
-
-#include <utility>
+module deepsuki.qqnt.runtime.message_id_store;
+import std;
+import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::runtime {
 
-MessageIdStore::MessageIdStore(size_t maxEntries)
+std::size_t MessageIdStore::SeqKeyHash::operator()(const SeqKey& k) const noexcept {
+    const std::size_t h1 = std::hash<std::uint64_t>{}(k.peerUin);
+    const std::size_t h2 = std::hash<std::uint64_t>{}(k.sequence);
+    return h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2) + k.chatType);
+}
+
+MessageIdStore::MessageIdStore(std::size_t maxEntries)
     : maxEntries_(maxEntries == 0 ? 1 : maxEntries) {}
 
-int64_t MessageIdStore::record(const protocol::BotMessage& message) {
+std::int64_t MessageIdStore::record(const protocol::BotMessage& message) {
     std::lock_guard lock(mutex_);
 
     const SeqKey seqKey{
-        static_cast<uint8_t>(message.chatType),
+        static_cast<std::uint8_t>(message.chatType),
         message.peerUin,
         message.sequence,
     };
@@ -21,7 +27,7 @@ int64_t MessageIdStore::record(const protocol::BotMessage& message) {
         }
     }
 
-    const int64_t id = nextId_++;
+    const std::int64_t id = nextId_++;
     MessageRecord rec;
     rec.messageId = id;
     rec.chatType = message.chatType;
@@ -44,11 +50,11 @@ int64_t MessageIdStore::record(const protocol::BotMessage& message) {
     }
 
     while (order_.size() > maxEntries_) {
-        const int64_t oldestId = order_.front();
+        const std::int64_t oldestId = order_.front();
         order_.pop_front();
         if (auto oldIt = byId_.find(oldestId); oldIt != byId_.end()) {
             const SeqKey oldSeq{
-                static_cast<uint8_t>(oldIt->second.chatType),
+                static_cast<std::uint8_t>(oldIt->second.chatType),
                 oldIt->second.peerUin,
                 oldIt->second.sequence,
             };
@@ -61,12 +67,12 @@ int64_t MessageIdStore::record(const protocol::BotMessage& message) {
     return id;
 }
 
-void MessageIdStore::markRecalled(protocol::ChatType chatType, uint64_t peerUin, uint64_t sequence) {
+void MessageIdStore::markRecalled(protocol::ChatType chatType, std::uint64_t peerUin, std::uint64_t sequence) {
     if (peerUin == 0 || sequence == 0) {
         return;
     }
     std::lock_guard lock(mutex_);
-    const SeqKey key{static_cast<uint8_t>(chatType), peerUin, sequence};
+    const SeqKey key{static_cast<std::uint8_t>(chatType), peerUin, sequence};
     if (auto it = idBySeq_.find(key); it != idBySeq_.end()) {
         if (auto recIt = byId_.find(it->second); recIt != byId_.end()) {
             recIt->second.recalled = true;
@@ -74,7 +80,7 @@ void MessageIdStore::markRecalled(protocol::ChatType chatType, uint64_t peerUin,
     }
 }
 
-void MessageIdStore::markRecalledById(int64_t messageId) {
+void MessageIdStore::markRecalledById(std::int64_t messageId) {
     std::lock_guard lock(mutex_);
     if (auto it = byId_.find(messageId); it != byId_.end()) {
         it->second.recalled = true;
@@ -103,7 +109,7 @@ std::optional<MessageIdStore::CachedImage> MessageIdStore::findImage(std::string
     return std::nullopt;
 }
 
-std::optional<MessageRecord> MessageIdStore::findById(int64_t messageId) const {
+std::optional<MessageRecord> MessageIdStore::findById(std::int64_t messageId) const {
     std::lock_guard lock(mutex_);
     if (auto it = byId_.find(messageId); it != byId_.end()) {
         return it->second;
@@ -111,15 +117,15 @@ std::optional<MessageRecord> MessageIdStore::findById(int64_t messageId) const {
     return std::nullopt;
 }
 
-std::optional<int64_t> MessageIdStore::findIdBySeq(
+std::optional<std::int64_t> MessageIdStore::findIdBySeq(
     protocol::ChatType chatType,
-    uint64_t peerUin,
-    uint64_t sequence) const {
+    std::uint64_t peerUin,
+    std::uint64_t sequence) const {
     if (peerUin == 0 || sequence == 0) {
         return std::nullopt;
     }
     std::lock_guard lock(mutex_);
-    const SeqKey key{static_cast<uint8_t>(chatType), peerUin, sequence};
+    const SeqKey key{static_cast<std::uint8_t>(chatType), peerUin, sequence};
     if (auto it = idBySeq_.find(key); it != idBySeq_.end()) {
         return it->second;
     }

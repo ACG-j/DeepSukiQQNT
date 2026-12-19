@@ -1,9 +1,11 @@
-#include "session_transport.hpp"
-
-#include "deepsuki/qqnt/session/session_store.hpp"
-
+module;
+#include <trantor/net/EventLoop.h>
 #include <openssl/crypto.h>
-#include <algorithm>
+
+module deepsuki.qqnt.session.session_transport;
+import std;
+import deepsuki.qqnt.msf.sso_transport;
+import deepsuki.qqnt.session.session_store;
 
 namespace deepsuki::qqnt::session::detail {
 

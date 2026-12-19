@@ -1,14 +1,14 @@
-#include "action_contacts.hpp"
-
-#include "action_params.hpp"
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-
+module;
 #include <cstdint>
-#include <expected>
-#include <utility>
-#include <vector>
+#include <nlohmann/json.hpp>
 
+module deepsuki.qqnt.onebot11.action_contacts;
+import std;
+import deepsuki.qqnt.onebot11.action_params;
+import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.contact_cache;
 
 namespace deepsuki::qqnt::onebot11 {
 

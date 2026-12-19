@@ -1,18 +1,13 @@
-#include "session_lifecycle_fixture.hpp"
-#include "deepsuki/qqnt/session/bot_session.hpp"
-
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThread.h>
 #include <trantor/net/TcpClient.h>
 
-#include <array>
-#include <chrono>
-#include <future>
-#include <memory>
-#include <stdexcept>
-#include <string>
-#include <vector>
+#include "session_lifecycle_fixture.hpp"
+
+import std;
+import deepsuki.qqnt.session.bot_session;
 
 namespace {
 using namespace std::chrono_literals;

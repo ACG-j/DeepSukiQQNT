@@ -1,20 +1,15 @@
-#include "deepsuki/qqnt/management/config.hpp"
-
-#include "deepsuki/qqnt/onebot11/config.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
+module;
+#include <nlohmann/json.hpp>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
-
-#include <algorithm>
-#include <array>
-#include <filesystem>
-#include <fstream>
-#include <span>
-#include <sstream>
-#include <unordered_set>
 #ifdef _WIN32
 #include <windows.h>
 #endif
+
+module deepsuki.qqnt.management.config;
+import std;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.net.http;
 
 namespace deepsuki::qqnt::management {
 namespace {

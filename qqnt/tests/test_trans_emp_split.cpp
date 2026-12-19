@@ -1,16 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <vector>
-
-#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
+import std;
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.crypto.tea;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.wtlogin.trans_emp;
 
 using namespace deepsuki::qqnt;
 

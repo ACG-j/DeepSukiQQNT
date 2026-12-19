@@ -1,19 +1,21 @@
-#include "action_router.hpp"
+module;
+#include <atomic>
+#include <nlohmann/json.hpp>
 
-#include "action_account.hpp"
-#include "action_contacts.hpp"
-#include "action_files.hpp"
-#include "action_group.hpp"
-#include "action_history.hpp"
-#include "action_interactions.hpp"
-#include "action_media.hpp"
-#include "action_messages.hpp"
-#include "action_qzone.hpp"
-#include "action_response.hpp"
-#include "deepsuki/qqnt/onebot11/server.hpp"
-
-#include <exception>
-#include <utility>
+module deepsuki.qqnt.onebot11.action_router;
+import std;
+import deepsuki.qqnt.onebot11.action_account;
+import deepsuki.qqnt.onebot11.action_contacts;
+import deepsuki.qqnt.onebot11.action_files;
+import deepsuki.qqnt.onebot11.action_group;
+import deepsuki.qqnt.onebot11.action_history;
+import deepsuki.qqnt.onebot11.action_interactions;
+import deepsuki.qqnt.onebot11.action_media;
+import deepsuki.qqnt.onebot11.action_messages;
+import deepsuki.qqnt.onebot11.action_qzone;
+import deepsuki.qqnt.onebot11.action_response;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.runtime.bot_client;
 
 namespace deepsuki::qqnt::onebot11 {
 

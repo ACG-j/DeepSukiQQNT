@@ -1,16 +1,23 @@
-#include "action_interactions.hpp"
-
-#include "action_params.hpp"
-#include "deepsuki/qqnt/msf/sso_transport.hpp"
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-
+module;
 #include <cstdint>
-#include <utility>
+#include <nlohmann/json.hpp>
 
+module deepsuki.qqnt.onebot11.action_interactions;
+import std;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.onebot11.action_params;
+import deepsuki.qqnt.onebot11.action_response;
+import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.message_types;
-import deepsuki.qqnt.protocol.system_services;
-import deepsuki.qqnt.protocol.social_ops;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::onebot11 {
 

@@ -1,13 +1,15 @@
-#include "run_server.hpp"
+#include <atomic>
+#include <trantor/net/EventLoopThread.h>
+
 #include "options.hpp"
+#include "run_server.hpp"
 #include "session_startup.hpp"
 #include "management_listener.hpp"
 #include "console_events.hpp"
 #include "process_stop.hpp"
 #include "server_lifecycle.hpp"
 
-#include <trantor/net/EventLoopThread.h>
-#include "deepsuki/qqnt/logging/event_log.hpp"
+import deepsuki.qqnt.logging.event_log;
 
 namespace deepsuki::qqnt::cli::onebot {
 

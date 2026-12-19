@@ -1,4 +1,11 @@
-#include "sso_pending_requests.hpp"
+module;
+#include <trantor/net/EventLoop.h>
+
+module deepsuki.qqnt.msf.sso_pending_requests;
+import std;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.sign.qsign_client;
+import deepsuki.qqnt.codec.sso;
 
 namespace deepsuki::qqnt::msf::detail {
 

@@ -1,19 +1,13 @@
-// GCC -O0: include <atomic> before module imports to avoid duplicate memory_order operators.
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
-
-#include "deepsuki/qqnt/msf/sso_transport.hpp"
-
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThread.h>
 
-#include <array>
-#include <chrono>
-#include <future>
-#include <memory>
-#include <utility>
-
 #include "mock_msf_runtime_server.hpp"
+
+import std;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.msf.sso_transport;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

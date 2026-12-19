@@ -1,8 +1,12 @@
-#include "deepsuki/qqnt/sign/qsign_client.hpp"
-#include "qsign_protocol.hpp"
-
+module;
+#include <atomic>
+#include <nlohmann/json.hpp>
 #include <trantor/net/EventLoop.h>
-#include <future>
+
+module deepsuki.qqnt.sign.qsign_client;
+import std;
+import deepsuki.qqnt.sign.qsign_http;
+import deepsuki.qqnt.sign.qsign_protocol;
 
 namespace deepsuki::qqnt::sign {
 using detail::adaptChannelResponse;

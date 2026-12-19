@@ -1,18 +1,12 @@
-#include "deepsuki/qqnt/session/ticket_import.hpp"
-
-#include <openssl/crypto.h>
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
+module deepsuki.qqnt.session.ticket_import;
+import std;
+import deepsuki.qqnt.codec.tlv;
+import deepsuki.qqnt.crypto.tea;
+import deepsuki.qqnt.session.credential_store;
+import deepsuki.qqnt.session.session_secret;
+import deepsuki.qqnt.wtlogin.login_reply;
 
 namespace deepsuki::qqnt::session {
-namespace {
-struct SensitiveVector {
-    std::vector<std::uint8_t> bytes;
-    ~SensitiveVector() {
-        if (!bytes.empty()) OPENSSL_cleanse(bytes.data(), bytes.size());
-    }
-};
-}
 
 std::expected<void, TicketImportError>
 importLogin09Tickets(const wtlogin::Login09ReplyView& response, CredentialStore& store) {
@@ -57,10 +51,11 @@ importLogin09Tickets(const wtlogin::Login09ReplyView& response, CredentialStore&
     }
     if (!foundBundle) return importLogin09Tickets(response, store);
     if (hasDirectTickets) return std::unexpected(TicketImportError::AmbiguousTicket);
-    SensitiveVector plain{crypto::teaDecrypt(bundle, tgtgtKey)};
-    if (plain.bytes.empty()) return std::unexpected(TicketImportError::MalformedBundle);
-    auto parsed = codec::parseTlvList(plain.bytes);
-    if (!parsed || parsed->consumed != plain.bytes.size()) {
+    auto plain = crypto::teaDecrypt(bundle, tgtgtKey);
+    detail::ScopedBytesCleanse guard{plain};
+    if (plain.empty()) return std::unexpected(TicketImportError::MalformedBundle);
+    auto parsed = codec::parseTlvList(plain);
+    if (!parsed || parsed->consumed != plain.size()) {
         return std::unexpected(TicketImportError::MalformedBundle);
     }
     wtlogin::Login09ReplyView nested;

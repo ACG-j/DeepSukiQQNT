@@ -1,10 +1,11 @@
-#include "contact_directory.hpp"
-#include "sso_dispatch.hpp"
-
-#include <iterator>
-#include <utility>
-
+module deepsuki.qqnt.runtime.contact_directory;
+import std;
 import deepsuki.qqnt.protocol.contact_services;
+import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.sso_dispatch;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.session.session_identity;
 
 namespace deepsuki::qqnt::runtime::detail {
 
@@ -35,7 +36,7 @@ void ContactDirectory::fetchFriends(
     fetchFriendPage({std::move(callback), {}, {}}, {});
 }
 
-void ContactDirectory::fetchFriendPage(FriendPages pages, std::vector<uint8_t> cookie) {
+void ContactDirectory::fetchFriendPage(FriendPages pages, std::vector<std::uint8_t> cookie) {
     if (stop_.stop_requested()) return;
     dispatchTypedSso(
         session,
@@ -77,7 +78,7 @@ void ContactDirectory::fetchGroups(
         session,
         "OidbSvcTrpcTcp.0xfe5_2",
         protocol::buildFetchGroupsOidb(),
-        [weak = weak_from_this()](std::span<const uint8_t> data)
+        [weak = weak_from_this()](std::span<const std::uint8_t> data)
             -> std::expected<std::vector<protocol::BotGroup>, std::string> {
             auto parsed = protocol::parseFetchGroupsOidb(data);
             if (parsed.has_value()) {
@@ -91,14 +92,14 @@ void ContactDirectory::fetchGroups(
 }
 
 struct ContactDirectory::MemberPages {
-    uint64_t groupUin;
+    std::uint64_t groupUin;
     std::function<void(std::expected<std::vector<protocol::BotGroupMember>, std::string>)> callback;
     std::vector<protocol::BotGroupMember> members;
     int count{0};
 };
 
 void ContactDirectory::fetchGroupMembers(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     bool forceRefresh,
     std::function<void(std::expected<std::vector<protocol::BotGroupMember>, std::string>)> callback) {
     if (!forceRefresh && contacts.hasGroupMembers(groupUin)) {
@@ -110,7 +111,7 @@ void ContactDirectory::fetchGroupMembers(
     fetchMemberPage({groupUin, std::move(callback), {}}, {});
 }
 
-void ContactDirectory::fetchMemberPage(MemberPages pages, std::vector<uint8_t> cookie) {
+void ContactDirectory::fetchMemberPage(MemberPages pages, std::vector<std::uint8_t> cookie) {
     if (stop_.stop_requested()) return;
     auto payload = protocol::buildFetchGroupMembersOidb(pages.groupUin, cookie);
     dispatchTypedSso(
@@ -139,13 +140,13 @@ void ContactDirectory::fetchMemberPage(MemberPages pages, std::vector<uint8_t> c
 }
 
 void ContactDirectory::fetchStranger(
-    uint64_t userUin,
+    std::uint64_t userUin,
     std::function<void(std::expected<protocol::BotStranger, std::string>)> callback) {
     dispatchTypedSso(
         session,
         "OidbSvcTrpcTcp.0xfe1_2",
         protocol::buildFetchStrangerByUinOidb(userUin),
-        [weak = weak_from_this()](std::span<const uint8_t> data)
+        [weak = weak_from_this()](std::span<const std::uint8_t> data)
             -> std::expected<protocol::BotStranger, std::string> {
             auto res = protocol::parseFetchStrangerOidb(data);
             if (res.has_value()) {
@@ -171,7 +172,7 @@ void ContactDirectory::loadSelfProfile(std::function<void(std::string nickname)>
         if (callback) callback({});
         return;
     }
-    const uint64_t uin = session->uin();
+    const std::uint64_t uin = session->uin();
     std::weak_ptr<session::BotSession> weakSession = session;
     fetchStranger(uin, [weakSession, callback = std::move(callback)](auto res) {
         std::string nick;

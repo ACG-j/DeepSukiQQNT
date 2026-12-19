@@ -1,13 +1,17 @@
-#include "session_requests.hpp"
-
-#include "deepsuki/qqnt/net/http.hpp"
-
-#include "session_secret.hpp"
+module;
 #include <trantor/net/EventLoop.h>
 
-import deepsuki.qqnt.protocol.highway_session;
+module deepsuki.qqnt.session.session_requests;
+import std;
+import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.highway.frame;
 import deepsuki.qqnt.highway.uploader;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.protocol.highway_session;
+import deepsuki.qqnt.session.bot_session_types;
+import deepsuki.qqnt.session.qr_login_state;
+import deepsuki.qqnt.session.session_secret;
 
 namespace deepsuki::qqnt::session::detail {
 
@@ -60,7 +64,7 @@ void SessionRequests::sendHighwaySessionRequest(msf::SsoResponseCallback cb) {
     (void)tp->sendRequest(std::move(opts), std::move(cb));
 }
 
-void SessionRequests::uploadHighway(BotSession::HighwayUploadRequest request,
+void SessionRequests::uploadHighway(HighwayUploadRequest request,
     std::function<void(std::expected<void, std::string>)> callback) {
     if (state.publishedState() != QrLoginState::Online ||
         !state.store().hasCredentials()) {

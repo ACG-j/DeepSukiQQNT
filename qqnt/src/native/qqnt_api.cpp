@@ -1,19 +1,20 @@
 #include "deepsuki/qqnt/native/qqnt_api.h"
 
-#include "deepsuki/qqnt/milky/server.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
-#include "deepsuki/qqnt/onebot11/server.hpp"
-#include "deepsuki/qqnt/platform/profile.hpp"
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-#include "deepsuki/qqnt/session/bot_session.hpp"
-
 #include <nlohmann/json.hpp>
 #include <trantor/net/EventLoopThread.h>
 
-#include <future>
-#include <memory>
-#include <mutex>
-#include <string>
+import std;
+import deepsuki.qqnt.milky.server;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.server;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.bot_client_callbacks;
+import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.session.qr_login_state;
 
 struct ds_qqnt_instance {
     std::unique_ptr<trantor::EventLoopThread> loopThread;

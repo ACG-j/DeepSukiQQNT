@@ -1,9 +1,10 @@
-#include "session_registration.hpp"
-#include "session_channel.hpp"
-#include "session_connection.hpp"
-#include "session_heartbeat.hpp"
-
+module deepsuki.qqnt.session.session_registration;
+import std;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.session.qr_login_state;
 
 namespace deepsuki::qqnt::session::detail {
 

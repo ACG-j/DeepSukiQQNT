@@ -1,20 +1,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <span>
-
-#include "deepsuki/qqnt/crypto/secp192k1.hpp"
-#include "deepsuki/qqnt/session/session_store.hpp"
-
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "deepsuki/qqnt/codec/tlv.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
-
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.codec.tlv;
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.crypto.secp192k1;
+import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.session.session_identity;
+import deepsuki.qqnt.wtlogin.login_reply;
 
 using namespace deepsuki::qqnt;
 

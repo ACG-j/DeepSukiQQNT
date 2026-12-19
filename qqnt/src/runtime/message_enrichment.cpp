@@ -1,4 +1,9 @@
-#include "message_enrichment.hpp"
+module deepsuki.qqnt.runtime.message_enrichment;
+import std;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.push_events;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.message_id_store;
 
 namespace deepsuki::qqnt::runtime::detail {
 
@@ -47,7 +52,7 @@ void enrichEvent(ContactCache& contacts, MessageIdStore& messageStore, protocol:
         if (fr->toUin == 0) {
             fr->toUin = contacts.resolveUin(fr->toUid);
         }
-        const uint64_t peer = fr->fromUin != 0 ? fr->fromUin : fr->toUin;
+        const std::uint64_t peer = fr->fromUin != 0 ? fr->fromUin : fr->toUin;
         messageStore.markRecalled(protocol::ChatType::Private, peer, fr->sequence);
     } else if (auto* gr = std::get_if<protocol::GroupRecallNotice>(&ev)) {
         if (gr->operatorUin == 0) {

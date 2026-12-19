@@ -1,8 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
 
-#include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-
-#include <string>
+import std;
+import deepsuki.qqnt.onebot11.cq_codec;
+import deepsuki.qqnt.protocol.message_types;
 
 using namespace deepsuki::qqnt;
 

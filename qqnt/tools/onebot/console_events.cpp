@@ -1,16 +1,22 @@
-#include "console_events.hpp"
-#include "qr_output.hpp"
-#include "options.hpp"
-#include "process_stop.hpp"
-#include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <optional>
 #include <utility>
-#include "deepsuki/qqnt/logging/console_logger.hpp"
-#include "deepsuki/qqnt/logging/event_log.hpp"
-#include "deepsuki/qqnt/util/qr_code.hpp"
+#include <variant>
+
+#include "options.hpp"
+#include "console_events.hpp"
+#include "qr_output.hpp"
+#include "process_stop.hpp"
+
+import deepsuki.qqnt.logging.console_logger;
+import deepsuki.qqnt.logging.event_log;
+import deepsuki.qqnt.util.qr_code;
+import deepsuki.qqnt.onebot11.cq_codec;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.push_events;
+import deepsuki.qqnt.session.qr_login_state;
 
 namespace deepsuki::qqnt::cli::onebot {
 

@@ -1,17 +1,19 @@
-#include "management_listener.hpp"
-#include "options.hpp"
-#include "deepsuki/qqnt/management/config.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
-
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+
+#include "options.hpp"
+#include "management_listener.hpp"
+
 #include "deepsuki/qqnt/version.hpp"
-#include "deepsuki/qqnt/logging/console_logger.hpp"
-#include "deepsuki/qqnt/logging/event_log.hpp"
+
+import deepsuki.qqnt.management.config;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.logging.console_logger;
+import deepsuki.qqnt.logging.event_log;
 
 namespace deepsuki::qqnt::cli::onebot {
 

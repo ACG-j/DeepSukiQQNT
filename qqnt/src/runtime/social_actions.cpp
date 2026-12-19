@@ -1,14 +1,13 @@
-#include <span>
-
-#include "social_actions.hpp"
-
-#include "contact_directory.hpp"
-#include "sso_dispatch.hpp"
-
-#include <utility>
-
-import deepsuki.qqnt.protocol.social_ops;
+module deepsuki.qqnt.runtime.social_actions;
+import std;
 import deepsuki.qqnt.protocol.contact_services;
+import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.contact_directory;
+import deepsuki.qqnt.runtime.sso_dispatch;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::runtime::detail {
 namespace {
@@ -18,7 +17,7 @@ namespace {
 template <typename BuildPayload, typename Parser>
 void dispatchForFriend(
     const std::shared_ptr<ContactDirectory>& contactDirectory,
-    uint64_t userUin,
+    std::uint64_t userUin,
     const char* unresolvedErrorPrefix,
     const char* command,
     BuildPayload buildPayload,
@@ -61,13 +60,13 @@ SocialActions::SocialActions(std::shared_ptr<ContactDirectory> directory)
 void SocialActions::fetchFriendRequests(
     std::function<void(std::expected<std::vector<protocol::BotFriendRequest>, std::string>)> callback) {
     const std::string selfUid = directory_->session ? directory_->session->uid() : std::string{};
-    const uint64_t selfUin = directory_->session ? directory_->session->uin() : 0;
+    const std::uint64_t selfUin = directory_->session ? directory_->session->uin() : 0;
     std::weak_ptr<ContactDirectory> weakDirectory = directory_;
     dispatchTypedSso(
         directory_->session,
         "OidbSvcTrpcTcp.0x5cf_11",
         protocol::buildFetchFriendRequestsOidb(selfUid),
-        [weakDirectory, selfUid, selfUin](std::span<const uint8_t> data)
+        [weakDirectory, selfUid, selfUin](std::span<const std::uint8_t> data)
             -> std::expected<std::vector<protocol::BotFriendRequest>, std::string> {
             auto res = protocol::parseFetchFriendRequestsOidb(data);
             if (res.has_value()) {
@@ -120,8 +119,8 @@ void SocialActions::fetchClientKey(
 }
 
 void SocialActions::sendNudge(
-    uint64_t peerUin,
-    uint64_t targetUin,
+    std::uint64_t peerUin,
+    std::uint64_t targetUin,
     bool isGroup,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchTypedSso(
@@ -133,7 +132,7 @@ void SocialActions::sendNudge(
 }
 
 void SocialActions::deleteFriend(
-    uint64_t userUin,
+    std::uint64_t userUin,
     bool block,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchForFriend(
@@ -163,8 +162,8 @@ void SocialActions::setFriendRequest(
 }
 
 void SocialActions::sendFriendLike(
-    uint64_t userUin,
-    uint32_t count,
+    std::uint64_t userUin,
+    std::uint32_t count,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchForFriend(
         directory_, userUin, "Cannot resolve UID for user ",
@@ -193,8 +192,8 @@ void SocialActions::recallNudge(
 }
 
 void SocialActions::setGroupReaction(
-    uint64_t groupUin,
-    uint64_t sequence,
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
     std::string code,
     bool isAdd,
     std::function<void(std::expected<void, std::string>)> callback) {
@@ -207,7 +206,7 @@ void SocialActions::setGroupReaction(
 }
 
 void SocialActions::setPinGroup(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     bool isPin,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchTypedSso(
@@ -219,7 +218,7 @@ void SocialActions::setPinGroup(
 }
 
 void SocialActions::setPinFriend(
-    uint64_t userUin,
+    std::uint64_t userUin,
     bool isPin,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchForFriend(

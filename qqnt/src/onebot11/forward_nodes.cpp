@@ -1,9 +1,10 @@
-#include "forward_nodes.hpp"
+module;
+#include <nlohmann/json.hpp>
 
-#include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-
-#include <charconv>
-#include <limits>
+module deepsuki.qqnt.onebot11.forward_nodes;
+import std;
+import deepsuki.qqnt.onebot11.cq_codec;
+import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::onebot11 {
 namespace {

@@ -1,18 +1,22 @@
-#include "deepsuki/qqnt/session/bot_session.hpp"
-
-#include "session_lifecycle.hpp"
-#include "session_connection.hpp"
-#include "session_channel.hpp"
-#include "session_heartbeat.hpp"
-#include "session_registration.hpp"
-#include "session_qr_login.hpp"
-#include "session_requests.hpp"
-
+module;
 #include <openssl/crypto.h>
 #include <trantor/net/EventLoop.h>
 
-#include <algorithm>
-#include <future>
+module deepsuki.qqnt.session.bot_session;
+import std;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.session.session_identity;
+import deepsuki.qqnt.session.session_channel;
+import deepsuki.qqnt.session.session_connection;
+import deepsuki.qqnt.session.session_epoch;
+import deepsuki.qqnt.session.session_heartbeat;
+import deepsuki.qqnt.session.session_lifecycle;
+import deepsuki.qqnt.session.session_qr_login;
+import deepsuki.qqnt.session.session_registration;
+import deepsuki.qqnt.session.session_requests;
+import deepsuki.qqnt.session.session_state;
+import deepsuki.qqnt.session.session_transport;
 
 namespace deepsuki::qqnt::session {
 

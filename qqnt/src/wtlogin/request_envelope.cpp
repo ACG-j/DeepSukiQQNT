@@ -1,7 +1,13 @@
+module;
 #include <openssl/crypto.h>
 
-#include "request_envelope.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
+module deepsuki.qqnt.wtlogin.request_envelope;
+import std;
+import deepsuki.qqnt.crypto.secp192k1;
+import deepsuki.qqnt.crypto.tea;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.wtlogin.qr_attempt;
 
 namespace deepsuki::qqnt::wtlogin::detail {
 

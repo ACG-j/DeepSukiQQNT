@@ -16,6 +16,14 @@ import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.highway.frame;
 import deepsuki.qqnt.highway.uploader;
 import deepsuki.qqnt.msf.msf_client;
+import deepsuki.qqnt.msf.sso_transport;
+import deepsuki.qqnt.sign.qsign_client;
+import deepsuki.qqnt.wtlogin.trans_emp;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.server;
+import deepsuki.qqnt.milky.server;
 import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.push_events;
@@ -47,6 +55,14 @@ static_assert(std::same_as<decltype(qq::logging::console()), qq::logging::Consol
 static_assert(std::same_as<decltype(qq::util::QrCode::encodeText("fixture")),
                            std::expected<qq::util::QrCode, std::string>>);
 static_assert(qq::detail::saturatingU32(0x100000000ULL) == 0xffffffffU);
+
+static_assert(std::default_initializable<qq::msf::SsoTransportConfig>);
+static_assert(std::default_initializable<qq::sign::SecurityChannelBatch>);
+static_assert(!std::copy_constructible<qq::wtlogin::QrPollResult::Confirmation>);
+static_assert(!std::copy_constructible<qq::session::BotSession>);
+static_assert(std::constructible_from<qq::runtime::BotClient, std::shared_ptr<qq::session::BotSession>>);
+static_assert(std::default_initializable<qq::onebot11::OneBot11Config>);
+static_assert(std::default_initializable<qq::milky::MilkyConfig>);
 
 using Bytes = std::vector<std::uint8_t>;
 static_assert(std::same_as<decltype(qq::crypto::md5({})), std::array<std::uint8_t, 16>>);

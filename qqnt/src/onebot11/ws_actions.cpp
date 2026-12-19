@@ -1,9 +1,12 @@
-#include "ws_actions.hpp"
-#include "action_response.hpp"
-#include "action_router.hpp"
+module;
+#include <trantor/net/TcpConnection.h>
+#include <nlohmann/json.hpp>
 
-#include <optional>
-#include <utility>
+module deepsuki.qqnt.onebot11.ws_actions;
+import std;
+import deepsuki.qqnt.net.websocket;
+import deepsuki.qqnt.onebot11.action_response;
+import deepsuki.qqnt.onebot11.action_router;
 
 namespace deepsuki::qqnt::onebot11 {
 

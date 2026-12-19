@@ -1,25 +1,32 @@
-#include "session_qr_login.hpp"
-#include "session_channel.hpp"
-#include "session_registration.hpp"
+module;
+#include <openssl/crypto.h>
+#include <trantor/net/EventLoop.h>
 
-#include "session_secret.hpp"
-#include <algorithm>
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
+module deepsuki.qqnt.session.session_qr_login;
+import std;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.wtlogin.login_reply;
+import deepsuki.qqnt.wtlogin.trans_emp;
+import deepsuki.qqnt.session.bot_session_types;
+import deepsuki.qqnt.session.qr_login_flow;
+import deepsuki.qqnt.session.session_channel;
+import deepsuki.qqnt.session.session_epoch;
+import deepsuki.qqnt.session.session_registration;
+import deepsuki.qqnt.session.session_secret;
+import deepsuki.qqnt.session.session_state;
+import deepsuki.qqnt.session.session_transport;
 
 namespace deepsuki::qqnt::session::detail {
 
-struct SessionQrLogin::SensitiveAttempt {
-    wtlogin::TransEmp31Request req;
-    std::vector<std::uint8_t> qrSessionSig;
-
-    ~SensitiveAttempt() {
-        cleanseBytes(req.packet);
-        OPENSSL_cleanse(req.shareKey.data(), req.shareKey.size());
-        OPENSSL_cleanse(req.clientPrivate.data(), req.clientPrivate.size());
-        OPENSSL_cleanse(req.randomKey.data(), req.randomKey.size());
-        cleanseBytes(qrSessionSig);
-    }
-};
+SessionQrLogin::SensitiveAttempt::~SensitiveAttempt() {
+    cleanseBytes(req.packet);
+    OPENSSL_cleanse(req.shareKey.data(), req.shareKey.size());
+    OPENSSL_cleanse(req.clientPrivate.data(), req.clientPrivate.size());
+    OPENSSL_cleanse(req.randomKey.data(), req.randomKey.size());
+    cleanseBytes(qrSessionSig);
+}
 
 SessionQrLogin::SessionQrLogin(trantor::EventLoop* loop, const BotSessionConfig& config,
     BotSessionCallbacks& callbacks, const SessionEpoch& epoch, SessionState& state,
@@ -328,10 +335,7 @@ void SessionQrLogin::exchangeTickets(std::uint64_t gen, const wtlogin::QrPollRes
         std::move(opts),
         [weak, gen, confirmedUin, tgtgtKey](
             std::expected<codec::SsoResponse, msf::SsoError> resp) mutable {
-            struct KeyGuard {
-                std::array<std::uint8_t, 16>& k;
-                ~KeyGuard() { OPENSSL_cleanse(k.data(), k.size()); }
-            } guard{tgtgtKey};
+            ScopedKeyCleanse guard{tgtgtKey};
 
             auto self = weak.lock();
             if (!self || gen != self->epoch.current() || !self->attempt) return;
@@ -353,10 +357,7 @@ void SessionQrLogin::exchangeTickets(std::uint64_t gen, const wtlogin::QrPollRes
                 self->failLogin(-1, plain.error(), true);
                 return;
             }
-            struct PlainGuard {
-                std::vector<std::uint8_t>& buf;
-                ~PlainGuard() { cleanseBytes(buf); }
-            } plainGuard{*plain};
+            ScopedBytesCleanse plainGuard{*plain};
 
             auto parsed = wtlogin::parseLogin09Payload(*plain);
             if (!parsed) {

@@ -1,12 +1,36 @@
-#include "api_router.hpp"
-#include "protocol_adapter.hpp"
+module;
+#include <atomic>
+#include <nlohmann/json.hpp>
 
-#include <algorithm>
-#include <utility>
-
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
+module deepsuki.qqnt.milky.api_router;
+import std;
+import deepsuki.qqnt.milky.protocol_adapter;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.protocol.contact_types;
 
 namespace deepsuki::qqnt::milky::detail {
+
+ApiContext::ApiContext(std::shared_ptr<runtime::BotClient> bot) : client(std::move(bot)) {}
+
+bool ApiContext::start() { return !running_.exchange(true); }
+
+bool ApiContext::stop() {
+    if (!running_.exchange(false)) return false;
+    ++historyEpoch_;
+    return true;
+}
+
+bool ApiContext::running() const noexcept { return running_.load(); }
+
+HistoryRequest::HistoryRequest(const std::shared_ptr<ApiContext>& context)
+    : context_(context), epoch_(context->historyEpoch_.load()) {}
+
+std::shared_ptr<ApiContext> HistoryRequest::lock() const {
+    auto context = context_.lock();
+    if (!context || !context->running() || context->historyEpoch_.load() != epoch_) return {};
+    return context;
+}
 
 void dispatchApi(
     const std::shared_ptr<ApiContext>& context,
@@ -78,18 +102,13 @@ void dispatchApi(
             reply(milkyErr(-400, "Only 'group' history with valid 'peer_id' is supported without start_message_seq"));
             return;
         }
-        auto active = [weak = std::weak_ptr<ApiContext>(context), epoch = context->historyEpoch.load()]() {
-            auto self = weak.lock();
-            if (!self || !self->running.load() || self->historyEpoch.load() != epoch)
-                return std::shared_ptr<ApiContext>{};
-            return self;
-        };
-        auto fetchWithEnd = [active, peerId, limit, reply](uint64_t endSeq) {
-            auto self = active();
+        const HistoryRequest request(context);
+        auto fetchWithEnd = [request, peerId, limit, reply](uint64_t endSeq) {
+            auto self = request.lock();
             if (!self) return;
             const uint64_t startSeq = (endSeq >= limit) ? (endSeq - limit + 1) : 1;
-            self->client->getGroupHistory(peerId, startSeq, endSeq, [active, reply](auto res) {
-                if (!active()) return;
+            self->client->getGroupHistory(peerId, startSeq, endSeq, [request, reply](auto res) {
+                if (!request.lock()) return;
                 if (!res.has_value()) { reply(milkyErr(-500, res.error())); return; }
                 nlohmann::json arr = nlohmann::json::array();
                 uint64_t minSeq = UINT64_MAX;
@@ -107,8 +126,8 @@ void dispatchApi(
         if (req.contains("start_message_seq") && !req.at("start_message_seq").is_null()) {
             fetchWithEnd(jU64(req, "start_message_seq"));
         } else {
-            client->fetchGroupExtra(peerId, [active, fetchWithEnd, reply](auto res) {
-                if (!active()) return;
+            client->fetchGroupExtra(peerId, [request, fetchWithEnd, reply](auto res) {
+                if (!request.lock()) return;
                 if (!res.has_value()) { reply(milkyErr(-500, res.error())); return; }
                 fetchWithEnd(res->latestMessageSeq);
             });

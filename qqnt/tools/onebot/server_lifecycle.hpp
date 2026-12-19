@@ -1,15 +1,14 @@
 #pragma once
 
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
+
 #include <cstdint>
 #include <memory>
 #include <vector>
 
-namespace trantor { class EventLoop; }
-namespace deepsuki::qqnt {
-namespace onebot11 { class OneBot11Server; }
-namespace session { class BotSession; }
-namespace runtime { class BotClient; }
-}
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.onebot11.server;
 
 namespace deepsuki::qqnt::cli::onebot {
 

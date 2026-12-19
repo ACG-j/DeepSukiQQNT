@@ -46,6 +46,9 @@ add_library(deepsuki_qqnt STATIC
     src/msf/sso_transport.cpp
     src/msf/sso_frame_codec.cpp
     src/msf/sso_pending_requests.cpp
+    src/session/session_secret.cpp
+    src/session/session_import.cpp
+    src/session/keystore_replace.cpp
     src/session/credential_store.cpp
     src/session/session_store.cpp
     src/session/keystore_file.cpp
@@ -97,6 +100,10 @@ add_library(deepsuki_qqnt STATIC
     src/management/config.cpp
     src/logging/event_log.cpp
     src/logging/console_logger.cpp
+    src/runtime/sso_dispatch.cpp
+    src/runtime/outbound_image.cpp
+    src/runtime/forward_sources.cpp
+    src/runtime/forward_images.cpp
     src/runtime/bot_client.cpp
     src/runtime/client_events.cpp
     src/runtime/contact_cache.cpp
@@ -110,6 +117,8 @@ add_library(deepsuki_qqnt STATIC
     src/runtime/social_actions.cpp
     src/runtime/media_pipeline.cpp
     src/runtime/media_upload.cpp
+    src/onebot11/message_payload.cpp
+    src/onebot11/cq_segment_parser.cpp
     src/onebot11/cq_codec.cpp
     src/onebot11/forward_nodes.cpp
     src/onebot11/config.cpp
@@ -146,6 +155,91 @@ add_library(DeepSuki::QQNT ALIAS deepsuki_qqnt)
 target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
     BASE_DIRS src include
     FILES src/qqnt.cppm
+          include/deepsuki/qqnt/management/config.cppm
+          include/deepsuki/qqnt/milky/server.cppm
+          include/deepsuki/qqnt/msf/sso_transport.cppm
+          include/deepsuki/qqnt/msf/sso_types.cppm
+          include/deepsuki/qqnt/onebot11/config.cppm
+          include/deepsuki/qqnt/onebot11/cq_codec.cppm
+          include/deepsuki/qqnt/onebot11/server.cppm
+          include/deepsuki/qqnt/runtime/bot_client.cppm
+          include/deepsuki/qqnt/runtime/bot_client_callbacks.cppm
+          include/deepsuki/qqnt/runtime/contact_cache.cppm
+          include/deepsuki/qqnt/runtime/media_pipeline.cppm
+          include/deepsuki/qqnt/runtime/message_id_store.cppm
+          include/deepsuki/qqnt/runtime/outbound_types.cppm
+          include/deepsuki/qqnt/session/bot_session.cppm
+          include/deepsuki/qqnt/session/bot_session_types.cppm
+          include/deepsuki/qqnt/session/credential_store.cppm
+          include/deepsuki/qqnt/session/keystore_file.cppm
+          include/deepsuki/qqnt/session/qr_login_flow.cppm
+          include/deepsuki/qqnt/session/qr_login_state.cppm
+          include/deepsuki/qqnt/session/session_identity.cppm
+          include/deepsuki/qqnt/session/session_import.cppm
+          include/deepsuki/qqnt/session/session_store.cppm
+          include/deepsuki/qqnt/session/ticket_import.cppm
+          include/deepsuki/qqnt/sign/qsign_client.cppm
+          include/deepsuki/qqnt/sign/qsign_types.cppm
+          include/deepsuki/qqnt/sign/whitelist.cppm
+          include/deepsuki/qqnt/wtlogin/login_reply.cppm
+          include/deepsuki/qqnt/wtlogin/nt_login.cppm
+          include/deepsuki/qqnt/wtlogin/qr_attempt.cppm
+          include/deepsuki/qqnt/wtlogin/trans_emp.cppm
+          src/milky/api_router.cppm
+          src/milky/protocol_adapter.cppm
+          src/msf/sso_frame_codec.cppm
+          src/msf/sso_pending_requests.cppm
+          src/onebot11/action_account.cppm
+          src/onebot11/action_contacts.cppm
+          src/onebot11/action_files.cppm
+          src/onebot11/action_group.cppm
+          src/onebot11/action_history.cppm
+          src/onebot11/action_interactions.cppm
+          src/onebot11/action_media.cppm
+          src/onebot11/action_messages.cppm
+          src/onebot11/action_params.cppm
+          src/onebot11/action_qzone.cppm
+          src/onebot11/action_response.cppm
+          src/onebot11/action_router.cppm
+          src/onebot11/cq_segment_parser.cppm
+          src/onebot11/event_subscription.cppm
+          src/onebot11/forward_nodes.cppm
+          src/onebot11/forward_server.cppm
+          src/onebot11/message_payload.cppm
+          src/onebot11/meta_events.cppm
+          src/onebot11/reverse_ws.cppm
+          src/onebot11/server_lifetime.cppm
+          src/onebot11/webhook_sender.cppm
+          src/onebot11/ws_actions.cppm
+          src/runtime/client_events.cppm
+          src/runtime/contact_directory.cppm
+          src/runtime/forward_images.cppm
+          src/runtime/forward_sources.cppm
+          src/runtime/group_actions.cppm
+          src/runtime/media_access.cppm
+          src/runtime/media_upload.cppm
+          src/runtime/message_enrichment.cppm
+          src/runtime/message_history.cppm
+          src/runtime/message_sender.cppm
+          src/runtime/outbound_image.cppm
+          src/runtime/social_actions.cppm
+          src/runtime/sso_dispatch.cppm
+          src/session/keystore_replace.cppm
+          src/session/session_channel.cppm
+          src/session/session_connection.cppm
+          src/session/session_epoch.cppm
+          src/session/session_heartbeat.cppm
+          src/session/session_lifecycle.cppm
+          src/session/session_qr_login.cppm
+          src/session/session_registration.cppm
+          src/session/session_requests.cppm
+          src/session/session_secret.cppm
+          src/session/session_state.cppm
+          src/session/session_transport.cppm
+          src/sign/qsign_http.cppm
+          src/sign/qsign_protocol.cppm
+          src/wtlogin/request_envelope.cppm
+          src/wtlogin/sensitive_vector.cppm
           src/msf/address_policy.cppm
           src/highway/upload_budget.cppm
           include/deepsuki/qqnt/msf/msf_client.cppm

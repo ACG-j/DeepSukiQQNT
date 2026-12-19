@@ -1,12 +1,13 @@
-#include "message_history.hpp"
-
-#include "contact_directory.hpp"
-#include "message_enrichment.hpp"
-#include "sso_dispatch.hpp"
-
-#include <utility>
-
+module deepsuki.qqnt.runtime.message_history;
+import std;
 import deepsuki.qqnt.protocol.message_codec;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.contact_directory;
+import deepsuki.qqnt.runtime.message_enrichment;
+import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.runtime.sso_dispatch;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::runtime::detail {
 
@@ -14,7 +15,7 @@ MessageHistory::MessageHistory(std::shared_ptr<ContactDirectory> directory, std:
     : directory_(std::move(directory)), store_(std::move(store)) {}
 
 void MessageHistory::recallMessageById(
-    int64_t messageId,
+    std::int64_t messageId,
     std::function<void(std::expected<void, std::string>)> callback) {
     auto rec = store_->findById(messageId);
     if (!rec.has_value()) {
@@ -39,29 +40,29 @@ void MessageHistory::recallMessageById(
         rec->peerUin,
         rec->sequence,
         rec->random,
-        static_cast<uint32_t>(rec->timestamp),
+        static_cast<std::uint32_t>(rec->timestamp),
         rec->clientSequence,
         std::move(done));
 }
 
 void MessageHistory::recallGroupMessage(
-    uint64_t groupUin,
-    uint64_t sequence,
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchTypedSso(
         directory_->session,
         "trpc.msg.msg_svc.MsgService.SsoGroupRecallMsg",
         protocol::buildGroupRecallMsgRequest(groupUin, sequence),
-        [](std::span<const uint8_t>) -> std::expected<void, std::string> { return {}; },
+        [](std::span<const std::uint8_t>) -> std::expected<void, std::string> { return {}; },
         std::move(callback));
 }
 
 void MessageHistory::recallPrivateMessage(
-    uint64_t userUin,
-    uint64_t sequence,
-    uint32_t random,
-    uint32_t timestamp,
-    uint64_t clientSequence,
+    std::uint64_t userUin,
+    std::uint64_t sequence,
+    std::uint32_t random,
+    std::uint32_t timestamp,
+    std::uint64_t clientSequence,
     std::function<void(std::expected<void, std::string>)> callback) {
     std::string uid = directory_->contacts.resolveUid(userUin);
     if (uid.empty()) {
@@ -76,14 +77,14 @@ void MessageHistory::recallPrivateMessage(
         directory_->session,
         "trpc.msg.msg_svc.MsgService.SsoC2CRecallMsg",
         protocol::buildC2CRecallMsgRequest(uid, sequence, random, timestamp, clientSequence),
-        [](std::span<const uint8_t>) -> std::expected<void, std::string> { return {}; },
+        [](std::span<const std::uint8_t>) -> std::expected<void, std::string> { return {}; },
         std::move(callback));
 }
 
 void MessageHistory::setEssenceMessage(
-    uint64_t groupUin,
-    uint64_t sequence,
-    uint32_t random,
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
+    std::uint32_t random,
     bool enable,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchTypedSso(
@@ -94,14 +95,14 @@ void MessageHistory::setEssenceMessage(
         std::move(callback));
 }
 
-void MessageHistory::fetch(std::string command, std::vector<uint8_t> payload, Parser parser,
+void MessageHistory::fetch(std::string command, std::vector<std::uint8_t> payload, Parser parser,
                            std::function<void(Result)> callback) {
     const auto& session = directory_->session;
-    const uint64_t selfUin = session ? session->uin() : 0;
+    const std::uint64_t selfUin = session ? session->uin() : 0;
     dispatchTypedSso(
         session, std::move(command), std::move(payload),
         [selfUin, parser, weakDirectory = std::weak_ptr{directory_}, weakStore = std::weak_ptr{store_}](
-            std::span<const uint8_t> data) {
+            std::span<const std::uint8_t> data) {
             auto result = parser(data, selfUin);
             auto directory = weakDirectory.lock();
             auto store = weakStore.lock();
@@ -117,9 +118,9 @@ void MessageHistory::fetch(std::string command, std::vector<uint8_t> payload, Pa
 }
 
 void MessageHistory::getGroupHistory(
-    uint64_t groupUin,
-    uint64_t startSequence,
-    uint64_t endSequence,
+    std::uint64_t groupUin,
+    std::uint64_t startSequence,
+    std::uint64_t endSequence,
     std::function<void(std::expected<std::vector<protocol::BotMessage>, std::string>)> callback) {
     fetch(
         "trpc.msg.register_proxy.RegisterProxy.SsoGetGroupMsg",
@@ -129,9 +130,9 @@ void MessageHistory::getGroupHistory(
 }
 
 void MessageHistory::getC2CHistory(
-    uint64_t userUin,
-    uint64_t startSequence,
-    uint64_t endSequence,
+    std::uint64_t userUin,
+    std::uint64_t startSequence,
+    std::uint64_t endSequence,
     std::function<void(std::expected<std::vector<protocol::BotMessage>, std::string>)> callback) {
     std::string uid = directory_->contacts.resolveUid(userUin);
     if (uid.empty()) {
@@ -148,9 +149,9 @@ void MessageHistory::getC2CHistory(
 }
 
 void MessageHistory::getRoamHistory(
-    uint64_t userUin,
-    uint32_t time,
-    uint32_t count,
+    std::uint64_t userUin,
+    std::uint32_t time,
+    std::uint32_t count,
     std::function<void(std::expected<std::vector<protocol::BotMessage>, std::string>)> callback) {
     std::string uid = directory_->contacts.resolveUid(userUin);
     if (uid.empty()) {

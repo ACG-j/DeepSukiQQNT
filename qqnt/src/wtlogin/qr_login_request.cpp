@@ -1,20 +1,11 @@
-#include <limits>
-#include <array>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
-#include "deepsuki/qqnt/crypto/secp192k1.hpp"
-#include "deepsuki/qqnt/platform/profile.hpp"
-#include "sensitive_vector.hpp"
-
-#include "request_envelope.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
+module deepsuki.qqnt.wtlogin.trans_emp;
+import std;
+import deepsuki.qqnt.crypto.tea;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.codec.tlv;
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.wtlogin.sensitive_vector;
+import deepsuki.qqnt.wtlogin.request_envelope;
 
 namespace deepsuki::qqnt::wtlogin {
 namespace {

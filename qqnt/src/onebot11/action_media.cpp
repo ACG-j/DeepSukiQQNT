@@ -1,11 +1,15 @@
-#include "action_media.hpp"
+module;
+#include <nlohmann/json.hpp>
 
-#include "action_params.hpp"
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-
-#include <utility>
-
+module deepsuki.qqnt.onebot11.action_media;
+import std;
+import deepsuki.qqnt.onebot11.action_params;
+import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.message_id_store;
 
 namespace deepsuki::qqnt::onebot11 {
 

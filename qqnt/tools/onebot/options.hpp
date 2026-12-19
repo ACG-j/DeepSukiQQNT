@@ -1,11 +1,14 @@
 #pragma once
 
-#include "deepsuki/qqnt/onebot11/config.hpp"
-#include "deepsuki/qqnt/platform/profile.hpp"
-
 #include <cstdint>
+#include <expected>
 #include <string>
+#include <string_view>
 #include <vector>
+#include <nlohmann/json.hpp>
+
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.platform.profile;
 
 namespace deepsuki::qqnt::cli::onebot {
 

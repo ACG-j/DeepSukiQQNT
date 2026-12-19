@@ -1,7 +1,13 @@
-#include "sso_frame_codec.hpp"
-
+module;
 #include <openssl/crypto.h>
-#include "deepsuki/qqnt/crypto/tea.hpp"
+
+module deepsuki.qqnt.msf.sso_frame_codec;
+import std;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.crypto.tea;
 
 namespace deepsuki::qqnt::msf::detail {
 namespace {

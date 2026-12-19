@@ -1,15 +1,15 @@
+#include <atomic>
+#include <cstdint>
 #include <catch2/catch_test_macros.hpp>
 #include <trantor/net/EventLoopThread.h>
 
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-
-#include <array>
-#include <chrono>
-#include <future>
-#include <memory>
-#include <utility>
-
 #include "mock_msf_runtime_server.hpp"
+
+import std;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.bot_client_callbacks;
+import deepsuki.qqnt.session.bot_session;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;
