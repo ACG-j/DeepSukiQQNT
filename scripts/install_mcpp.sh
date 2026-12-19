@@ -12,3 +12,20 @@ tar xzf "$archive" --strip-components=1
 rm "$archive" "$archive.sha256"
 bin/mcpp --version
 bin/mcpp self config --mirror GLOBAL
+
+# mcpp maps implicit managed GCC to musl on ARM64. Present the native distro
+# GCC (also used for Trantor) as a compiler tree with its host runtime.
+if [ "$(uname -m)" = aarch64 ]; then
+    mkdir -p native/bin native/lib64
+    ln -s "$(command -v "${CXX:-g++}")" native/bin/g++
+    ln -s "$(command -v "${CC:-gcc}")" native/bin/gcc
+    for tool in ar ranlib nm objcopy strip as; do
+        ln -s "$(command -v "$tool")" "native/bin/$tool"
+    done
+    ln -s /usr/include native/include
+    for lib in libstdc++.so.6 libgcc_s.so.1; do
+        libpath=$(native/bin/g++ -print-file-name="$lib")
+        test -f "$libpath"
+        ln -s "$libpath" "native/lib64/$lib"
+    done
+fi

@@ -25,14 +25,14 @@ jobs:
   linux:
     name: mcpp C++26 (Linux ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    container: debian:trixie-slim
+    container: ${{ matrix.image }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {arch: x64, runner: ubuntu-24.04}
-          - {arch: arm64, runner: ubuntu-24.04-arm}
+          - {arch: x64, runner: ubuntu-24.04, image: debian:trixie-slim}
+          - {arch: arm64, runner: ubuntu-24.04-arm, image: debian:sid-slim}
     steps:
       - name: Install native dependencies
         run: |
@@ -47,18 +47,26 @@ jobs:
         run: |
           sh scripts/install_mcpp.sh "$RUNNER_TEMP/mcpp"
           echo "$RUNNER_TEMP/mcpp/bin" >> "$GITHUB_PATH"
+          if [ "$(uname -m)" = aarch64 ]; then
+            echo "MCPP_TOOLCHAIN=path:$RUNNER_TEMP/mcpp/native" >> "$GITHUB_ENV"
+            echo "MCPP_SYSROOT=glibc@system" >> "$GITHUB_ENV"
+          else
+            echo "MCPP_TOOLCHAIN=gcc@latest" >> "$GITHUB_ENV"
+          fi
           echo "id=$( ("$RUNNER_TEMP/mcpp/bin/mcpp" --version; dpkg-query -W) | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       # Cache mcpp's content-checked units, not target/, local configuration or logs.
       - uses: actions/cache@v4
         with:
           path: |
-            ${{ runner.temp }}/mcpp/registry/data
-            ${{ runner.temp }}/mcpp/registry/subos
+            ${{ runner.temp }}/mcpp/registry
+            !${{ runner.temp }}/mcpp/registry/bin
+            !${{ runner.temp }}/mcpp/registry/logs
+            ${{ runner.temp }}/mcpp/indices
             ${{ runner.temp }}/mcpp/xpkgs
             ${{ runner.temp }}/mcpp/build-cache
-          key: mcpp-v1-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'qqnt/**') }}
+          key: mcpp-v2-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'qqnt/**') }}
           restore-keys: |
-            mcpp-v1-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-
+            mcpp-v2-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-
       - name: Prepare native Trantor
         run: |
           python3 scripts/qqnt_version.py check
@@ -66,13 +74,13 @@ jobs:
       - name: Build QQNT once and verify the C ABI and CLI integrations
         run: |
           report="$RUNNER_TEMP/build.jsonl"
-          mcpp build --target "$(uname -m)-linux-gnu" --toolchain gcc@latest --release --strict -j auto --message-format json > "$report" || { tail -1 "$report"; exit 1; }
+          mcpp build --release --strict -j auto --message-format json > "$report" || { tail -1 "$report"; exit 1; }
           python3 scripts/report_mcpp_build.py "$report" >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/test_mcpp_abi.py "$report"
           python3 scripts/test_mcpp_integration.py "$report"
       - name: Run Catch2
         if: matrix.arch == 'x64' || github.event_name == 'workflow_dispatch'
-        run: mcpp test --target "$(uname -m)-linux-gnu" --toolchain gcc@latest --profile release --timeout 90 --strict
+        run: mcpp test --profile release --timeout 90 --strict
       - name: Check version policy and incremental module rebuilds
         if: matrix.arch == 'x64'
         run: |
@@ -119,6 +127,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: |
+            ${{ env.MCPP_ROOT }}/indices
             ${{ env.MCPP_ROOT }}/build-cache
             ${{ env.MCPP_ROOT }}/xpkgs
           key: mcpp-win-x64-${{ env.MCPP_ID }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'qqnt/**') }}

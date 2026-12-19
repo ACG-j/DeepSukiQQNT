@@ -1,10 +1,19 @@
 # 使用 mcpp 开发 DeepSukiQQNT
 
-命名模块开发优先使用 mcpp 和 mcppls。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；Docker、完整 CTest 集成测试和发布打包通过 CMake 使用同一套 C++26 模块。
+命名模块开发优先使用 mcpp 和 mcppls。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；Docker 和手动候选包优先由 mcpp 编译 QQNT，CMake 保留给第三方库、兼容性检查、Windows ARM64 和标签发布。
 
 ## 构建、运行与测试
 
 安装 [mcpp](https://github.com/mcpp-community/mcpp/releases)，用 `mcpp --version` 确认不是同名 C 预处理器。项目不锁定 mcpp、mcppls 或编译器版本，以 g++ / libstdc++ 为主，先用 `mcpp why toolchain` 核对实际选择，也可用 `--toolchain` 或 `--target` 显式选择。工具链需要支持 C++26 模式、`import std;` 和 `build.mcpp` 的模块接口；首次构建和首次测试分别需要获取普通依赖和开发依赖。工具链、索引和包缓存就绪后可加 `--offline`。
+
+原生 Linux 开发首次准备（需系统 OpenSSL、zlib、c-ares 开发包、CMake、Ninja、Python 3）：
+
+```sh
+python3 scripts/prepare_mcpp.py --trantor  # 校验源包，安装到 build/mcpp-deps，生成完整编辑器数据库
+mcpp build --release --strict -j auto
+```
+
+已有 Trantor 时去掉 `--trantor`。显式前缀优先；项目内默认前缀只供原生 Linux GNU 使用。新增文件、更新依赖或切换分支后，运行 `python3 scripts/prepare_mcpp.py` 即可重新扫描，不编译业务代码，也不运行测试。该脚本不会修改用户级编辑器配置。
 
 `mcpp.toml` 管理 `nlohmann.json` 和仅供测试的 `compat.catch2`。另行准备 OpenSSL、zlib、c-ares 和 Trantor，使用同一套目标 ABI。不要在 mcpp 前缀中混入其他版本的 Catch2 或 JSON 头，避免遮蔽包内头。CMake 仍用自己的 `find_package`。
 
@@ -29,17 +38,26 @@ mcpp test --profile release --timeout 90              # 运行原有 Catch2 套�
 
 `mcpp test` 从开发依赖构建 Catch2（含 `main`），并把现有 C++ 测试链接为一个 Catch2 程序。它不会运行 CTest 的 Python 集成测试。真实签名服务测试默认跳过，不要在普通开发测试中设置 `DEEPSUKI_TEST_QSIGN_URL`。这套开发产物使用所选工具链与依赖前缀，不当作正式 Release 包。
 
-[mcpp PR 检查](../.github/workflows/mcpp.yml) 在干净的 Linux x86-64 容器中校验 mcpp 发行包，使用发行版的 OpenSSL、c-ares、zlib 与发布脚本校验过的 Trantor，不预装系统 JSON 和 Catch2。除 Catch2 和模块增量探针外，还运行 probe、config、management、onebot_message 四组 Python 集成测试。最后一组启动真实主程序，使用本地模拟签名和 MSF 对端验证消息发送、回执和查询；不访问真实账号。用以下命令复现：
+[mcpp PR 检查](../.github/workflows/mcpp.yml) 在 Linux x64、ARM64 和 Windows x64 上构建两个 CLI，执行 probe、config、management、onebot_message 四组 Python 集成测试。最后一组仅用本地模拟签名和 MSF 对端。Linux 另用真正的 C17 消费者链接本次静态库；日常 Catch2 和模块增量探针只在 Linux x64 跑，手动运行可增加 ARM64 Catch2。Windows x64 检查 PE 架构和 DLL 导入。Windows ARM64 保留原生 GCC + CTest；完整 CMake 矩阵由 `QQNT C++ compatibility` 手动触发。
+
+用以下命令复现：
 
 ```sh
 mkdir -p build
 mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
   python3 scripts/test_mcpp_integration.py build/mcpp.jsonl
+python3 scripts/test_mcpp_abi.py build/mcpp.jsonl  # 仅原生 Linux GNU
 ```
 
 脚本只使用本次构建报告里的程序路径和启动环境，不从 `target/` 猜测版本或架构。报告包含本机路径，不提交。
 
 `mcpp why toolchain` 可查看选中的工具链。`mcpp build --configure-only` 可在不编译主程序的情况下更新 `target/compile_commands.json`；mcpp 仍可能需要先编译 `build.mcpp`。
+
+## 构建缓存与候选包
+
+`-j auto` 由 mcpp 按 CPU 和可用内存安排任务。CI 复用 mcpp 的依赖、索引和编译缓存，不直接复用整个 `target/`。Linux 的任务摘要从当次构建报告列出耗时和接口导入链，不额外跑一次基准。PR 缓存不能作为标签发布的可信输入。
+
+手动运行 Release 可以选择 `mcpp` 或 `cmake`。Windows ARM64 和标签发布仍走原生 CMake。两条路径共用 vcpkg、Trantor、包检查与解包回环。Linux 打包指定系统 glibc，静态链接 GCC 运行库，只移除产物副本的构建 RPATH。不能直接分发日常 `target/` 里的程序。
 
 ## mcpp 原生依赖评估
 
@@ -111,9 +129,9 @@ ctest --test-dir build/module-probe --no-tests=error --output-on-failure
 ## 启用 mcppls（C++ LSP）
 
 - **VS Code / VSCodium：**在工作区安装推荐的 **mcpp** 和 **mcpp-language-server** 扩展。前者处理构建，后者负责诊断、跳转、悬停和补全。只让一个 C++ 语言服务接管工作区，避免与 clangd 扩展或 C/C++ IntelliSense 重复诊断。使用私有依赖前缀时，从已设置 `DEEPSUKI_MCPP_PREFIX` 的环境启动编辑器。
-- **Neovim / 其他编辑器：**按 [mcppls 的编辑器指南](https://github.com/Sunrisepeak/mcpp-language-server/blob/main/docs/10-editors.md) 安装插件，或将 `mcppls serve` 注册为 C++ 的 stdio LSP，工作区根为本仓库。`mcppls model --root . --export s1` 可查看当前工作区的构建模型。
+- **Neovim / 其他编辑器：**按 [mcppls 的编辑器指南](https://github.com/Sunrisepeak/mcpp-language-server/blob/main/docs/10-editors.md) 安装插件，或将 `mcppls serve` 注册为 C++ 的 stdio LSP，工作区根为本仓库。用 `mcpp emit build-database --strict --offline -o target/model.json` 检查离线解析。若缺少 `compat.catch2` 或日志显示 `source inferred`，先执行上面的准备命令，再让 LSP 重载项目。
 
-从 mcpp 构建时，mcppls 优先读 `mcpp emit build-database`（编辑器状态显示 **L1**），包括项目源码、测试和 `build.mcpp` 的模块信息。工作区默认离线探测；第一次使用时请在终端准备依赖和工具链，不由编辑器下载。
+从 mcpp 构建时，mcppls 优先读 `mcpp emit build-database`（日志 `source mcpp`），包括项目源码、测试和 `build.mcpp` 的模块信息。工作区默认离线探测；第一次使用时请在终端准备依赖和工具链，不由编辑器下载。
 
 如果只使用 CMake，也可以保留 mcppls。先导出 CMake 的编译数据库，再在编辑器工作区设置 `"mcppls.buildDiscovery.providers": ["cmake"]`（通用客户端启动参数：`--build-discovery-providers cmake`）：
 

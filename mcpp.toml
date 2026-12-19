@@ -18,7 +18,7 @@ cxx_runtime = "host-coupled"
 
 # MSYS2 enables SSE3 by default. std's <random> and winnt.h must agree on
 # intrinsic declarations, so the flag must also reach the std BMI.
-[target.x86_64-windows-gnu.build]
+[target.'cfg(all(windows, arch = "x86_64"))'.build]
 dialect_cxxflags = ["-march=x86-64"]
 
 [lib]
