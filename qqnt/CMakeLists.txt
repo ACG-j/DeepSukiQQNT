@@ -253,6 +253,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_tlv.cpp
         tests/test_credentials.cpp
         tests/test_device_identity.cpp
+        tests/test_platform_profile.cpp
         tests/test_forward_nodes.cpp
         tests/test_extensions_milky_native.cpp
         tests/test_login_reply.cpp
