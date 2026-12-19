@@ -16,6 +16,15 @@ bin/mcpp self config --mirror GLOBAL
 # mcpp maps implicit managed GCC to musl on ARM64. Present the native distro
 # GCC (also used for Trantor) as a compiler tree with its host runtime.
 if [ "$(uname -m)" = aarch64 ]; then
+    # The build.mcpp host sub-build does not inherit the target sysroot flag.
+    # Configure both in this isolated CI/image home, never in the user's home.
+    cat >> config.toml <<'CONFIG'
+
+[target.aarch64-linux-gnu]
+sysroot = "glibc@system"
+[target.aarch64-linux-gnu.layers]
+kernel-abi = { path = "/usr/include" }
+CONFIG
     mkdir -p native/bin native/lib64
     ln -s "$(command -v "${CXX:-g++}")" native/bin/g++
     ln -s "$(command -v "${CC:-gcc}")" native/bin/gcc

@@ -12,7 +12,8 @@
 - [x] 真实 Neovim 工作区：`python3 scripts/prepare_mcpp.py --trantor` 补齐开发依赖。离线模型来源 `mcpp`，264 个自有 C++ 单元与 CMake 一致（53 个模块接口/分区）。`qqnt.cppm` 诊断 0，`std` BMI 构建成功，从 `rich_media_requests.cpp` 定义跳转到 `saturating_u32.cppm:10`。
 - [x] 复核 `mcpplibs` 索引 `b10888eb`：JSON/Catch2 继续用 mcpp 管理；未收录 Trantor，OpenSSL、zlib 和 c-ares 保持与 Trantor 同源，避免混用 OpenSSL 3/4。两个 CLI 的隔离进度见第 1 节。
 - [x] `scripts/test_mcpp_abi.py` 从同次 mcpp 构建的工具链契约编译纯 C17 消费者，在 Linux x64 实际链接静态库并运行通过，接入 Linux 两架构 CI。
-- [ ] 接入 Linux、Windows 双架构原生 mcpp CI，CMake 转兼容检查。Windows ARM64 暂保留原生 CTest。
+- [x] [Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486155877/job/155778537463) 和 [Windows x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486155877/job/155778537047) 原生 mcpp 通过。Windows 用同一套 UCRT64 GCC 构建 Trantor 和主程序，`dialect_cxxflags` 使 `std` BMI 也使用基线 ISA；两个 CLI 的 PE 导入检查通过，22 例通过、2 项 POSIX 跳过。
+- [ ] Linux ARM64 使用原生 GCC 与系统 glibc，确认构建程序和目标都能定位内核头。Windows ARM64 缺官方原生 mcpp 宿主，暂保留原生 GCC + CTest。
 - [x] Linux x64 Docker 由 mcpp 编译 QQNT，使用系统 glibc、静态 C++ 运行时，移除构建 RPATH。`docker build -f deploy/qqnt/Dockerfile` 成功，最终镜像断网执行 `--help`、临时配置初始化及检查通过；未部署或登录。
 - [ ] Linux ARM64 Docker 构建和运行；手动候选切换 mcpp（Windows ARM64 例外），待原生包验收后再改标签发布。
 - [x] 普通 PR 取消 Linux 和 Windows x64 上的重复 CMake 构建，mcpp 使用 `-j auto`。[Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50484860459/job/155774574012) 主构建 2m32s、Catch2 编译 117.93s，实际用例执行 23.13s。
