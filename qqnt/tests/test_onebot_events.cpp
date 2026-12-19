@@ -64,6 +64,7 @@ TEST_CASE("BotClient listener may release the client during online notification"
         stopped.set_value();
     });
     REQUIRE(stoppedFuture.wait_for(3s) == std::future_status::ready);
+    CHECK(mock.frameError() == "");
 }
 
 TEST_CASE("reverse WebSocket retries after an initially refused connection") {
@@ -156,6 +157,7 @@ TEST_CASE("reverse WebSocket retries after an initially refused connection") {
         destroyed.set_value();
     });
     REQUIRE(destroyed.get_future().wait_for(3s) == std::future_status::ready);
+    CHECK(mock.frameError() == "");
 }
 
 TEST_CASE("OneBot and its sibling endpoint report self messages independently") {
@@ -262,4 +264,5 @@ TEST_CASE("OneBot and its sibling endpoint report self messages independently") 
         stopped.set_value();
     });
     REQUIRE(stopped.get_future().wait_for(3s) == std::future_status::ready);
+    CHECK(mock.frameError() == "");
 }

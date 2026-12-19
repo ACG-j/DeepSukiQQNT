@@ -1,6 +1,6 @@
 #include "session_mock_msf.hpp"
 
-#include <catch2/catch_test_macros.hpp>
+#include <stdexcept>
 #include <trantor/net/EventLoop.h>
 
 #include <array>
@@ -67,7 +67,14 @@ void MockMsf::start(std::uint64_t uin) {
                 if (total < 4 || msfBuf_.size() < total) break;
                 std::vector<std::uint8_t> frame(msfBuf_.begin(), msfBuf_.begin() + total);
                 msfBuf_.erase(0, total);
-                handleMsfFrame(conn, frame);
+                // Catch2 assertions belong to the test thread, not this event loop.
+                try {
+                    handleMsfFrame(conn, frame);
+                } catch (...) {
+                    if (!frameFailure_) frameFailure_ = std::current_exception();
+                    conn->forceClose();
+                    return;
+                }
             }
         });
     msfServer_.start();
@@ -125,7 +132,7 @@ bool MockMsf::waitForRejectedRegistration(std::chrono::milliseconds timeout) {
 
 void MockMsf::handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<const std::uint8_t> frame) {
     auto svc = codec::parseServiceFrame(frame);
-    REQUIRE(svc);
+    if (!svc) throw std::runtime_error("mock MSF: invalid service frame");
     std::vector<std::uint8_t> plain;
     if (svc->encrypt == codec::EncryptType::None) {
         plain = svc->cipher;
@@ -134,13 +141,14 @@ void MockMsf::handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<co
     } else {
         plain = crypto::teaDecrypt(svc->cipher, login_.issuedD2Key());
     }
-    REQUIRE_FALSE(plain.empty());
+    if (plain.empty()) throw std::runtime_error("mock MSF: empty SSO frame");
 
     codec::Reader outer(plain);
     std::span<const std::uint8_t> headSpan;
     std::span<const std::uint8_t> bodySpan;
-    REQUIRE(outer.pref32Incl(headSpan));
-    REQUIRE(outer.pref32Incl(bodySpan));
+    if (!outer.pref32Incl(headSpan) || !outer.pref32Incl(bodySpan)) {
+        throw std::runtime_error("mock MSF: truncated SSO frame");
+    }
 
     std::int32_t seq = 0;
     std::string cmd;
@@ -151,17 +159,14 @@ void MockMsf::handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<co
         std::uint8_t b = 0;
         std::span<const std::uint8_t> zeros;
         std::string tgt;
-        REQUIRE(hr.i32(seq));
-        REQUIRE(hr.i32(subApp));
-        REQUIRE(hr.i32(loc));
-        REQUIRE(hr.u8(b));
-        REQUIRE(hr.raw(11, zeros));
-        REQUIRE(hr.pref32Incl(tgt));
-        REQUIRE(hr.pref32Incl(cmd));
+        if (!hr.i32(seq) || !hr.i32(subApp) || !hr.i32(loc) || !hr.u8(b) ||
+            !hr.raw(11, zeros) || !hr.pref32Incl(tgt) || !hr.pref32Incl(cmd)) {
+            throw std::runtime_error("mock MSF: truncated protocol 12 header");
+        }
     } else {
         seq = svc->sequence;
         codec::Reader hr(headSpan);
-        REQUIRE(hr.pref32Incl(cmd));
+        if (!hr.pref32Incl(cmd)) throw std::runtime_error("mock MSF: missing command");
         if (cmd == "Heartbeat.Alive") {
             std::span<const std::uint8_t> cookie, reserve;
             if (hr.pref32Incl(cookie) && hr.pref32Incl(reserve)) {

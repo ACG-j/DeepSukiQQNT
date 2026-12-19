@@ -144,6 +144,7 @@ TEST_CASE("Reverse WebSocket fragments belong to one connection", "[reverse-ws]"
         stopped.set_value();
     });
     REQUIRE(stopped.get_future().wait_for(3s) == std::future_status::ready);
+    CHECK(mock.frameError() == "");
     REQUIRE(status == std::future_status::ready);
     const std::vector<int> expected = peer.reconnect ? std::vector{2} : std::vector{1, 2};
     CHECK(peer.replies == expected);

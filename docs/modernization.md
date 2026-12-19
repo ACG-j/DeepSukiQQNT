@@ -10,6 +10,7 @@
 ## 协议模块与原生回归
 
 - [ ] 将 Windows ARM64 原生检查扩展到完整 CTest 和本机回环集成，不再只跑模块探针。
+- [ ] 修复 Linux ARM64 心跳重连回归中的 Catch2 并发断言崩溃，并检查 OneBot 回环夹具同类问题；不能删掉对帧的校验。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699385) 为 Catch2 在两线程重入输出重定向；会话夹具把首个异常交给停止屏障后的测试线程，OneBot 夹具回传静态错误标签。Linux x64 心跳重连 60 次、模拟坏帧回传 15 次通过，待原生 ARM64 复验。
 
 ## 业务模块与版本管理推进
 

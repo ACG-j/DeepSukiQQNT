@@ -1,10 +1,9 @@
 #include "session_mock_login.hpp"
 
-#include <catch2/catch_test_macros.hpp>
-
 #include <array>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -19,20 +18,20 @@ namespace session_lifecycle_test {
 
 MockLogin::MockLogin() {
     auto kp = crypto::Secp192K1::generate();
-    REQUIRE(kp);
+    if (!kp) throw std::runtime_error("mock login: server keys unavailable");
     serverKeys_ = *kp;
 }
 
 std::vector<std::uint8_t> MockLogin::transEmpReply(
     std::span<const std::uint8_t> wtPacket, std::uint64_t uin) {
     // client public key is at [50..75), cipher at [75..size-1)
-    REQUIRE(wtPacket.size() > 76);
+    if (wtPacket.size() <= 76) throw std::runtime_error("mock login: short request");
     auto clientPub = wtPacket.subspan(50, 25);
     auto share = crypto::Secp192K1::sharedKey(serverKeys_.privateKey, clientPub);
-    REQUIRE(share);
+    if (!share) throw std::runtime_error("mock login: missing shared key");
     auto cipher = wtPacket.subspan(75, wtPacket.size() - 76);
     auto plain = crypto::teaDecrypt(cipher, *share);
-    REQUIRE(plain.size() > 23);
+    if (plain.size() <= 23) throw std::runtime_error("mock login: short login payload");
     const std::int32_t reqAppId = static_cast<std::int32_t>(codec::loadBe32(plain.data() + 3));
     const std::uint16_t subCmd = codec::loadBe16(plain.data() + 21);
 
@@ -45,9 +44,9 @@ std::vector<std::uint8_t> MockLogin::transEmpReply(
         wrapper.raw(body);
 
         auto ephem = crypto::Secp192K1::generate();
-        REQUIRE(ephem);
+        if (!ephem) throw std::runtime_error("mock login: ephemeral keys unavailable");
         auto layer2Key = crypto::Secp192K1::sharedKey(ephem->privateKey, clientPub);
-        REQUIRE(layer2Key);
+        if (!layer2Key) throw std::runtime_error("mock login: missing reply key");
         auto l2 = crypto::teaEncrypt(wrapper.data(), *layer2Key);
 
         codec::Writer l1Plain;
@@ -78,7 +77,7 @@ std::vector<std::uint8_t> MockLogin::transEmpReply(
         const std::array<std::uint8_t, 4> fakePng{0x89, 0x50, 0x4E, 0x47};
         const std::array<codec::TlvView, 2> tlvs{{{0x17, fakePng}, {0xD1, qrExt.data()}}};
         auto encodedTlvs = codec::encodeTlvList(tlvs);
-        REQUIRE(encodedTlvs);
+        if (!encodedTlvs) throw std::runtime_error("mock login: cannot encode QR fields");
 
         codec::Writer body;
         body.u8(2);
@@ -120,7 +119,7 @@ std::vector<std::uint8_t> MockLogin::transEmpReply(
             const std::array<codec::TlvView, 3> tlvs{{
                 {0x1e, tgtgtKey_}, {0x19, noPicSig_}, {0x18, tempA1_}}};
             auto enc = codec::encodeTlvList(tlvs);
-            REQUIRE(enc);
+            if (!enc) throw std::runtime_error("mock login: cannot encode confirmation fields");
             body.raw(*enc);
         }
         body.u8(3);
@@ -134,10 +133,10 @@ std::vector<std::uint8_t> MockLogin::transEmpReply(
 }
 
 std::vector<std::uint8_t> MockLogin::login09Reply(std::span<const std::uint8_t> wtPacket) const {
-    REQUIRE(wtPacket.size() > 76);
+    if (wtPacket.size() <= 76) throw std::runtime_error("mock login: short request");
     auto clientPub = wtPacket.subspan(50, 25);
     auto share = crypto::Secp192K1::sharedKey(serverKeys_.privateKey, clientPub);
-    REQUIRE(share);
+    if (!share) throw std::runtime_error("mock login: missing shared key");
 
     codec::ProtoWriter t543;
     t543.nestedField(9, [](codec::ProtoWriter& common) {
@@ -165,11 +164,11 @@ std::vector<std::uint8_t> MockLogin::login09Reply(std::span<const std::uint8_t> 
         {0x543, t543.data()},
     }};
     auto innerBytes = codec::encodeTlvList(inner);
-    REQUIRE(innerBytes);
+    if (!innerBytes) throw std::runtime_error("mock login: cannot encode inner fields");
     auto t119 = crypto::teaEncrypt(*innerBytes, tgtgtKey_);
     const std::array<codec::TlvView, 1> outer{{{0x119, t119}}};
     auto outerBytes = codec::encodeTlvList(outer);
-    REQUIRE(outerBytes);
+    if (!outerBytes) throw std::runtime_error("mock login: cannot encode outer fields");
 
     codec::Writer plain;
     plain.u16(9);

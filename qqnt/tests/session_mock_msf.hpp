@@ -7,6 +7,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <exception>
 #include <mutex>
 #include <span>
 #include <string>
@@ -22,6 +23,10 @@ public:
     MockMsf(trantor::EventLoop* loop, MockChannel& channel, MockLogin& login);
     void start(std::uint64_t uin);
     void stop();
+    // Read on the test thread after the event-loop stop barrier.
+    void checkFrames() const {
+        if (frameFailure_) std::rethrow_exception(frameFailure_);
+    }
     std::uint16_t port() const noexcept { return port_; }
 
     void setRegisterMessage(std::string msg);
@@ -51,6 +56,7 @@ private:
     std::condition_variable cv_;
     trantor::TcpConnectionPtr msfConn_;
     std::string msfBuf_;
+    std::exception_ptr frameFailure_;
     std::atomic<bool> ignoreHeartbeat_{false};
     std::atomic<bool> ignoreHeartbeatAlive_{false};
     std::atomic<std::uint64_t> ssoHeartbeatIntervalResp_{270};

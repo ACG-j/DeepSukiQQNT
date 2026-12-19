@@ -28,6 +28,7 @@ public:
     MockLogin& login() noexcept { return login_; }
 
 private:
+    void shutdown();
     trantor::EventLoop* loop_;
     // Scenario and login state outlive the listeners that borrow them.
     MockChannel channel_;

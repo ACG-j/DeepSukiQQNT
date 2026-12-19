@@ -373,4 +373,5 @@ TEST_CASE("OneBot11Server serves authenticated HTTP API, Forward WebSocket actio
         stopPromise.set_value();
     });
     REQUIRE(stopFuture.wait_for(3s) == std::future_status::ready);
+    CHECK(mock.frameError() == "");
 }
