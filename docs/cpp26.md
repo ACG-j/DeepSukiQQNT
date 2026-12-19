@@ -10,7 +10,7 @@
 | --- | --- |
 | [Windows x64 MSVC 19.52.37032 / STL 202609](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163) | `/std:c++latest` 下编译 `std.ixx`，消费者能导入 `std` 并使用 `expected`。`__cpp_lib_span=202002`，`requires` 检查 `at` 为假，未定义 `__cpp_lib_saturation_arithmetic`。不满足当前项目，不能靠打开预览模式解决。 |
 | Linux x86-64 GCC 16.2.1、MinGW-w64 x64 GCC 16.2 | `<version>` 提供 `__cpp_lib_span=202311L`、`__cpp_lib_saturation_arithmetic=202603L`、`__cpp_lib_to_chars=202306L`。版本号仅记录实测，不用于选择分支。 |
-| Windows ARM64 | [Arm 官方原生 GCC](https://github.com/arm/gnu-toolchain-for-windows-on-arm64/releases) 为实验性构建。按远端摘要校验原生 ZIP，不拿 x64 模拟或交叉编译代替目标运行。动态运行时未能捕获 `span::at` 异常，[静态运行时探针通过](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383)。 |
+| Windows ARM64 | [Arm 官方原生 GCC](https://github.com/arm/gnu-toolchain-for-windows-on-arm64/releases) 为实验性构建。按远端摘要校验原生 ZIP，不拿 x64 模拟或交叉编译代替目标运行。动态运行时未能捕获 `span::at` 异常；mcpp、CMake 与发布包均使用静态运行时。[独立探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 和[根工程默认链接参数](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50460356971/job/155698294358) 均通过异常测试。 |
 
 `from_chars` 的现有调用使用 `ec` 和 `ptr`，不依赖 C++26 结果类型的布尔转换。`function_ref`、`inplace_vector`、反射、执行器尚非构建要求。不要把工具链通过本项目的测试解释为实现了全部 C++26。
 

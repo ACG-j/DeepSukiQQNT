@@ -17,6 +17,9 @@ set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 # With MSYS2's SSE3 default, <random> and winnt.h disagree on intrinsic linkage.
 if(MINGW AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
     string(APPEND CMAKE_CXX_FLAGS " -march=x86-64")
+elseif(MINGW AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64|arm64)$")
+    # Arm's native GNU runtime loses exceptions across module units with DLLs.
+    add_link_options(-static)
 endif()
 
 option(DEEPSUKI_QQNT_BUILD_TESTS "Build QQNT tests" ON)

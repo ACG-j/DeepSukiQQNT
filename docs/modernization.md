@@ -16,6 +16,7 @@
 - [ ] 解决 Windows ARM64 GCC 17 在 `session_qr_login.cpp` 中合并 `std::unordered_set` 构造函数的 `noexcept` 声明冲突，不改会话逻辑。[最小对照](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459668920/job/155696103639) 中调换导入顺序能解决 GCC 17 的冲突，但会破坏本机 GCC 16。将 TLV 接口限制为所需的标准头，`import std;` 留在实现单元。
 - [x] 修复 Windows 上资源回调销毁测试与后台读文件句柄之间的清理竞争，保留退出时的立即断言。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457656592/job/155689739270) 后改为借用只读夹具，不在测试结束时删除后台可能仍持有的文件。Linux 重复 50 次通过；[Windows x64 原生复测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50458732498/job/155693148802) 201 通过，1 项跳过。
 - [x] 修复 GNU 模块默认开发档与 `-O0` 消毒器构建中 `std::memory_order` 运算符重复定义。4 个受影响的翻译单元在导入模块前引入 `<atomic>`。Linux x86-64 下 mcpp 严格离线 dev 构建成功，Catch2 198 通过，1 项跳过；Python 集成 9 通过。
+- [x] 普通 CMake 开发构建在 Windows ARM64 也静态链接 GNU 运行时。[原生对照](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50460356971/job/155698294358) 用根目录 CMake 添加独立探针、去掉探针显式链接参数，识别 `ARM64`，Ninja 生成 `LINK_FLAGS = -static`，线程和跨模块异常测试通过。
 - [x] Docker 改用同一套 C++26 模块源码。Linux x86-64 上 Ubuntu 26.04、GCC 16.0.1、CMake 4.5.1、Ninja 构建镜像 `3608a2ca35e4`，`ldd` 无缺失依赖，断网容器 `--help`、临时目录生成和检查配置均通过。未做 ARM64 镜像及部署验收。
 
 ## 0. 建立基线
