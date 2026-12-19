@@ -6,7 +6,11 @@ platforms = ["linux", "macos", "windows"]
 license = "AGPL-3.0-only"
 
 [build]
-sources = ["qqnt/include/**/*.cppm", "qqnt/src/**/*.cppm", "qqnt/src/**/*.cpp"]
+sources = [
+    "qqnt/include/**/*.cppm", "qqnt/src/**/*.cppm", "qqnt/src/**/*.cpp",
+    # CLI helpers are archive members; only the two targets below own main().
+    "qqnt/tools/onebot/*.cpp", "qqnt/tools/probe/*.cpp",
+]
 include_dirs = ["qqnt/include"]
 compile_commands = "target/compile_commands.json"
 cache = "local"

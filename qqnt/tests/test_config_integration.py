@@ -45,6 +45,30 @@ class ConfigIntegration(unittest.TestCase):
                         if proc.poll() is None:
                             proc.kill()
 
+    def test_config_commands_apply_cli_overrides_and_check_before_write(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("DEEPSUKI_")}
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "input.json"
+            output = pathlib.Path(temp) / "output.json"
+            path.write_text(json.dumps({"qq": {"device_name": "JsonDevice"}}), encoding="utf-8")
+            args = [EXE, "--device-name", "CliDevice", "--config", str(path),
+                    "--init-config", str(output)]
+            checked = subprocess.run(args + ["--check-config"], env=env,
+                                     capture_output=True, timeout=10)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+            self.assertIn(b"valid; OneBot endpoints:", checked.stdout)
+            self.assertFalse(output.exists())
+
+            created = subprocess.run(args, env=env, capture_output=True, timeout=10)
+            self.assertEqual(created.returncode, 0, created.stderr)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["qq"]["device_name"],
+                             "CliDevice")
+
+            rejected = subprocess.run([EXE, "--config", str(output), "--check-config", "--no-ws"],
+                                      env=env, capture_output=True, timeout=10)
+            self.assertEqual(rejected.returncode, 2)
+            self.assertIn(b"configure OneBot endpoints in the JSON file", rejected.stderr)
+
     def test_generated_device_config_round_trips(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("DEEPSUKI_")}
         with tempfile.TemporaryDirectory() as temp:

@@ -1,0 +1,36 @@
+#pragma once
+
+#include <nlohmann/json.hpp>
+
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "deepsuki/qqnt/protocol/entities.hpp"
+
+namespace deepsuki::qqnt::milky::detail {
+
+uint64_t jU64(const nlohmann::json& j, const char* key, uint64_t def = 0);
+std::string jStr(const nlohmann::json& j, const char* key, std::string_view def = {});
+bool jBool(const nlohmann::json& j, const char* key, bool def = false);
+nlohmann::json milkyOk(nlohmann::json data = nlohmann::json::object());
+nlohmann::json milkyErr(int64_t retcode, std::string message);
+
+std::expected<std::vector<protocol::MessageSegment>, std::string> parseMilkyOutgoingSegments(
+    const nlohmann::json& arr);
+nlohmann::json toMilkyIncomingMessage(const protocol::BotMessage& msg);
+
+struct MilkyEvent {
+    std::string_view type;
+    nlohmann::json data;
+};
+
+std::optional<MilkyEvent> toMilkyNotice(const protocol::PushEvent& notice);
+std::optional<MilkyEvent> toMilkyRequest(const protocol::PushEvent& req);
+std::string encodeMilkyEvent(int64_t time, uint64_t selfId, std::string_view eventType,
+                             nlohmann::json data);
+
+} // namespace deepsuki::qqnt::milky::detail

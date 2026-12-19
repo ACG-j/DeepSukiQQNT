@@ -212,5 +212,28 @@ class ProbeIntegrationTests(unittest.TestCase):
         self.assertIn("no QR URL received", result.stdout)
 
 
+class ProbeCliIntegration(unittest.TestCase):
+    def test_offline_frame_self_checks(self):
+        result = subprocess.run([PROBE, "--dry-run", "--seq", "42", "--qr-cmd", "fixture.command"],
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"[probe] uin=0 seq=42 ", result.stdout)
+        self.assertIn(b"[dry] heartbeat sso: cmd=Heartbeat.Alive ", result.stdout)
+        self.assertIn(b"[dry] trans_emp sso: cmd=fixture.command ", result.stdout)
+        self.assertIn(b"[dry] all self-checks passed", result.stdout)
+
+    def test_invalid_options_are_rejected_before_dry_run(self):
+        for args, message in (
+            (["--heartbeat-only", "--observe-poll"], b"--observe-poll requires a QR request"),
+            (["--poll-count", "21"], b"invalid poll count, interval, or timeout"),
+            (["--seq", "2147483647"], b"sequence seed is too large"),
+        ):
+            with self.subTest(args=args):
+                result = subprocess.run([PROBE, "--dry-run", *args], capture_output=True, timeout=10)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn(b"[dry]", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

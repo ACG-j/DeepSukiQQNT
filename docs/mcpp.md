@@ -66,6 +66,8 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 `mcpp.toml` 发现 `qqnt/include/`、`qqnt/src/` 下的 `.cppm` 接口和 `qqnt/src/` 下的 `.cpp` 实现。库入口 [qqnt.cppm](../qqnt/src/qqnt.cppm) 目前只公开 `deepsuki::qqnt::kFrameworkVersion`；定义仍来自 `version.hpp`，没有复制版本号。业务组件还未整体迁移，不能通过 `import deepsuki.qqnt;` 获得全部 API。
 
+两个 CLI 的 `main` 分别放在 `qqnt/tools/qqnt_onebot.cpp`、`qqnt/tools/qqnt_probe.cpp`。各自的实现放在 `tools/onebot/` 和 `tools/probe/`，不互相调用。新增 `.cpp` 时，mcpp 通过包级 `sources` 发现，CMake 则要加入对应的 `add_executable`。当前 mcpp 构建会将两组辅助实现都链接进两个程序，不能假定另一组符号已被裁剪。
+
 按需导入 `deepsuki.qqnt.codec.wire`、`deepsuki.qqnt.codec.mini_proto` 或 `deepsuki.qqnt.codec.tlv`，不通过根模块转发。`tlv` 只在实现单元导入 `wire`。声明只在 [codec 的 `.cppm` 接口](../qqnt/include/deepsuki/qqnt/codec/)，实现只在[对应的 `.cpp`](../qqnt/src/codec/)。旧翻译单元使用同名 `.hpp` 过渡：mcpp 和 CMake 模块构建时它只导入模块，非模块 CMake 构建时引入同一份声明。混合迁移期间先写所有传统头，再导入模块（包括这种过渡头），避免 GCC 在 `import std` 后重新声明标准库类型。
 
 准备好 mcpp 本机工具链后，可在仓库根目录运行：
