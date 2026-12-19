@@ -24,6 +24,7 @@
 - [x] [mcpp PR 检查](../.github/workflows/mcpp.yml) 覆盖清单、构建脚本和模块变更。[Linux x86-64 干净环境实测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50319476515)：Release 构建成功，probe / config / management 分别 7 / 2 / 9 通过，Catch2 108 通过、1 外部服务跳过，模块探针 11 → 21 → 22。
 - [x] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
   - [六库评估](mcpp.md#mcpp-原生依赖评估)：mcpp 默认清单接管 JSON 及测试专用 Catch2，其余四库保留显式供应。Linux x86-64/glibc 在 `6dde28f` 副本从空 `target/` 离线构建，Catch2 123 通过、1 外部服务跳过，Python 19 通过，模块探针 11 → 21 → 22。[干净 Debian CI](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50338853369) 未预装系统 JSON 和 Catch2，在线解析并编译 3.12.0 / 3.15.2，结果相同。此项验收限 Linux x86-64/glibc，不含额外的 bubblewrap 隔离。
+- [ ] 隔离 mcpp 的两个 CLI 辅助实现。实测 `--strict` 拒绝 `[targets.*].sources` 和 `[targets.*.build].sources`；当前使用包级源文件。Linux `nm -C` 在两个 mcpp 产物均能看到两组 `cli::` 符号，CMake 已分别链接。后续比较工作区分包与目标级源码支持，保留现有运行和测试命令。
 - [ ] 在其他目标复核 mcpp 依赖的 ABI 和头文件来源，分别记录交叉编译和原生测试，特别检查 Windows 静态依赖与 CRT。
 - [x] `version.hpp` 的 `kFrameworkVersion` 是版本来源，`mcpp.toml` 仅保留受检副本。PR 和发布入口共用 `check_version()`。`python3 scripts/test_release_version.py` 5 项通过；本地模拟 `v0.3.0` 通过，`v0.2.76` 和清单不符均在构建前拒绝，未发布。
 
@@ -63,16 +64,17 @@
 - [x] `src/protocol/message_codec.cpp` 1797 → 258 行，保留消息组装和图片合并；分段、旧媒体、CommonElem、发送、推送、群通知、历史和操作分离，最大 291 行。`[message_split]` 拆前后 6 例通过，对照固定字节、嵌套回复、ACK 和错误。
   - 本批 4 项协议测试以 `f503ef8` 的用例在原实现上验证。Linux x86-64 拆后 mcpp C++26 和 CMake C++26 模块、C++23 非模块均编译 101 个生产及工具 `.cpp`，182 项 Catch2 注册名称和标签一致（2 隐藏仅列出）。mcpp 179 通过、Python 19 通过，两套 CTest 各 183 通过；均跳过外部签名 1 项。依赖检查 268 文件无违规。
 - [ ] `src/session/bot_session.cpp`（1652）：分开状态转换、连接调度和生命周期，状态机只保留一个写入口。
-- [ ] `tools/qqnt_onebot.cpp`（1153）：分开参数解析、启动编排与退出清理。
+- [x] `tools/qqnt_onebot.cpp` 1153 → 18 行；配置和参数、管理监听、控制台、会话启动、停止信号和有序清理独立，最大 301 行。`test_config_integration.py` 拆前后 4 例通过，含 CLI 覆盖和检查优先级，管理回环另 9 例通过。
+  - 本批入口、Milky 和二维码以 `44906c9` 的用例在原实现上验证。Linux x86-64 拆后 mcpp C++26 和 CMake C++26 模块、C++23 非模块均编译 124 个生产及工具 `.cpp`，189 项 Catch2 注册一致（2 隐藏仅列出）；mcpp 186 通过、Python 22 通过，两套 CTest 各 190 通过；均跳过外部签名 1 项。依赖检查 317 文件无违规。
 - [x] `src/protocol/contact_services.cpp` 1027 → 234 行，按好友同步、群目录与成员、陌生人、好友申请、群通知分责，最大 234 行。`[contacts_split]` 拆前后 7 例通过，覆盖分页、不透明字段、UID/UIN 和错误层次。
 - [x] `src/protocol/rich_media.cpp` 934 → 237 行，元数据、上传下载请求、响应及投递扩展独立，最大 303 行。`[rich_split]` 拆前后 8 例通过，覆盖场景字节、原始 IndexNode、缩略图和 rkey。
-- [ ] `tools/qqnt_probe.cpp`（792）：分开参数、命令执行与结果展示。
+- [x] `tools/qqnt_probe.cpp` 792 → 21 行；参数、离线自检、连接、签名、心跳、QR 观察和结果解析分责，最大 221 行。`test_probe_integration.py` 拆前后 9 例通过，含离线帧和非法参数。
 - [ ] `src/msf/sso_transport.cpp`（779）：分开帧处理、请求关联和连接生命周期。
 - [ ] `src/sign/qsign_client.cpp`（736）：分开传输、数据转换和错误映射。
-- [ ] `src/milky/server.cpp`（733）：分开协议适配、路由与传输。
+- [x] `src/milky/server.cpp` 733 → 266 行，保留 Milky 传输与启停；API 路由和协议适配独立，历史回调用弱引用与代次取消，最大 301 行。`[milky_split]` 拆前后 3 例通过，覆盖鉴权、参数和只读事件连接关闭。
 - [ ] `src/wtlogin/trans_emp.cpp`（695）：分开请求编码和响应解析，保持字段契约。
 - [x] `src/protocol/group_fs.cpp` 689 → 109 行，目录与文件变更、列表与配额、传输、离线文件、Highway 扩展和群提醒额度分开，最大 160 行。`[fs_split]` 拆前后 7 例通过，覆盖字段、计数和有符号错误码。
-- [ ] `src/util/qr_code.cpp`（643）：分开编码与渲染，用合成数据检查输出。
+- [x] `src/util/qr_code.cpp` 643 → 36 行，分开码字与纠错、矩阵布局、终端及 PNG 渲染，最大 342 行。`[qr_split]` 拆前后 4 例通过，对照合成码字、容量边界、终端字形及 PNG 解压像素。
 - [x] `src/runtime/media_pipeline.cpp` 从 627 行降到 198 行，保留发送编排；上传实现 `media_upload.cpp` 363 行，来源解析 `forward_sources.hpp` 39 行，适配器 `forward_nodes.cpp` 103 行。Linux x86-64 拆前补两例后 Catch2 113 通过；拆后 mcpp C++26 的 Catch2 116 通过、Python 19 通过，CMake C++23 的 CTest 120 通过，各跳过 1 项外部服务。
 
 ### 测试

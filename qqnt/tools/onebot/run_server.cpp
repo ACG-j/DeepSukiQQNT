@@ -1,0 +1,50 @@
+#include "run_server.hpp"
+#include "options.hpp"
+#include "session_startup.hpp"
+#include "management_listener.hpp"
+#include "console_events.hpp"
+#include "process_stop.hpp"
+#include "server_lifecycle.hpp"
+#include "deepsuki/qqnt/logging/event_log.hpp"
+
+#include <trantor/net/EventLoopThread.h>
+
+namespace deepsuki::qqnt::cli::onebot {
+
+int runServer(ServerCliOptions& opt, bool consoleTty) {
+    auto prepared = prepareSession(opt);
+    LoginProgress progress;
+    trantor::EventLoopThread loopThread("DeepSukiQQNT");
+    loopThread.run();
+    trantor::EventLoop* loop = loopThread.getLoop();
+
+    auto botSession = std::make_shared<session::BotSession>(loop, std::move(prepared.config));
+    auto botClient = std::make_shared<runtime::BotClient>(botSession);
+    auto managementLog = std::make_shared<logging::EventLog>();
+    botClient->setSukiCommandEnabled(opt.sukiCommand);
+    if (!opt.configuredEndpoints) opt.endpoints.push_back({"default", "http_ws", opt.ob11});
+    std::vector<std::shared_ptr<onebot11::OneBot11Server>> ob11Servers;
+    for (const auto& endpoint : opt.endpoints)
+        ob11Servers.push_back(std::make_shared<onebot11::OneBot11Server>(loop, botClient, endpoint.server));
+
+    auto management = createManagementListener(loop, opt, botSession, botClient, managementLog);
+    if (!management) return management.error();
+    auto managementServer = std::move(*management);
+
+    const auto mainListenerId = botClient->addListener(makeConsoleCallbacks(
+        opt, consoleTty, bool(managementServer), botSession, botClient, managementLog, progress));
+    startServers(loop, opt, ob11Servers, managementServer);
+    startLogin(*botSession, opt, prepared.restored, progress.fastLogin);
+    waitForStop();
+    shutdown(loop, opt, ob11Servers, managementServer, botClient, botSession, mainListenerId);
+
+    // Destroy EventLoop-dependent objects before EventLoopThread shuts down.
+    ob11Servers.clear();
+    managementServer.reset();
+    botClient.reset();
+    botSession.reset();
+
+    return exitCode();
+}
+
+} // namespace deepsuki::qqnt::cli::onebot

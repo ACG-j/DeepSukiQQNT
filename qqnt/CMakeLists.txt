@@ -117,8 +117,13 @@ add_library(deepsuki_qqnt STATIC
     src/onebot11/ws_actions.cpp
     src/onebot11/server.cpp
     src/milky/server.cpp
+    src/milky/api_router.cpp
+    src/milky/protocol_adapter.cpp
     src/native/qqnt_api.cpp
     src/util/qr_code.cpp
+    src/util/qr_codewords.cpp
+    src/util/qr_matrix.cpp
+    src/util/qr_render.cpp
 )
 add_library(DeepSuki::QQNT ALIAS deepsuki_qqnt)
 
@@ -183,14 +188,36 @@ function(deepsuki_qqnt_copy_runtime_dlls target)
 endfunction()
 
 if(DEEPSUKI_QQNT_BUILD_TOOLS)
-    add_executable(qqnt_probe tools/qqnt_probe.cpp)
+    add_executable(qqnt_probe
+        tools/qqnt_probe.cpp
+        tools/probe/arguments.cpp
+        tools/probe/frame_inspection.cpp
+        tools/probe/heartbeat.cpp
+        tools/probe/msf_link.cpp
+        tools/probe/offline_checks.cpp
+        tools/probe/qr_observation.cpp
+        tools/probe/run_probe.cpp
+        tools/probe/signing.cpp
+    )
     target_link_libraries(qqnt_probe PRIVATE DeepSuki::QQNT)
     deepsuki_qqnt_copy_runtime_dlls(qqnt_probe)
     if(COMMAND deepsuki_apply_warnings)
         deepsuki_apply_warnings(qqnt_probe)
     endif()
 
-    add_executable(qqnt_onebot tools/qqnt_onebot.cpp)
+    add_executable(qqnt_onebot
+        tools/qqnt_onebot.cpp
+        tools/onebot/arguments.cpp
+        tools/onebot/config_file.cpp
+        tools/onebot/console_events.cpp
+        tools/onebot/management_listener.cpp
+        tools/onebot/option_values.cpp
+        tools/onebot/process_stop.cpp
+        tools/onebot/qr_output.cpp
+        tools/onebot/run_server.cpp
+        tools/onebot/server_lifecycle.cpp
+        tools/onebot/session_startup.cpp
+    )
     target_link_libraries(qqnt_onebot PRIVATE DeepSuki::QQNT)
     deepsuki_qqnt_copy_runtime_dlls(qqnt_onebot)
     if(COMMAND deepsuki_apply_warnings)
