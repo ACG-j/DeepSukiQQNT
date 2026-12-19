@@ -14,8 +14,9 @@
 - [x] 从系统服务提取 OIDB 帧，从群管理提取 Highway 会话、置顶归入社交，复用字段遍历；先用固定字节和错误语义用例核对旧实现。`test_service_boundaries.cpp` 在旧实现与模块下均通过；群操作实现 542 → 291 行。
 - [x] 迁移系统服务、群操作、社交操作、富媒体、空间等独立协议接口，验证直接导入和既有行为。`test_modules.cpp` 在库外直接导入；Linux x86-64 CMake Release 迁移前后 CTest 分别 204、206 通过，各跳过外部签名 1 项（新增 2 个地址策略用例）。CMake 扫描 35 个模块、37 个实现单元、44 条跨模块边，无环。387 个文件无依赖违规，78 个变更文件体量检查通过。
   - mcpp 严格离线 Release：Catch2 202 通过、外部签名 1 跳过，Python 22 通过；模块增量探针 11 → 21 → 22。两套编译数据库 244 个 QQNT 单元一致，全为 `-std=c++26`。
-- [ ] 修复 [Windows x64 DNS 测试编译失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466109852/job/155716515968)：WinSock 间接在 C 链接区首次加载 libstdc++ 声明，与 MSF 模块冲突。改在 WinSock 前包含 `<cstdint>`，待原生复测。
-- [ ] 跟踪 mcppls 的 clangd `ExtractFunction` 自检。`highway_session.cpp`、`upload_budget.cpp`、`tlv.cpp`、`async_http.cpp`、`test_modules.cpp` 通过。`oidb.cpp` 和 `msf_client.cpp` 对 `break/continue` 的提取检查退出 3，不等于 g++ 构建失败。
+- [x] 修复 [Windows x64 DNS 测试编译失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466109852/job/155716515968)：WinSock 间接在 C 链接区首次加载 libstdc++ 声明，与 MSF 模块冲突。改在 WinSock 前包含 `<cstdint>`，[Windows 原生复测通过](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466665869/job/155718230836)。
+- [ ] 跟踪 mcppls 的 clangd `ExtractFunction` 自检。`highway_session.cpp`、`upload_budget.cpp`、`tlv.cpp`、`async_http.cpp`、`test_modules.cpp` 通过。`oidb.cpp` 和 `msf_client.cpp` 对 `break/continue` 的提取检查退出 3，独立 11 行无模块 `switch` 样例亦可复现；两个文件的 `mcppls serve` 实测定义跳转、悬停、注入诊断和撤销清除通过。保留命令行检查缺口，不关闭重构能力。
+- [ ] 处理 Windows ARM64 新实验版 GCC 17 的 [JSON / 标准库模块声明冲突](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466388884/job/155717394151)。[原生最小复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467499007/job/155720841851) 中先包含 `<algorithm>` 后导入模块触发 `noexcept` 冲突；[先包含 `<functional>`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467360662/job/155720421731) 通过。统一 [JSON 头边界](../qqnt/include/deepsuki/qqnt/json.hpp)，不锁编译器版本，待新工具链整包复测。
 - [x] 定义框架版本权威来源、兼容边界、0.x 升级规则、预发布与稳定发布、构建追溯和回滚。版本工具统一检查、预览和更新 C++ 与 mcpp，正常开发不修改版本。[版本工具](../scripts/qqnt_version.py) 的 15 项回归通过。隔离副本实测 `0.3.0` → `0.4.0-rc.1`、模拟匹配标签和 `mcpp build --configure-only --strict --offline` 通过，仓库仍为 `0.3.0`。
 - [ ] 移除顶层 vcpkg 清单遗留的 `0.1.1`，让它只描述依赖，不再成为第三份框架版本。用四平台分支候选构建检查解析和打包。
 - [x] 分离候选、预发布、正式版与旧线补丁。发布步骤只接受新建标签，不使用 `--clobber` 或 `release edit`；本机用模拟 `gh` 执行工作流片段，验证 RC、Latest、旧线补丁、拒绝覆盖及校验文件；未创建标签或发布。

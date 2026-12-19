@@ -8,7 +8,7 @@
 #include "deepsuki/qqnt/native/qqnt_api.h"
 #include "deepsuki/qqnt/wtlogin/nt_login.hpp"
 
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 #include <trantor/net/EventLoopThread.h>
 #include <trantor/net/TcpClient.h>
 #include <trantor/net/TcpServer.h>

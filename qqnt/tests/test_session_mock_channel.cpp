@@ -1,6 +1,6 @@
 #include "session_mock_channel.hpp"
 
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 #include <trantor/net/EventLoop.h>
 
 #include <utility>

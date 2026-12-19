@@ -1,5 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 #include <trantor/net/EventLoopThread.h>
 #include <trantor/net/TcpClient.h>
 #include <trantor/net/TcpConnection.h>

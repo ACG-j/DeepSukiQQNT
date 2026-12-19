@@ -1,6 +1,6 @@
 #pragma once
 
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 
 #include <functional>
 #include <memory>

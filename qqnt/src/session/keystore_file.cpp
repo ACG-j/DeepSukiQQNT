@@ -5,7 +5,7 @@
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
 
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 
 #include <algorithm>
 #include <filesystem>
