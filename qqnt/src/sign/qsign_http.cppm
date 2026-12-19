@@ -9,8 +9,9 @@ module;
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
-#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <trantor/net/TcpClient.h>
 #include <trantor/net/Resolver.h>
 
@@ -27,13 +28,10 @@ struct Endpoint {
 
 std::optional<Endpoint> parseUrl(const std::string& url);
 
-struct HttpJsonResponse {
-    int statusCode{0};
-    nlohmann::json json;
-};
+// Status and decoded body. Instantiate the JSON value only in implementation units.
+using HttpJsonResponse = std::pair<int, nlohmann::json>;
 
 using HttpJsonCallback = std::function<void(std::expected<HttpJsonResponse, std::string>)>;
-
 
 struct HttpRequestState;
 

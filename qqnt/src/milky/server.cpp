@@ -81,14 +81,16 @@ struct MilkyServer::Impl {
             auto self = weakThis.lock();
             if (!self || !self->api.running()) return;
             if (auto event = detail::toMilkyNotice(notice)) {
-                self->broadcastEvent(event->type, std::move(event->data));
+                auto& [type, data] = *event;
+                self->broadcastEvent(type, std::move(data));
             }
         };
         cbs.onRequest = [weakThis](const protocol::PushEvent& req) {
             auto self = weakThis.lock();
             if (!self || !self->api.running()) return;
             if (auto event = detail::toMilkyRequest(req)) {
-                self->broadcastEvent(event->type, std::move(event->data));
+                auto& [type, data] = *event;
+                self->broadcastEvent(type, std::move(data));
             }
         };
         if (listenerId != 0) {

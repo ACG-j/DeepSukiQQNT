@@ -18,6 +18,7 @@
 - 本批 Linux x64：`mcpp build --release --strict --offline`、`test_mcpp_abi.py` 和 `test_mcpp_integration.py`（24 例）通过；同源 CMake Release `ctest -E '^qsign_auth$'` 212 通过、外部签名 1 跳过。`prepare_mcpp.py` 与 CMake 两份编译数据库的 358 个 QQNT C++ 单元一致。未使用真实账号或签名服务。
 - [x] [Windows x64 首轮失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50493957650/job/155802527476)：`keystore_replace.cpp` 先包含 `windows.h`，MinGW 在 C 链接上下文中引入标准库声明，与 `import std` 冲突。将 `<cstdlib>` 放在平台头之前，[Windows x64 第二轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50494710410/job/155804862303) 已编译通过该单元，随后在两条 CLI 链接时发现独立问题。
 - [x] 复现并修复 MinGW 的 `std::make_shared` 重复符号。第二轮的四个报错单元（`forward_images`、`media_pipeline`、`bot_client`、`session_lifecycle`）原来只导入标准库。用 MinGW 16.2 交叉编译一个导出 `shared_ptr` 工厂的模块和包含 `<memory>` 的消费者，复现 `__tag` 重定义。在实现的全局模块片段包含 `<memory>` 后，`objdump -h` 确认该符号进入 COMDAT，最小示例链接通过。交叉链接不代表 Windows 原生运行。
+- [x] 将 8 个模块接口中的完整 JSON 头改为前置声明。[Windows ARM64 原生编译](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50495667777/job/155807802883) 在 `config_file.cpp` 初始化 JSON 时触发 GCC 17 `apply_identity_attributes` 内部错误。完整模板定义留在使用它的翻译单元。138 个 `.cppm` 均不再包含 `json.hpp`，Linux x64 两套构建通过，相关 CTest 32 通过、外部签名 1 跳过，C17 与 24 项进程集成通过。原生结果见 [#59 检查](https://github.com/xiaojiang233/DeepSukiQQNT/pull/59/checks)。
 - [ ] 缩短 OneBot 的编译依赖链。`report_mcpp_build.py` 显示最长接口链为 10 层，检查 `action_history → action_router → ws_actions → forward_server → event_subscription`，避免为缩短链条增加转发层。
 
 ## 开发环境与 mcpp 主构建切换

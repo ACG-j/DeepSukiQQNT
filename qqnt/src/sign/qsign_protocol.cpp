@@ -80,15 +80,16 @@ std::vector<SecurityChannelRequest> parseChannelRequestsArray(const nlohmann::js
 }
 
 std::expected<QSignResult, std::string> parseSignResponse(const HttpJsonResponse& http) {
-    if (http.statusCode != 200) {
+    const auto& [statusCode, body] = http;
+    if (statusCode != 200) {
         return std::unexpected("qsign: HTTP request rejected");
     }
-    if (!http.json.is_object()) {
+    if (!body.is_object()) {
         return std::unexpected("qsign: invalid JSON response");
     }
-    const nlohmann::json* value = &http.json;
-    if (http.json.contains("value") && http.json["value"].is_object()) {
-        value = &http.json["value"];
+    const nlohmann::json* value = &body;
+    if (body.contains("value") && body["value"].is_object()) {
+        value = &body["value"];
     }
     auto readHex = [&](const char* key) -> std::vector<std::uint8_t> {
         if (!value->contains(key) || !(*value)[key].is_string()) {
@@ -100,8 +101,8 @@ std::expected<QSignResult, std::string> parseSignResponse(const HttpJsonResponse
     result.sign = readHex("sign");
     result.token = readHex("token");
     result.extra = readHex("extra");
-    if (http.json.contains("channel_requests")) {
-        result.channelRequests = parseChannelRequestsArray(http.json["channel_requests"]);
+    if (body.contains("channel_requests")) {
+        result.channelRequests = parseChannelRequestsArray(body["channel_requests"]);
     }
     if (result.sign.empty() && result.token.empty() && result.extra.empty()) {
         return std::unexpected("qsign: empty sign payload");
@@ -110,19 +111,20 @@ std::expected<QSignResult, std::string> parseSignResponse(const HttpJsonResponse
 }
 
 std::expected<SecurityChannelBatch, std::string> parseChannelResponse(const HttpJsonResponse& http) {
-    if (http.statusCode == 404 || http.statusCode == 405) {
+    const auto& [statusCode, body] = http;
+    if (statusCode == 404 || statusCode == 405) {
         return SecurityChannelBatch{false, {}};
     }
-    if (http.statusCode != 200) {
-        return std::unexpected("qsign: channel HTTP " + std::to_string(http.statusCode));
+    if (statusCode != 200) {
+        return std::unexpected("qsign: channel HTTP " + std::to_string(statusCode));
     }
-    if (!http.json.is_object()) {
+    if (!body.is_object()) {
         return std::unexpected("qsign: invalid channel JSON response");
     }
     SecurityChannelBatch batch;
     batch.supported = true;
-    if (http.json.contains("requests")) {
-        batch.requests = parseChannelRequestsArray(http.json["requests"]);
+    if (body.contains("requests")) {
+        batch.requests = parseChannelRequestsArray(body["requests"]);
     }
     return batch;
 }

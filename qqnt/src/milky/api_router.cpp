@@ -44,7 +44,7 @@ void dispatchApi(
     }
 
     auto voidDone = [reply](std::expected<void, std::string> res) {
-        reply(res.has_value() ? milkyOk() : milkyErr(-500, res.error()));
+        reply(res.has_value() ? milkyOk(nlohmann::json::object()) : milkyErr(-500, res.error()));
     };
 
     if (name == "get_login_info") {
