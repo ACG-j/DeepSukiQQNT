@@ -19,5 +19,5 @@ int main() {
     });
     worker.join();
     if (!caught) return 1;
-    std::println("probe={}", revision + value());
+    std::cout << "probe=" << revision + value() << '\n';
 }
