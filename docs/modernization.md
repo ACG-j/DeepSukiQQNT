@@ -16,12 +16,12 @@
   - mcpp 严格离线 Release：Catch2 202 通过、外部签名 1 跳过，Python 22 通过；模块增量探针 11 → 21 → 22。两套编译数据库 244 个 QQNT 单元一致，全为 `-std=c++26`。
 - [x] 修复 [Windows x64 DNS 测试编译失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466109852/job/155716515968)：WinSock 间接在 C 链接区首次加载 libstdc++ 声明，与 MSF 模块冲突。改在 WinSock 前包含 `<cstdint>`，[Windows 原生复测通过](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466665869/job/155718230836)。
 - [ ] 跟踪 mcppls 的 clangd `ExtractFunction` 自检。`highway_session.cpp`、`upload_budget.cpp`、`tlv.cpp`、`async_http.cpp`、`test_modules.cpp` 通过。`oidb.cpp` 和 `msf_client.cpp` 对 `break/continue` 的提取检查退出 3，独立 11 行无模块 `switch` 样例亦可复现；两个文件的 `mcppls serve` 实测定义跳转、悬停、注入诊断和撤销清除通过。保留命令行检查缺口，不关闭重构能力。
-- [ ] 处理 Windows ARM64 新实验版 GCC 17 的 [JSON / 标准库模块声明冲突](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466388884/job/155717394151)。[原生最小复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467499007/job/155720841851) 中先包含 `<algorithm>` 后导入模块触发 `noexcept` 冲突；[先包含 `<functional>`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467360662/job/155720421731) 通过。但[仍在不依赖 JSON 的网络模块复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467810165/job/155721804989)，移除头顺序绕行，改用原生声明合并探针选择工具链。待原生整包复测。
+- [x] 处理 Windows ARM64 新实验版 GCC 17 的 [JSON / 标准库模块声明冲突](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466388884/job/155717394151)。[原生最小复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467499007/job/155720841851) 中先包含 `<algorithm>` 后导入模块触发 `noexcept` 冲突；[先包含 `<functional>`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467360662/job/155720421731) 通过。但[仍在不依赖 JSON 的网络模块复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467810165/job/155721804989)，移除头顺序绕行，改用原生声明合并探针选择工具链。[原生探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50469134448/job/155725919458) 拒绝 2026.12.19 快照，2026.12.15 包（GCC 17 实验版）通过。[原生整包](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50469173720/job/155726111112) 构建、模块探针、CLI 和打包通过，配置 3 通过、1 跳过；不代表完整 Catch2 验收。
 - [x] 定义框架版本权威来源、兼容边界、0.x 升级规则、预发布与稳定发布、构建追溯和回滚。版本工具统一检查、预览和更新 C++ 与 mcpp，正常开发不修改版本。[版本工具](../scripts/qqnt_version.py) 的 15 项回归通过。隔离副本实测 `0.3.0` → `0.4.0-rc.1`、模拟匹配标签和 `mcpp build --configure-only --strict --offline` 通过，仓库仍为 `0.3.0`。
-- [ ] 移除顶层 vcpkg 清单遗留的 `0.1.1`，让它只描述依赖，不再成为第三份框架版本。用四平台分支候选构建检查解析和打包。
+- [x] 移除顶层 vcpkg 清单遗留的 `0.1.1`，让它只描述依赖，不再成为第三份框架版本。下方四平台候选构建均成功解析清单并完成打包。
 - [x] 分离候选、预发布、正式版与旧线补丁。发布步骤只接受新建标签，不使用 `--clobber` 或 `release edit`；本机用模拟 `gh` 执行工作流片段，验证 RC、Latest、旧线补丁、拒绝覆盖及校验文件；未创建标签或发布。
-- [ ] 核验四目标候选包的源码、工具链、依赖清单和 SHA-256。下一次经授权的真实发布另核对标签保护、Release 标记和资产，不用模拟结果代替。
-
+- [x] [业务模块 #49](https://github.com/xiaojiang233/DeepSukiQQNT/pull/49) 和 [版本管理 #50](https://github.com/xiaojiang233/DeepSukiQQNT/pull/50) 分别 7、5 项检查通过。[`d959549` 的四目标候选包](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50469173720) 构建通过，发布步骤跳过。下载后复核 4 份记录的源提交、编译器、Trantor、vcpkg 与包版本，5 个归档的 SHA-256 均相符。两种架构的 PE / ELF 与依赖检查通过，Windows 一键包的 CRC 和主程序一致性通过，Linux x64 解包后配置集成测试 4 项通过。
+- [ ] 下一次经授权的真实发布另核对标签保护、Release 标记和资产，不用模拟结果代替。
 
 ## 工具链决策更新（取代下文旧的双标准计划）
 

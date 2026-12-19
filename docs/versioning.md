@@ -32,7 +32,7 @@
    python3 scripts/test_release_version.py
    ```
 
-2. 先在分支手动运行 [Release](../.github/workflows/release.yml)。手动运行只产出候选包，不发 GitHub Release。检查四目标原生构建、测试、归档、动态依赖及 [发布前验收清单](modernization.md#6-发布前验收)。每个目标的 `build-<平台>.txt` 记录源码提交、运行编号、编译器、CMake、Trantor、vcpkg 及实际包版本、归档 SHA-256。Windows 一键包额外记录 Node 和 WebUI 锁文件摘要。记录来源不等于保证逐字节可复现。
+2. 先在分支手动运行 [Release](../.github/workflows/release.yml)。手动运行只产出候选包，不发 GitHub Release。检查四目标原生构建、测试、归档、动态依赖及 [发布前验收清单](modernization.md#6-发布前验收)。每个目标的 `build-<平台>.txt` 记录源码提交、运行编号、编译器、CMake、Trantor、vcpkg 及实际包版本、归档 SHA-256。Windows ARM64 另记原生编译器归档名和摘要；Windows 一键包另记 Node 和构建时 WebUI 锁文件摘要（在 Linux 上复核时注意 Windows 检出的 CRLF）。记录来源不等于保证逐字节可复现。
 3. 经维护者明确批准后，在已验收的提交上创建新标签。先查远端，已存在就停止；禁止强推、挪动或复用。标签、源码和镜像必须一致。合并 PR 本身不发版，不代替验收。
 4. 仅新建 `v*` 标签的 push 可进入发布步骤。预发布后缀或历史 `.prerelease` 标记走预发布；高于所有已有 QQNT 正式版本的新正式版才设 Latest，旧线补丁不抢 Latest。已有 Release 不覆盖，创建时要求远端标签存在。发布后核对 `SHA256SUMS.txt` 中的归档和构建记录。仓库端的标签保护和发布不可变设置由维护者单独管理，工作流不能阻止管理员在仓库外强制改写标签。
 5. 失败时不要覆盖原产物。回滚使用已核验的上一套兼容包和升级前备份，保留设备标识和配置；涉及不可逆数据迁移时先按对应说明恢复。修复后发新补丁或递增预发布序号。
