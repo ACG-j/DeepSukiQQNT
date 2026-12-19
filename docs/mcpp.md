@@ -60,7 +60,7 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 ## 更新版本
 
-以 `qqnt/include/deepsuki/qqnt/version.hpp` 的 `kFrameworkVersion` 为准。改版本时同步 `mcpp.toml` 的 `package.version`，再运行 `python3 -c 'from scripts.build_release import check_version; print(check_version())'`。发布标签为 `v` 加该版本；清单或发布标签不一致时，发布脚本在调用构建工具前退出。
+日常只运行 `python3 scripts/qqnt_version.py check`。发布准备时按[版本和发布规则](versioning.md)先预览，再用同一工具同步 `kFrameworkVersion` 和 `mcpp.toml`。镜像或 `v*` 标签不一致时，在调用构建工具前退出。
 
 ## 验证命名模块
 

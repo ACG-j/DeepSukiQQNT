@@ -2,7 +2,7 @@
 
 目标是让自有 C++ 业务使用命名模块，日常开发、依赖管理和测试以 mcpp 为主，mcppls 支持跨模块编辑，CMake 构建同一份源码。**模块化首先要降低业务耦合，文件改名不算完成。** 构建基线改为 C++26 命名模块；构建候选包不等于发布新版本。
 
-- 约束见 [AGENTS.md](../AGENTS.md)。当前构建方法见 [mcpp 开发指南](mcpp.md)，生产切换与回滚条件见 [C++26 迁移说明](cpp26.md)。
+- 约束见 [AGENTS.md](../AGENTS.md)。当前构建方法见 [mcpp 开发指南](mcpp.md)，[版本和发布规则](versioning.md)区分分支候选和标签发布，生产切换与回滚条件见 [C++26 迁移说明](cpp26.md)。
 - 从最新 `upstream/main` 切短期主题分支，向上游 `main` 提小 PR；不直接写主线。每批只改一个可独立回退的边界。试验可以放在 fork，不维护第二套业务实现。
 - 每完成一项就把 `[ ]` 改为 `[x]`，在该行或紧随其后的缩进段落记录**改了什么、如何验证、结果**，可引用 PR、CI 或测试路径。独立任务分行，部分通过只记进展。失败、跳过、未测分别写清；不得附账号、令牌或真实聊天数据。
 - 每批迁移检查：原行为测试通过；新增依赖无环且方向正确；公开接口不泄漏实现；新文件和迁移结果均不超过 600 行；两条构建路径使用同一实现。不要把特性优化、行为变更和机械迁移混在一个 PR 中。
@@ -17,8 +17,11 @@
 - [x] 修复 [Windows x64 DNS 测试编译失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466109852/job/155716515968)：WinSock 间接在 C 链接区首次加载 libstdc++ 声明，与 MSF 模块冲突。改在 WinSock 前包含 `<cstdint>`，[Windows 原生复测通过](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466665869/job/155718230836)。
 - [ ] 跟踪 mcppls 的 clangd `ExtractFunction` 自检。`highway_session.cpp`、`upload_budget.cpp`、`tlv.cpp`、`async_http.cpp`、`test_modules.cpp` 通过。`oidb.cpp` 和 `msf_client.cpp` 对 `break/continue` 的提取检查退出 3，独立 11 行无模块 `switch` 样例亦可复现；两个文件的 `mcppls serve` 实测定义跳转、悬停、注入诊断和撤销清除通过。保留命令行检查缺口，不关闭重构能力。
 - [ ] 处理 Windows ARM64 新实验版 GCC 17 的 [JSON / 标准库模块声明冲突](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466388884/job/155717394151)。[原生最小复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467499007/job/155720841851) 中先包含 `<algorithm>` 后导入模块触发 `noexcept` 冲突；[先包含 `<functional>`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467360662/job/155720421731) 通过。但[仍在不依赖 JSON 的网络模块复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467810165/job/155721804989)，移除头顺序绕行，改用原生声明合并探针选择工具链。待原生整包复测。
-- [ ] 定义框架版本权威来源、兼容边界、0.x 升级规则、预发布与稳定发布、构建追溯和回滚。版本工具统一检查、预览和更新 C++ 与 mcpp，正常开发不修改版本。
-- [ ] 分离候选、正式发布与补丁维护；发布前防止覆盖旧标签或产物，记录构建来源与依赖；不在一般业务 PR 发版。
+- [x] 定义框架版本权威来源、兼容边界、0.x 升级规则、预发布与稳定发布、构建追溯和回滚。版本工具统一检查、预览和更新 C++ 与 mcpp，正常开发不修改版本。[版本工具](../scripts/qqnt_version.py) 的 15 项回归通过。隔离副本实测 `0.3.0` → `0.4.0-rc.1`、模拟匹配标签和 `mcpp build --configure-only --strict --offline` 通过，仓库仍为 `0.3.0`。
+- [ ] 移除顶层 vcpkg 清单遗留的 `0.1.1`，让它只描述依赖，不再成为第三份框架版本。用四平台分支候选构建检查解析和打包。
+- [x] 分离候选、预发布、正式版与旧线补丁。发布步骤只接受新建标签，不使用 `--clobber` 或 `release edit`；本机用模拟 `gh` 执行工作流片段，验证 RC、Latest、旧线补丁、拒绝覆盖及校验文件；未创建标签或发布。
+- [ ] 核验四目标候选包的源码、工具链、依赖清单和 SHA-256。下一次经授权的真实发布另核对标签保护、Release 标记和资产，不用模拟结果代替。
+
 
 ## 工具链决策更新（取代下文旧的双标准计划）
 

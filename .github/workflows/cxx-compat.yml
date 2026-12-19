@@ -7,6 +7,7 @@ on:
       - 'mcpp.toml'
       - 'qqnt/**'
       - 'scripts/build_release.py'
+      - 'scripts/qqnt_version.py'
       - 'scripts/test_release_version.py'
       - 'scripts/module_probe/**'
       - 'scripts/setup_windows_arm_gcc.ps1'
@@ -49,7 +50,7 @@ jobs:
           persist-credentials: false
       - name: Check QQNT version consistency
         run: |
-          python3 -c 'from scripts.build_release import check_version; print("QQNT version:", check_version())'
+          python3 scripts/qqnt_version.py check
           python3 scripts/test_release_version.py
       - name: Build pinned Trantor with its own dialect
         run: |
