@@ -8,6 +8,10 @@ set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 set(qqnt_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../qqnt")
 
 add_executable(module_probe main.cpp value.cpp)
+if(MINGW)
+    # Exercise the same static exception and threading runtime as the package.
+    target_link_options(module_probe PRIVATE -static)
+endif()
 target_include_directories(module_probe PRIVATE "${qqnt_dir}/include")
 target_sources(module_probe PRIVATE FILE_SET CXX_MODULES
     BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}" "${qqnt_dir}/src"

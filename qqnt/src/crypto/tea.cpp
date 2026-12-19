@@ -1,5 +1,6 @@
 module;
 #include <openssl/rand.h>
+#include <cstring> // Keep fortified memcpy declarations in the global module fragment.
 
 module deepsuki.qqnt.crypto.tea;
 import std;

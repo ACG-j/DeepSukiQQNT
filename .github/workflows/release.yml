@@ -131,7 +131,13 @@ jobs:
       - name: Install C/C++ dependencies (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: .\build\vcpkg\vcpkg.exe install --triplet "${{ matrix.triplet }}"
+        run: |
+          $triplet = '${{ matrix.triplet }}'
+          .\build\vcpkg\vcpkg.exe install --triplet $triplet --host-triplet $triplet
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content 'build/vcpkg/buildtrees/*/*-out.log' -Tail 12 -ErrorAction SilentlyContinue
+            exit 1
+          }
 
       - name: Install C/C++ dependencies (Linux)
         if: runner.os == 'Linux'
