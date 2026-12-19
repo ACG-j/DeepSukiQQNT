@@ -1,6 +1,6 @@
 # QQNT C++ 现代化执行清单
 
-目标是让自有 C++ 业务使用命名模块，日常开发、依赖管理和测试以 mcpp 为主，mcppls 支持跨模块编辑，CMake 构建同一份源码。**模块化首先要降低业务耦合，文件改名不算完成。** 本计划不改变当前发布配置。
+目标是让自有 C++ 业务使用命名模块，日常开发、依赖管理和测试以 mcpp 为主，mcppls 支持跨模块编辑，CMake 构建同一份源码。**模块化首先要降低业务耦合，文件改名不算完成。** 构建基线改为 C++26 命名模块；构建候选包不等于发布新版本。
 
 - 约束见 [AGENTS.md](../AGENTS.md)。当前构建方法见 [mcpp 开发指南](mcpp.md)，生产切换与回滚条件见 [C++26 迁移说明](cpp26.md)。
 - 从最新 `upstream/main` 切短期主题分支，向上游 `main` 提小 PR；不直接写主线。每批只改一个可独立回退的边界。试验可以放在 fork，不维护第二套业务实现。
@@ -9,10 +9,10 @@
 
 ## 工具链决策更新（取代下文旧的双标准计划）
 
-- [ ] 核实 MSVC 和 GNU 的实际模块、`span::at`、饱和转换能力，区分标准库、编译器和构建系统。
-- [ ] mcpp、CMake 和测试统一 C++26 命名模块，移除双源码路径，验证 Linux 完整回归和 LSP。
+- [x] [Windows 原生探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163)：MSVC 19.52.37032 能用 `import std;`，STL 202609 无 `span::at` 和饱和转换。Linux 本机和 MinGW x64 的 GCC 16.2 分别报告 `202311L` / `202603L`，详见[工具链核查](cpp26.md)。
+- [x] mcpp、CMake 和测试统一 C++26 命名模块。移除 89 处条件分支，22 个接口、22 个实现单元、13 条跨模块依赖无环。Linux x86-64 CTest 201 通过，mcpp 严格离线 Release 下 Catch2 197 通过，两者各跳过外部服务 1 项；Python 集成 22 通过。模块探针新增跨单元异常与线程检查，mcpp 增量结果 11 → 21 → 22。
 - [ ] Linux 与 Windows 转向支持现用特性的 g++，验证两个架构的构建、打包及运行时依赖；未通过的目标不发布。
-- [ ] Docker 改用同一套 C++26 模块源码并验证构建。
+- [x] Docker 改用同一套 C++26 模块源码。Linux x86-64 上 Ubuntu 26.04、GCC 16.0.1、CMake 4.5.1、Ninja 构建镜像 `bca9138dd189`，`ldd` 无缺失依赖，断网容器 `qqnt_onebot --help` 返回 0。未做 ARM64 镜像及部署验收。
 
 ## 0. 建立基线
 
@@ -31,8 +31,7 @@
 - [x] [mcpp PR 检查](../.github/workflows/mcpp.yml) 覆盖清单、构建脚本和模块变更。[Linux x86-64 干净环境实测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50319476515)：Release 构建成功，probe / config / management 分别 7 / 2 / 9 通过，Catch2 108 通过、1 外部服务跳过，模块探针 11 → 21 → 22。
 - [x] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
   - [六库评估](mcpp.md#mcpp-原生依赖评估)：mcpp 默认清单接管 JSON 及测试专用 Catch2，其余四库保留显式供应。Linux x86-64/glibc 在 `6dde28f` 副本从空 `target/` 离线构建，Catch2 123 通过、1 外部服务跳过，Python 19 通过，模块探针 11 → 21 → 22。[干净 Debian CI](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50338853369) 未预装系统 JSON 和 Catch2，在线解析并编译 3.12.0 / 3.15.2，结果相同。此项验收限 Linux x86-64/glibc，不含额外的 bubblewrap 隔离。
-- [ ] 验收真实业务模块的 mcppls 诊断和跳转，不能用上面的独立探针代替。Linux x86-64 运行 `mcppls check --root . qqnt/src/net/async_http.cpp` 识别到 mcpp tier 1，但将 `http.cppm` 和实现 `http.cpp` 同时报为提供者，clangd 报 `pp_cond_span_module_decl`，不接受条件编译内的模块声明；旧 `qqnt/src/codec/tlv.cpp` 同样复现。后续隔离验证无条件模块声明和 C++23 同源方案，不屏蔽诊断。
-  - 隔离对照：从 `ae80fab` 导出副本，仅展开 `DEEPSUKI_QQNT_MODULES` 的 89 个条件分支为模块路径，mcpp 严格离线 Release 构建通过。`mcppls check` 对 `tlv.cpp` 和 `async_http.cpp` 返回 0；stdio 从 TLV 跳到 `wire.cppm` 的 `Reader`，悬停、补全、错误诊断及撤销清除通过。但 `test_modules.cpp` 检查仍非零，副本未保留 C++23 分支，不能直接替换生产源码。
+- [x] 验收真实业务模块的 mcppls 诊断和跳转。移除条件模块声明后，Linux x86-64 下 mcppls 0.0.16 的 `check --root .` 对 `tlv.cpp`、`async_http.cpp` 通过；用 `requires` 验证两个异步入口的调用和返回类型后，`test_modules.cpp` 不再触发 clangd 的 `ExpandDeducedType` 失败，检查也通过。stdio 实测从 TLV 跳到 `wire.cppm` 的 `Reader`，悬停、补全、错误诊断及撤销清除通过。未验收图形编辑器。
 - [ ] 隔离 mcpp 的两个 CLI 辅助实现。实测 `--strict` 拒绝 `[targets.*].sources` 和 `[targets.*.build].sources`；当前使用包级源文件。Linux `nm -C` 在两个 mcpp 产物均能看到两组 `cli::` 符号，CMake 已分别链接。后续比较工作区分包与目标级源码支持，保留现有运行和测试命令。
 - [x] Windows 控制台：MinGW x86-64 在 `39ad1d0` 的 C++26 模块路径缺少 `_fileno`、`stdout` 和 `stderr`，将 `<cstdio>` 放到 Windows 边界。交叉复查 19 个模块接口、10 个实现单元通过；C++23 同一批实现通过，日志消费者两种模式均链接为 x86-64 PE。未覆盖依赖 Trantor 的 3 个模块接口，不是完整 Windows 构建或原生运行。Linux x86-64 mcpp 197 通过、Python 22 通过、CMake 两条路径各 CTest 201 通过，各跳过外部签名 1 项。
 - [ ] 在其他目标复核 mcpp 依赖的 ABI 和头文件来源，分别记录交叉编译和原生测试，特别检查 Windows 静态依赖与 CRT。
@@ -111,22 +110,22 @@
 
 ## 5. 按收益使用 C++26
 
-- [ ] 核查 `span::at`、饱和转换和 `from_chars` 的实际库能力；保留截断返回、拒绝溢出与完整消费输入的区别，比较 23/26 结果。
+- [x] 核查 `span::at`、饱和转换和 `from_chars`：见[工具链与行为约束](cpp26.md)。相对 `3c989f0`，`test_codec.cpp` 的截断和溢出、`test_media_stack.cpp` 的饱和边界、`test_http_transport.cpp` 的 `4abc` 拒绝用例仍通过。Linux GCC 16.2 实测 `from_chars_result` 可转布尔，但不会代替完整消费检查，现有解析不改。
 - [ ] 区分同步借用与异步持有的回调；只在不逃逸且可调用性明确的场景试用 `function_ref`，覆盖空回调、取消和销毁。
 - [ ] 只对有严格容量上限的集合试用 `inplace_vector`；验证满容量行为、完整消息计数和分配变化。没有收益则记录结论，不强行替换。
 - [ ] 评估反射和执行器的工具链覆盖与收益。仅在隔离样例中比较，不把试验性能力变成业务层或发布的硬依赖。
 
 ## 6. 发布前验收
 
-按 [C++26 迁移与回滚](cpp26.md) 执行。同一提交的两条构建线在四个目标上连续通过两轮，核对架构、依赖、CLI、临时配置、打包和行为差异。分别记录原生执行与交叉构建，不用模拟结果代替原生验收。
+按 [C++26 迁移与回滚](cpp26.md) 执行。同一提交在四个目标上连续通过两轮 C++26 构建和原生验证，核对架构、依赖、CLI、临时配置、打包和行为差异。分别记录原生执行与交叉构建，不用模拟结果代替原生验收。
 
-- [ ] Linux x86-64 候选包原生验证。
-- [ ] Linux ARM64 候选包原生验证。
+- [ ] Linux x86-64 候选包原生验证。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456426865/job/155685989840) 原生构建、CLI 和打包通过，下载后复核 ELF、依赖及 `test_config_integration.py` 4 项通过。
+- [ ] Linux ARM64 候选包原生验证。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456426865/job/155685989795) 原生构建、CLI 和打包通过，下载后复核 ELF AArch64、动态依赖仅 libc 和加载器。
 - [ ] Windows x86-64 候选包与一键运行包原生验证。
-- [ ] Windows ARM64 候选包原生验证。
+- [ ] Windows ARM64 候选包原生验证。动态链接探针抛出 `out_of_range` 后终止；改用与发布包相同的静态运行时，[跨模块异常和线程探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 通过，不代表完整产物验收。
 - [ ] Docker 构建、启动与回滚验证；确认复用配置不会重置设备标识。
 - [ ] 分别运行 ASan/UBSan 和 TSan，复测断连、并发取消和退出；对照第 0 节构建指标与运行性能，解释回退。
-- [ ] 单独评审生产默认值变更，更新开发、部署和回滚文档；保留至少一个发布周期的 C++23 选项。
+- [ ] 单独评审生产默认值变更，更新开发、部署和回滚文档；回滚使用之前验收的整套产物，不在当前源码切换标准。
 
 ## 复查文件体量
 

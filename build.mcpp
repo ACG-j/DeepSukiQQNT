@@ -76,7 +76,8 @@ int main() {
     }
 
     if (windows) {
-        // Match the Windows defines in CMake; use a target-ABI static dependency prefix.
+        // Keep the GNU exception runtime in the executable, as in release builds.
+        mcpp::link_flag("-static");
         for (const auto* define : {"NOMINMAX", "WIN32_LEAN_AND_MEAN", "_WIN32_WINNT=0x0A00", "CARES_STATICLIB"}) {
             mcpp::define(define);
         }

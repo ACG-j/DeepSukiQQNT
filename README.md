@@ -1,12 +1,12 @@
 <div align="center">
   <img src="webui/src/assets/qqnt-icon.png" alt="DeepSuki QQNT" width="88" />
   <h1>DeepSuki QQNT</h1>
-  <p>独立运行的开源 QQNT 协议框架 · <strong>C++26 / C++23</strong> 运行时 · <strong>OneBot 11</strong> / <strong>Milky</strong> · <strong>WebUI</strong></p>
+  <p>独立运行的开源 QQNT 协议框架 · <strong>C++26</strong> 运行时 · <strong>OneBot 11</strong> / <strong>Milky</strong> · <strong>WebUI</strong></p>
 
   <p>
     <a href="https://github.com/xiaojiang233/DeepSukiQQNT/releases"><img src="https://img.shields.io/github/v/release/xiaojiang233/DeepSukiQQNT?style=flat-square&color=c2457e" alt="Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="License" /></a>
-    <img src="https://img.shields.io/badge/C%2B%2B-26%20%2F%2023-00599C?style=flat-square&logo=cplusplus" alt="C++26 / C++23" />
+    <img src="https://img.shields.io/badge/C%2B%2B-26-00599C?style=flat-square&logo=cplusplus" alt="C++26" />
     <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20%7C%20Docker-lightgrey?style=flat-square" alt="Platform" />
     <a href="https://discord.gg/bUs8cE58R"><img src="https://img.shields.io/badge/Discord-Community-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord" /></a>
     <img src="https://img.shields.io/badge/QQ%E7%BE%A4-1138937540-12B7F5?style=flat-square" alt="QQ 交流群 1138937540" />
@@ -135,19 +135,19 @@ qqnt_onebot --config config.json
 
 #### 从源码编译
 
-CMake 开发构建优先使用工具链已识别的 C++26 模式；显式指定 `-DCMAKE_CXX_STANDARD=26` 时不降级。mcpp 开发构建使用 C++26；发布包和 Docker 默认仍走 C++23，详见[迁移和回滚指南](docs/cpp26.md)。
+日常开发优先用 [mcpp + mcppls](docs/mcpp.md)。QQNT 只构建 C++26 命名模块，使用支持 `import std;`、`std::span::at` 和饱和转换的 g++ 与 libstdc++。Windows 用 MinGW-w64，不混用 MSVC 静态库。详见[工具链验证与回滚](docs/cpp26.md)。
 
-需要 **CMake 3.25+**、支持 `std::expected` 的 C++23 或更新的编译器与标准库、OpenSSL 3、zlib、`nlohmann_json`、`c-ares`、Trantor `1.5.28`（测试需 Catch2 3）：
+使用 CMake 时需要 **CMake 4.5+**、Ninja、OpenSSL 3、zlib、`nlohmann_json`、`c-ares`、Trantor `1.5.28`（测试需 Catch2 3）：
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
-ctest --test-dir build --output-on-failure
+cmake -S . -B build/qqnt -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
+cmake --build build/qqnt -j
+ctest --test-dir build/qqnt --output-on-failure
 ```
 
 如未安装 Catch2，构建时传入 `-DDEEPSUKI_QQNT_BUILD_TESTS=OFF`。
 
-开发命名模块优先使用 [mcpp + mcppls](docs/mcpp.md)。CMake 保留 C++23 兼容构建，仍用于 Docker 和发布。
+从旧构建切换时用新目录，不复用不同工具链生成的模块缓存。
 
 </details>
 
