@@ -7,5 +7,11 @@
     "openssl",
     "zlib"
   ],
+  "features": {
+    "tests": {
+      "description": "Dependencies for the QQNT CTest suite (CI opt-in).",
+      "dependencies": ["catch2"]
+    }
+  },
   "builtin-baseline": "66c0373dc7fca549e5803087b9487edfe3aca0a1"
 }

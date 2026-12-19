@@ -102,6 +102,15 @@ def cmake_configure(source: Path, build: Path, prefix: Path, toolchain: Path, tr
     run(command)
 
 
+def build_trantor(build: Path, prefix: Path, toolchain: Path, triplet: str, link: list[str]) -> None:
+    cmake_configure(fetch_trantor(), build, prefix, toolchain, triplet, [
+        "-DBUILD_TESTING=OFF",
+        "-DBUILD_SHARED_LIBS=OFF",
+    ] + link)
+    run(["cmake", "--build", str(build)])
+    run(["cmake", "--install", str(build)])
+
+
 def pe_sections(data: bytes) -> tuple[int, list[tuple[int, int, int]]]:
     if data[:2] != b"MZ":
         raise SystemExit("not a PE file")
@@ -232,13 +241,8 @@ def main() -> None:
     toolchain = args.vcpkg_root / "scripts" / "buildsystems" / "vcpkg.cmake"
     if not toolchain.is_file():
         raise SystemExit(f"missing vcpkg toolchain: {toolchain}")
-    trantor = fetch_trantor()
     prefix = ROOT / "build" / "deps"
     windows = platform.system() == "Windows"
-    common = [
-        "-DBUILD_TESTING=OFF",
-        "-DBUILD_SHARED_LIBS=OFF",
-    ]
     if windows:
         link = ["-DCMAKE_EXE_LINKER_FLAGS_RELEASE=-static -s"]
     else:
@@ -247,9 +251,7 @@ def main() -> None:
             f"-DCMAKE_C_FLAGS=-ffile-prefix-map={ROOT}=.",
             f"-DCMAKE_CXX_FLAGS=-ffile-prefix-map={ROOT}=.",
         ]
-    cmake_configure(trantor, ROOT / "build" / "trantor-build", prefix, toolchain, args.triplet, common + link)
-    run(["cmake", "--build", str(ROOT / "build" / "trantor-build")])
-    run(["cmake", "--install", str(ROOT / "build" / "trantor-build")])
+    build_trantor(ROOT / "build" / "trantor-build", prefix, toolchain, args.triplet, link)
     cmake_configure(
         ROOT,
         ROOT / "build" / "qqnt-build",
