@@ -1,7 +1,7 @@
 #pragma once
 
 #include <expected>
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 #include <string>
 #include <utility>
 

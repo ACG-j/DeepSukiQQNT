@@ -8,7 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 
 #include <cstdint>
 #include <cstring>

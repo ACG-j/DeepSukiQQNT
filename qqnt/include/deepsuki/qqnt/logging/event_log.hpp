@@ -1,7 +1,7 @@
 #pragma once
 
 // Keep legacy includes ahead of the import while this header is used transitively.
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 #include <cstdint>
 #include <deque>
 #include <mutex>

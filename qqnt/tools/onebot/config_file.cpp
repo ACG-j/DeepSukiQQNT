@@ -4,7 +4,7 @@
 #include "deepsuki/qqnt/device_identity.hpp"
 
 #include <fstream>
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 #include "deepsuki/qqnt/logging/console_logger.hpp"
 
 namespace deepsuki::qqnt::cli::onebot {

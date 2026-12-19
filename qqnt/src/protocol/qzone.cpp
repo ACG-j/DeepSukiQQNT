@@ -1,6 +1,6 @@
 module;
 #include "deepsuki/qqnt/net/event_loop_fwd.hpp"
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 
 module deepsuki.qqnt.protocol.qzone;
 import std;

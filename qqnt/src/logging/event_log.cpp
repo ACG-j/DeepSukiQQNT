@@ -1,5 +1,5 @@
 module;
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 
 module deepsuki.qqnt.logging.event_log;
 import std;

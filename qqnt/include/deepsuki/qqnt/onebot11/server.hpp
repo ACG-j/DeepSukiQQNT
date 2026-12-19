@@ -2,7 +2,7 @@
 
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 
 #include <cstdint>
 #include <expected>

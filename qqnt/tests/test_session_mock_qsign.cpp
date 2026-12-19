@@ -1,6 +1,6 @@
 #include "session_mock_qsign.hpp"
 
-#include <nlohmann/json.hpp>
+#include "deepsuki/qqnt/json.hpp"
 #include <trantor/net/TcpConnection.h>
 
 #include <string>
