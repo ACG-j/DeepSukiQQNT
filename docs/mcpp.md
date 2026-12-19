@@ -76,6 +76,8 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 网络组件在 `deepsuki.qqnt.net.` 下分别导入。只需要 URL、表单解析和 `AsyncHttpResponse` 时用 `http`，该接口不依赖 Trantor。服务端请求与 WebSocket 帧分别用 `http_server`、`websocket`。`async_http` 和内部的 `http_response_reader` 共用 `http` 的值类型，读取器不依赖请求生命周期。`resource_loader` 只在实现中导入 `async_http`；备用 DNS 使用内部的 `backup_dns`。旧的 `http_ws_util.hpp` 只为原有调用方保留。
 
+业务按需导入 `deepsuki.qqnt.` 下的 `msf.msf_client`、`highway.frame`、`highway.uploader`。连接持有候选地址和定时器，事件循环由调用方提供；上传任务逐帧推进，预算和地址策略是内部模块。协议服务导入 `protocol.` 下的 `group_operations`、`social_ops`、`system_services`、`rich_media` 或 `qzone`。仅处理 OIDB 信封用 `protocol.oidb`，获取上传端点用 `protocol.highway_session`，不再引入设备、登录或群管理接口。置顶、戳一戳和表情回应归 `social_ops`。
+
 部分接口被传统头传递使用。它们在全局模块片段放置所需的库头，相应 `.hpp` 在导入前先包含这些头，避免混合构建时 GCC 重复声明标准库类型。实现单元用 `import std;`，平台宏和第三方 C 头留在全局模块片段。新模块消费者直接 `import`，不要再叠加同名兼容头。见 [独立消费者测试](../qqnt/tests/test_modules.cpp)。
 
 准备好 mcpp 本机工具链后，可在仓库根目录运行：
