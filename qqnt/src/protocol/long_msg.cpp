@@ -4,7 +4,7 @@
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
 
 #include <zlib.h>
-#include "deepsuki/qqnt/json.hpp"
+#include <nlohmann/json.hpp>
 #include <openssl/rand.h>
 
 #include <algorithm>

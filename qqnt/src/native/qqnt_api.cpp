@@ -7,7 +7,7 @@
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 #include "deepsuki/qqnt/session/bot_session.hpp"
 
-#include "deepsuki/qqnt/json.hpp"
+#include <nlohmann/json.hpp>
 #include <trantor/net/EventLoopThread.h>
 
 #include <future>
