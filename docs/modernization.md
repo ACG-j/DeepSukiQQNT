@@ -11,14 +11,15 @@
 
 - [x] Windows ARM64 原生检查扩展到完整离线 CTest。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699089) 发现 203 个 Catch2 用例和 3 个集成入口，205 通过、外部签名 1 跳过。Catch2 只在测试时启用，默认发布清单不安装。
 - [x] 修复 Linux ARM64 心跳重连回归中的 Catch2 并发断言崩溃，并检查 OneBot 回环夹具同类问题；不能删掉对帧的校验。[原生失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699385) 为 Catch2 在两线程重入输出重定向；会话夹具把首个异常交给停止屏障后的测试线程，OneBot 夹具回传静态错误标签。Linux x64 心跳重连 60 次、模拟坏帧回传 15 次通过；[原生 Linux ARM64 复验通过](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50476423833/job/155748791036)。
-- [ ] 在四平台打包任务中解包后运行 CLI、临时配置、管理接口和 OneBot 消息回环，不用构建目录的未剥离程序代替交付物。
-- [ ] 修复 [Windows x64 链接失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50476423833/job/155748790825)：消息分区内联函数的静态十六进制表被多个实现单元定义。改用局部常量视图，复验 Windows 两种架构。
+- [x] [四平台打包任务](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50477820473) 现在解包后直接运行 CLI、临时配置、管理接口和 OneBot 消息回环。Linux 两个目标各 15 例通过，Windows 各 13 例通过、2 项 POSIX 信号测试跳过。Linux x64 去掉归档内可执行位的负例能阻止验收。
+- [x] 修复 [Windows x64 链接失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50476423833/job/155748790825)：消息分区内联函数的静态十六进制表被多个实现单元定义。改用局部常量视图，[Windows x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50477537281/job/155752220244) 和 [Windows ARM64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50477537281/job/155752220614) 均重新链接并通过回归。
 - [x] 领域值拆为 `contact_types`、`message_types`、`push_events`，替代 448 行的 `entities.hpp`。联系人、文件、消息协议及共享 OIDB 回复均改为模块，群操作与社交运行时头不再导入联系人编解码。协议目录不再有项目头文件。CMake 依赖扫描：46 个主模块、7 个内部分区、60 个实现单元，88 条边无环；395 个文件无分层违规。两套编译数据库的 264 个 QQNT 单元一致，只有 `-std=c++26`。
 - [x] 群提醒额度独立于群文件，长消息复用 `proto_fields::visitFields`。`test_long_msg.cpp` 在旧实现上 3 例 13 项断言通过，固定群聊和私聊请求、重复资源 ID、缺失字段、损坏压缩包和 16 MiB 解压边界。迁移后 `test_group_fs_split.cpp`、`test_message_bytes.cpp` 和长消息回归通过。
 - [x] 新增 `test_onebot_message_integration.py`，启动真实 `qqnt_onebot`，回环模拟签名、注册、心跳和 MSF 回执。核对群号、中文与 CQ 转义、等待回执、跨端点按 ID 读回；POSIX 另验挂起发送时注销退出。Linux x64 两条用例连续 60 轮通过。CMake 与 mcpp 均执行，不代替真实账号验收。
 - [x] [纯 C 消费者](../qqnt/tests/native_consumer.c) 只包含公开 C 接口及标准头，验证错误、回调、监听启停与销毁。Linux x64 `gcc -std=c17` 生成的同一对象分别链接 CMake 和 mcpp 的 C++26 静态库，各 25 次通过。Milky 模拟对端也改在测试线程断言，`qqnt_c_consumer` 和 Milky 联合场景各 30 次通过，CMake Release 全套 212 通过、外部签名 1 跳过。
 - [x] 关闭管理接口测试收到的 401 响应。Python 3.14 `PYTHONWARNINGS=always::ResourceWarning` 复跑 mcpp 的 4 组进程集成共 24 例通过，无资源告警。
-  - 协议迁移后（`b500411`），Linux x64 的 ASan + UBSan、TSan 独立构建各 211 通过、1 外部签名跳过。严格离线 mcpp Release 下 Catch2 206 通过、1 跳过，增量探针 11 → 21 → 22。`mcppls check` 对联系人、群提醒、消息编解码、TLV、异步 HTTP、库外消费者 6 个单元均返回 0。
+- [x] 在合并链接修复与纯 C 回归的 `53c8f10` 上复测。Linux x64 CMake Release、ASan + UBSan、TSan 三个独立构建各 212 通过、1 外部签名跳过。严格离线 mcpp Release 下 Catch2 206 通过、1 跳过，10,432 项断言通过，Python 24 例通过，增量探针 11 → 21 → 22。`mcppls check` 对联系人、群提醒、消息编解码、TLV、异步 HTTP、库外消费者 6 个单元均返回 0。分层检查 396 个文件无违规。mcpp 与 CMake 的 264 个 C++ 单元完全一致。
+- [x] [`03624cd` 的原生 CTest](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50477862083)：Linux、Windows 各 x64 与 ARM64 都是 211 通过、1 外部签名跳过。每个平台均运行纯 C 消费者和 4 组进程集成。CI 不运行独立服务的 `qsign_auth`，因此比本机少一项。
 
 ## 业务模块与版本管理推进
 
@@ -97,6 +98,8 @@
 - [ ] 迁移会话与运行时，验证重连、队列满载、取消和销毁；明确每份可变状态的唯一拥有者。
 - [ ] 迁移 OneBot、Milky、管理接口与 CLI；保留 `native/qqnt_api.h`，用 C 消费者验证公开 ABI。
 - [ ] 清点剩余自有业务头与跨模块文本包含，验证工具和测试按需导入，不用全量重导出掩盖依赖。
+  - `03624cd` 盘点：130 个 `.hpp`（公开目录 43、实现目录 56、工具 19、测试 12）及独立 C 头 `native/qqnt_api.h`。53 个模块接口或分区和 60 个实现单元仅文本包含两种项目头：`net/event_loop_fwd.hpp` 9 处、`version.hpp` 1 处。根模块不重导出，联系人及消息模块只重导出各自签名需要的 3 个值类型模块。
+  - 仍有 22 个只转接 include / import 的过渡头。排除库外导入探针 `test_modules.cpp`，实现、工具和测试的 `.cpp` 中分别有 39、19、67 处直接包含过渡头。下一批先按使用方改为直接导入，再移除无消费者的入口。
 
 ## 4. 逐个拆分超限文件
 
@@ -153,15 +156,16 @@
 
 按 [C++26 迁移与回滚](cpp26.md) 执行。同一提交在四个目标上连续通过两轮 C++26 构建和原生验证，核对架构、依赖、CLI、临时配置、打包和行为差异。分别记录原生执行与交叉构建，不用模拟结果代替原生验收。
 
-[`9edcb1d` 的候选构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459960285) 中两个 Linux 原生目标构建、打包均通过。下载复核 x86-64 与 AArch64 ELF，均只需要 libc 和加载器，最高所需 GLIBC 符号版本为 2.38。x86-64 上从解压产物再跑配置集成测试，4 项通过。不同提交的成功记录不合并计算轮次。
+同一提交 `03624cd` 的 [第一轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50477820473) 和 [第二轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50479573384) 均从分支手动触发，四目标均成功，未发布。逐轮核对 4 份构建记录的版本、源码提交、工具链、依赖和 5 个归档的 SHA-256。候选验证运行解压后的 `--help`、配置、管理和消息回环；[完整原生 CTest](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50477862083) 单独执行，不把打包任务算作第二次全套 CTest。
 
-- [ ] Linux x86-64 候选包原生验证。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456426865/job/155685989840) 原生构建、CLI 和打包通过，下载后复核 ELF、依赖及 `test_config_integration.py` 4 项通过。
-- [ ] Linux ARM64 候选包原生验证。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456426865/job/155685989795) 原生构建、CLI 和打包通过，下载后复核 ELF AArch64、动态依赖仅 libc 和加载器。
-- [ ] Windows x86-64 候选包与一键运行包原生验证。[`9edcb1d`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459960285/job/155697065135) 上 GCC 16.2 原生构建、CLI、配置（3 项通过、POSIX 信号 1 项跳过）和两类打包通过。复核 PE 架构、导入表、一键包 CRC、Python、WebUI、启动脚本及两个包内主程序一致性。尚未实际双击启动或复测回滚。
-- [ ] Windows ARM64 候选包原生验证。动态链接探针抛出 `out_of_range` 后终止；改用与发布包相同的静态运行时，[跨模块异常和线程探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 通过。[`9edcb1d`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459960285/job/155697064929) 上 Arm 原生 GCC 17.0.0 实验版构建、CLI、配置（3 项通过、POSIX 信号 1 项跳过）、打包通过，解压后复核 PE 为 ARM64，导入表无编译器或第三方运行库。仍缺同提交第二轮与完整原生回归。
+- [x] Linux x86-64 候选包原生验证。两轮各 15 例通过，解压的主程序 SHA-256 两轮一致。下载复核 ELF 和依赖，重新运行配置测试 4 项通过。
+- [x] Linux ARM64 候选包原生验证。两轮各 15 例通过，解压的主程序 SHA-256 两轮一致。复核 ELF AArch64，两个 Linux 目标均只依赖 libc 和加载器，最高所需 GLIBC 符号版本为 2.38。
+- [x] Windows x86-64 主程序候选包原生验证。两轮 GCC 16.2 解包测试各 13 通过、2 项 POSIX 信号测试跳过，PE 架构和依赖检查通过。
+- [ ] Windows x86-64 一键运行包原生验证。两轮均核对归档 CRC、内置 Python、WebUI、启动脚本和主程序与独立包逐字节一致。尚未实际双击启动或复测回滚。
+- [x] Windows ARM64 候选包原生验证。使用实验版原生 GCC 17.0.0 和静态运行时，[跨模块异常和线程探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 及完整原生回归通过。两轮解包测试各 13 通过、2 项 POSIX 信号测试跳过。复核 PE 为 ARM64，无编译器或第三方运行库依赖。
 - [ ] Docker 构建、启动与回滚验证；确认复用配置不会重置设备标识。
 - [ ] 分别运行 ASan/UBSan 和 TSan，复测断连、并发取消和退出；对照第 0 节构建指标与运行性能，解释回退。
-  - Linux x86-64 GCC 16.2.1 下 `-O0` 分别启用 `-fsanitize=address,undefined` 和 `-fsanitize=thread`，两轮完整 CTest 各 202 通过、跳过外部签名 1 项；[两个 CLI 的构建复测](build-baseline.md#统一-c26-模块后的复测) 已完成，仍缺运行性能对照。
+  - Linux x86-64 GCC 16.2.1 下 `-O0` 分别启用 `-fsanitize=address,undefined` 和 `-fsanitize=thread`，`53c8f10` 的完整 CTest 各 212 通过、跳过外部签名 1 项；[两个 CLI 的构建复测](build-baseline.md#统一-c26-模块后的复测) 已完成，新增[协议迁移前后消息回环对照](build-baseline.md#消息协议模块迁移前后的回环对照)，不代表真实网络或全部运行路径。未隔离并发压测的连接超时尚未定位，保留此项。
 - [ ] 单独评审生产默认值变更，更新开发、部署和回滚文档；回滚使用之前验收的整套产物，不在当前源码切换标准。
 
 ## 复查文件体量
