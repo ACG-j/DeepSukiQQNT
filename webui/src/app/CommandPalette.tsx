@@ -45,6 +45,9 @@ export function CommandPalette({
     } else if (!open && dialog.open) {
       dialog.close();
     }
+    return () => {
+      if (dialog.open) dialog.close();
+    };
   }, [open]);
 
   if (!open) return null;
@@ -62,6 +65,13 @@ export function CommandPalette({
       onCancel={(event) => {
         event.preventDefault();
         onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        }
       }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -118,6 +128,11 @@ export function CommandPalette({
             );
           })
         )}
+      </div>
+      <div className="palette-foot" aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+        <span><kbd>Enter</kbd> 跳转</span>
+        <span><kbd>Esc</kbd> 关闭</span>
       </div>
     </dialog>
   );

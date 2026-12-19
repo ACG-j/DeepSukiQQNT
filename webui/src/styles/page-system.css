@@ -6,6 +6,12 @@
   align-items: end;
 }
 
+.log-auto-refresh {
+  display: flex;
+  align-items: center;
+  min-height: 2.35rem;
+}
+
 @media (max-width: 960px) {
   .log-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));

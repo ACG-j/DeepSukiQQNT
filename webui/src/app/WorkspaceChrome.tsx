@@ -225,6 +225,13 @@ export function WorkspaceNavigation({
             event.preventDefault();
             onDismiss();
           }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              onDismiss();
+            }
+          }}
           onClick={(event) => {
             if (event.target === event.currentTarget) onDismiss();
           }}

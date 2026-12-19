@@ -375,7 +375,7 @@ export function ChatComposer({
               onClick={() => setPicker((value) => (value === "at" ? null : "at"))}
             >
               <AtSign size={14} aria-hidden="true" />
-              @
+              提及
             </Button>
           )}
         </div>

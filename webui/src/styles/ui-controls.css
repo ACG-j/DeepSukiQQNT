@@ -58,6 +58,14 @@
   box-shadow: 0 6px 18px -4px color-mix(in srgb, var(--accent-strong) 54%, transparent);
 }
 
+.btn-primary:disabled {
+  background: var(--surface-sunken);
+  color: var(--text-tertiary);
+  border-color: var(--border);
+  box-shadow: none;
+  opacity: 1;
+}
+
 .btn-secondary {
   background: var(--surface-solid);
   color: var(--text);

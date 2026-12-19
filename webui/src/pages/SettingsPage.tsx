@@ -87,12 +87,15 @@ export function SettingsPage({
         ) : (
           current && (
             <div className="stack">
-              <Switch
-                label="#suki 回应"
-                checked={current.active}
-                disabled={busy || current.forced_off}
-                onChange={(enabled) => void changeSuki(enabled)}
-              />
+              <div className="theme-row">
+                <span>#suki 回应</span>
+                <Switch
+                  label={current.active ? "已开启" : "已关闭"}
+                  checked={current.active}
+                  disabled={busy || current.forced_off}
+                  onChange={(enabled) => void changeSuki(enabled)}
+                />
+              </div>
               {current.forced_off && current.enabled && (
                 <Button className="btn-link" disabled={busy} onClick={() => void changeSuki(false)}>
                   同时关闭配置中的开关

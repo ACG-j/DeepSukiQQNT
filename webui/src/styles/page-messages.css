@@ -29,6 +29,15 @@
   border-bottom: 1px solid var(--hairline);
 }
 
+.chat-list-head .ui-tabs {
+  width: 100%;
+}
+
+.chat-list-head .ui-tab {
+  flex: 1;
+  text-align: center;
+}
+
 .chat-list-head h2 {
   display: inline-flex;
   align-items: center;

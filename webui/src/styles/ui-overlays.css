@@ -91,6 +91,9 @@ li:last-child > .list-row,
 }
 
 .list-row-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--text);
@@ -148,7 +151,8 @@ li:last-child > .list-row,
 
 .empty p {
   font-size: 0.83rem;
-  max-width: 34ch;
+  max-width: 38ch;
+  text-wrap: balance;
 }
 
 .skeleton {

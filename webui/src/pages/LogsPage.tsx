@@ -111,7 +111,9 @@ export function LogsPage() {
               placeholder="过滤已加载的日志"
             />
           </label>
-          <Switch label="自动刷新（10 秒）" checked={autoRefresh} onChange={setAutoRefresh} />
+          <div className="log-auto-refresh">
+            <Switch label="自动刷新（10 秒）" checked={autoRefresh} onChange={setAutoRefresh} />
+          </div>
         </div>
       </Panel>
 
