@@ -147,6 +147,18 @@ TEST_CASE("BotClient resolves UID lazily, sends messages, and tracks push/recall
     CHECK(sendRes->protocolResult.sequence == 4201);
     CHECK(client->contacts().resolveUid(888001) == "u_friend_888");
 
+    const auto direct = client->messageStore().findById(sendRes->messageId);
+    REQUIRE(direct.has_value());
+    CHECK(direct->chatType == protocol::ChatType::Private);
+    CHECK(direct->peerUin == 888001);
+    CHECK(direct->peerUid == "u_friend_888");
+    CHECK(direct->senderUid == "u_self");
+    protocol::OutboundMessageTarget peer;
+    peer.chatType = protocol::ChatType::Private;
+    peer.peerUin = 888001;
+    peer.peerUid = "u_friend_888";
+    CHECK(mock.copyLastSendBody() == protocol::buildSendMsgRequest(peer, direct->segments, 1001, direct->random));
+
     protocol::BotGroupMember member;
     member.groupUin = 555001;
     member.uin = 888001;
@@ -166,6 +178,14 @@ TEST_CASE("BotClient resolves UID lazily, sends messages, and tracks push/recall
     REQUIRE(mentionRecord->segments.size() == 1);
     CHECK(mentionRecord->segments[0].targetUid == "u_friend_888");
     CHECK(mentionRecord->segments[0].text == "@Group Alice");
+
+    // The fake server reuses its sequence. Conversation IDs must remain distinct,
+    // while both outbound paths draw from the same client sequence.
+    CHECK(mentionResult->messageId != sendRes->messageId);
+    protocol::OutboundMessageTarget group;
+    group.groupUin = 555001;
+    CHECK(mock.copyLastSendBody() ==
+          protocol::buildSendMsgRequest(group, mentionRecord->segments, 1002, mentionRecord->random));
 
     // Push inbound group message -> check MessageIdStore and enrichment
     const auto pushBytes = buildTestGroupPushPayload(555001, 888001, "u_friend_888", 9001, "pong");

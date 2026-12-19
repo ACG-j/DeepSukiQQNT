@@ -184,6 +184,8 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_login_reply.cpp
         tests/test_contact_codecs.cpp
         tests/test_message_codec.cpp
+        tests/test_bot_client_actions.cpp
+        tests/test_bot_client_cache.cpp
         tests/test_bot_client_messaging.cpp
         tests/test_cq_codec.cpp
         tests/test_onebot_actions.cpp
