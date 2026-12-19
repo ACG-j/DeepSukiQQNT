@@ -1,7 +1,5 @@
 #pragma once
 
-#include <catch2/catch_test_macros.hpp>
-
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 #include "deepsuki/qqnt/protocol/contact_services.hpp"
@@ -61,7 +59,9 @@ public:
                     }
                     std::vector<uint8_t> frame(msfBuf_.begin(), msfBuf_.begin() + total);
                     msfBuf_.erase(0, total);
-                    handleMsfFrame(conn, frame);
+                    if (const auto* error = handleMsfFrame(conn, frame)) {
+                        frameError_ = error;
+                    }
                 }
             });
         signServer_.setRecvMessageCallback(
@@ -76,6 +76,9 @@ public:
         msfServer_.start();
         signServer_.start();
     }
+
+    // Only the test thread may assert through Catch2. Record static labels, never frame data.
+    std::string_view frameError() const { return frameError_.load(); }
 
     uint16_t msfPort() const { return msfServer_.address().toPort(); }
     uint16_t signPort() const { return signServer_.address().toPort(); }
@@ -107,27 +110,26 @@ public:
     }
 
 private:
-    void handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<const uint8_t> frame) {
+    const char* handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<const uint8_t> frame) {
         auto parsed = codec::parseServiceFrame(frame);
-        REQUIRE(parsed.has_value());
+        if (!parsed) return "service frame";
         auto plain = codec::decryptServicePayload(*parsed, d2Key);
-        REQUIRE(plain.has_value());
+        if (!plain) return "service payload";
 
         codec::Reader r(*plain);
         std::span<const uint8_t> headSpan;
         std::span<const uint8_t> bodySpan;
-        REQUIRE(r.pref32Incl(headSpan));
-        REQUIRE(r.pref32Incl(bodySpan));
+        if (!r.pref32Incl(headSpan) || !r.pref32Incl(bodySpan)) return "SSO envelope";
 
         if (parsed->protocol == codec::ServiceProtocol::Protocol13) {
             codec::Reader hr(headSpan);
             std::string cmd;
-            REQUIRE(hr.pref32Incl(cmd));
+            if (!hr.pref32Incl(cmd)) return "P13 command";
             if (cmd == "Heartbeat.Alive") {
                 auto rep = buildSsoReplyFrame(parsed->sequence, cmd, 0, {}, bodySpan, d2Key);
                 conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
             }
-            return;
+            return nullptr;
         }
 
         codec::Reader hr(headSpan);
@@ -138,13 +140,10 @@ private:
         std::span<const uint8_t> zeros;
         std::string tgt;
         std::string cmd;
-        REQUIRE(hr.i32(seq));
-        REQUIRE(hr.i32(subApp));
-        REQUIRE(hr.i32(loc));
-        REQUIRE(hr.u8(b));
-        REQUIRE(hr.raw(11, zeros));
-        REQUIRE(hr.pref32Incl(tgt));
-        REQUIRE(hr.pref32Incl(cmd));
+        if (!hr.i32(seq) || !hr.i32(subApp) || !hr.i32(loc) || !hr.u8(b) || !hr.raw(11, zeros)) {
+            return "P12 header";
+        }
+        if (!hr.pref32Incl(tgt) || !hr.pref32Incl(cmd)) return "P12 ticket or command";
 
         if (cmd == "trpc.msg.register_proxy.RegisterProxy.SsoInfoSync") {
             ProtoWriter rsp;
@@ -240,8 +239,10 @@ private:
             auto rep = buildSsoReplyFrame(seq, cmd, 0, {}, rsp.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
         }
+        return nullptr;
     }
 
+    std::atomic<const char*> frameError_{""};
     static constexpr std::array<uint8_t, 2> friendCookie{0, 13};
     static constexpr std::array<uint8_t, 2> memberCookie{42, 0};
     trantor::EventLoop* loop_;

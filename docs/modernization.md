@@ -82,6 +82,8 @@
 
 ### 测试
 
+- [x] `MockMsfRuntimeServer` 的帧校验不再从事件循环调用 Catch2。保留各字段检查，失败只记录静态阶段名，五个调用场景都在测试线程断言。#44 的 GCC 模块 CI 曾在 `[msf_split]` 触发 Catch2 `OutputRedirect` 断言，本地改前 300 次未复现，不能据此断言唯一原因；改后 C++26 模块 300 次通过，CMake 两条路径各 CTest 198 通过、1 外部签名跳过。
+
 - [x] 反向 WebSocket 的分片状态随连接保留，重连前清空。`test_onebot_reverse_ws.cpp` 用 Ping/Pong 分隔两次读取，再用完整动作标记回复序列结束。`ad71456` 同一连接只收到 `[2]`；仅保留状态而不重置会在重连后收到 `[1, 2]`。修复后同一连接为 `[1, 2]`、重连后为 `[2]`，Linux x86-64 CMake C++26 模块与 C++23 非模块各连跑 30 轮通过，完整 CTest 各 139 通过。mcpp C++26 135 通过、Python 19 通过，各构建跳过 1 项外部服务。
 
 - [x] 本地备用 DNS 测试移到 `test_backup_dns.cpp`（212 行）。C++23 和 C++26 均复现过先选 UDP 端口后 TCP 绑定失败；改为先保留 TCP 端口，仅当同号 UDP 已占用时换一对。Linux x86-64 CMake 模块构建 `ctest -R 'numeric backup DNS' --repeat until-fail:100` 全过，覆盖正常、假 IP 和截断转 TCP；另在临时副本强制首次 UDP 冲突，三场景通过。mcpp 拆前后默认测试名一致，Catch2 119 通过、Python 19 通过，CMake C++23 非模块与 C++26 模块 CTest 各 123 通过，均跳过 1 项外部服务。

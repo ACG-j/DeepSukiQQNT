@@ -222,6 +222,7 @@ TEST_CASE("BotClient resolves UID lazily, sends messages, and tracks push/recall
         destroyPromise.set_value();
     });
     REQUIRE(destroyFuture.wait_for(3s) == std::future_status::ready);
+    CHECK(mock.frameError() == "");
 }
 
 TEST_CASE("BotClient sends SsoPushAck when MsgPush has field 3 non-zero and field 4 token") {
@@ -305,6 +306,7 @@ TEST_CASE("BotClient sends SsoPushAck when MsgPush has field 3 non-zero and fiel
         destroyPromise.set_value();
     });
     REQUIRE(destroyFuture.wait_for(3s) == std::future_status::ready);
+    CHECK(mock.frameError() == "");
 }
 
 TEST_CASE("BotClient answers #suki locally and can be turned off") {
@@ -389,4 +391,5 @@ TEST_CASE("BotClient answers #suki locally and can be turned off") {
         destroyPromise2.set_value();
     });
     REQUIRE(destroyPromise2.get_future().wait_for(3s) == std::future_status::ready);
+    CHECK(mock.frameError() == "");
 }
