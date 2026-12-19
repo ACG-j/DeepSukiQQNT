@@ -1,5 +1,4 @@
-#pragma once
-
+module;
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -7,7 +6,9 @@
 #include <string_view>
 #include <vector>
 
-namespace deepsuki::qqnt::protocol {
+export module deepsuki.qqnt.protocol.group_fs;
+
+export namespace deepsuki::qqnt::protocol {
 
 struct GroupFsEntry {
     bool folder{false};
@@ -54,12 +55,6 @@ struct OfflineUploadTicket {
     std::string crcMedia;
     std::vector<std::uint8_t> uploadKey;
     std::vector<std::string> uploadUrls;
-};
-
-struct GroupAtAllRemain {
-    bool canAtAll{false};
-    std::uint32_t remainForUin{0};
-    std::uint32_t remainForGroup{0};
 };
 
 [[nodiscard]] std::vector<std::uint8_t> buildGroupFileUploadOidb(
@@ -172,11 +167,5 @@ struct GroupAtAllRemain {
     std::uint64_t clientSequence,
     std::uint32_t random,
     std::uint32_t expireTime);
-
-[[nodiscard]] std::vector<std::uint8_t> buildGroupAtAllRemainOidb(
-    std::uint64_t selfUin,
-    std::uint64_t groupUin);
-[[nodiscard]] std::expected<GroupAtAllRemain, std::string> parseGroupAtAllRemainOidb(
-    std::span<const std::uint8_t> payload);
 
 } // namespace deepsuki::qqnt::protocol

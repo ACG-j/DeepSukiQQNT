@@ -2,12 +2,12 @@
 
 #include "action_params.hpp"
 #include "deepsuki/qqnt/msf/sso_transport.hpp"
-#include "deepsuki/qqnt/protocol/entities.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 
 #include <cstdint>
 #include <utility>
 
+import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.system_services;
 import deepsuki.qqnt.protocol.social_ops;
 import deepsuki.qqnt.protocol.oidb;

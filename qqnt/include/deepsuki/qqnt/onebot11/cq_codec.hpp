@@ -1,13 +1,13 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/entities.hpp"
-
 #include <nlohmann/json.hpp>
 
 #include <expected>
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::onebot11 {
 

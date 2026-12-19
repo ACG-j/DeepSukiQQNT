@@ -1,7 +1,4 @@
-#pragma once
-
-#include "deepsuki/qqnt/protocol/entities.hpp"
-
+module;
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -9,7 +6,10 @@
 #include <string_view>
 #include <vector>
 
-namespace deepsuki::qqnt::protocol {
+export module deepsuki.qqnt.protocol.long_msg;
+import deepsuki.qqnt.protocol.message_types;
+
+export namespace deepsuki::qqnt::protocol {
 
 [[nodiscard]] std::vector<std::uint8_t> gzipCompress(std::span<const std::uint8_t> data);
 [[nodiscard]] std::expected<std::vector<std::uint8_t>, std::string> gzipDecompress(
@@ -38,4 +38,4 @@ namespace deepsuki::qqnt::protocol {
     std::string_view resId,
     std::span<const std::string> previews);
 
-} // namespace deepsuki::qqnt::protocol
+}  // namespace deepsuki::qqnt::protocol

@@ -69,6 +69,7 @@ add_library(deepsuki_qqnt STATIC
     src/protocol/message_codec.cpp
     src/protocol/rich_media.cpp
     src/protocol/group_fs.cpp
+    src/protocol/group_fs_ack.cpp
     src/protocol/long_msg.cpp
     src/protocol/qzone.cpp
     src/protocol/contact_friend_requests.cpp
@@ -150,11 +151,29 @@ target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
           include/deepsuki/qqnt/highway/uploader.cppm
           include/deepsuki/qqnt/highway/frame.cppm
           src/protocol/proto_fields.cppm
+          src/protocol/contact_fs_oidb_reply.cppm
+          src/protocol/contact_profile_wire.cppm
+          src/protocol/group_fs_ack.cppm
+          src/protocol/group_fs_request_ids.cppm
+          src/protocol/message_byte_strings.cppm
+          src/protocol/message_common_message.cppm
+          src/protocol/message_element_decode.cppm
+          src/protocol/message_element_payloads.cppm
+          src/protocol/message_group_notice.cppm
+          src/protocol/message_picture_url.cppm
           include/deepsuki/qqnt/protocol/system_services.cppm
           include/deepsuki/qqnt/protocol/social_ops.cppm
           include/deepsuki/qqnt/protocol/rich_media.cppm
           include/deepsuki/qqnt/protocol/qzone.cppm
           include/deepsuki/qqnt/protocol/oidb.cppm
+          include/deepsuki/qqnt/protocol/contact_services.cppm
+          include/deepsuki/qqnt/protocol/contact_types.cppm
+          include/deepsuki/qqnt/protocol/group_at_all_quota.cppm
+          include/deepsuki/qqnt/protocol/group_fs.cppm
+          include/deepsuki/qqnt/protocol/long_msg.cppm
+          include/deepsuki/qqnt/protocol/message_codec.cppm
+          include/deepsuki/qqnt/protocol/message_types.cppm
+          include/deepsuki/qqnt/protocol/push_events.cppm
           include/deepsuki/qqnt/protocol/highway_session.cppm
           include/deepsuki/qqnt/protocol/group_operations.cppm
           include/deepsuki/qqnt/net/http.cppm
@@ -333,6 +352,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_wtlogin.cpp
         tests/test_wtlogin_poll.cpp
         tests/test_wtlogin_exchange.cpp
+        tests/test_long_msg.cpp
         tests/test_media_stack.cpp
         tests/test_resource_loader.cpp
         tests/test_highway.cpp
@@ -360,11 +380,13 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_probe_integration.py"
                     "$<TARGET_FILE:qqnt_probe>")
             set_tests_properties(qqnt_probe_integration PROPERTIES TIMEOUT 60)
-            add_test(NAME qqnt_config_integration
-                COMMAND "${Python3_EXECUTABLE}"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_config_integration.py"
-                    "$<TARGET_FILE:qqnt_onebot>")
-            set_tests_properties(qqnt_config_integration PROPERTIES TIMEOUT 30)
+            foreach(suite IN ITEMS config onebot_message)
+                add_test(NAME qqnt_${suite}_integration
+                    COMMAND "${Python3_EXECUTABLE}"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}_integration.py"
+                        "$<TARGET_FILE:qqnt_onebot>")
+                set_tests_properties(qqnt_${suite}_integration PROPERTIES TIMEOUT 30)
+            endforeach()
         endif()
     endif()
 endif()

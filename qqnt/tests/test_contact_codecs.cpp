@@ -1,8 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/protocol/contact_services.hpp"
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 
+import deepsuki.qqnt.protocol.contact_services;
 import deepsuki.qqnt.protocol.oidb;
 
 using namespace deepsuki::qqnt;

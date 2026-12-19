@@ -1,20 +1,33 @@
-#include "message_elements.hpp"
-#include "message_picture_url.hpp"
-#include "message_fields.hpp"
+module deepsuki.qqnt.protocol.message_codec;
+import std;
+import :byte_strings;
+import :element_payloads;
+import :picture_url;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol::message_detail {
 
-MessageSegment parseOfflineImage(std::span<const uint8_t> subSpan) {
+namespace {
+
+using codec::ProtoReader;
+using proto_fields::ProtoWireType;
+using proto_fields::visitFields;
+namespace Wire = proto_fields::Wire;
+
+}  // namespace
+
+MessageSegment parseOfflineImage(std::span<const std::uint8_t> subSpan) {
     MessageSegment seg;
     seg.kind = SegmentKind::Image;
-    std::vector<uint8_t> md5Bytes;
-    std::vector<uint8_t> filePathBytes;
-    std::vector<uint8_t> dlPathBytes;
+    std::vector<std::uint8_t> md5Bytes;
+    std::vector<std::uint8_t> filePathBytes;
+    std::vector<std::uint8_t> dlPathBytes;
     std::string thumbUrl;
     std::string bigUrl;
     std::string origUrl;
-    uint32_t len = 0;
-    visitFields(subSpan, [&](ProtoReader& ir, uint32_t infField, ProtoWireType iwt) {
+    std::uint32_t len = 0;
+    visitFields(subSpan, [&](ProtoReader& ir, std::uint32_t infField, ProtoWireType iwt) {
         if (infField == 1 && iwt == Wire::LengthDelimited) {
             (void)ir.readBytesVec(filePathBytes);
         } else if (infField == 2 && iwt == Wire::Varint) {
@@ -52,11 +65,11 @@ MessageSegment parseOfflineImage(std::span<const uint8_t> subSpan) {
     return seg;
 }
 
-MessageSegment parseMarketFace(std::span<const uint8_t> subSpan) {
+MessageSegment parseMarketFace(std::span<const std::uint8_t> subSpan) {
     MessageSegment seg;
     seg.kind = SegmentKind::MarketFace;
-    std::vector<uint8_t> faceIdBytes;
-    visitFields(subSpan, [&](ProtoReader& mr, uint32_t mf, ProtoWireType mwt) {
+    std::vector<std::uint8_t> faceIdBytes;
+    visitFields(subSpan, [&](ProtoReader& mr, std::uint32_t mf, ProtoWireType mwt) {
         if (mf == 1 && mwt == Wire::LengthDelimited) {
             (void)mr.readString(seg.summary);
         } else if (mf == 4 && mwt == Wire::LengthDelimited) {
@@ -77,15 +90,15 @@ MessageSegment parseMarketFace(std::span<const uint8_t> subSpan) {
     return seg;
 }
 
-MessageSegment parseCustomFace(std::span<const uint8_t> subSpan) {
+MessageSegment parseCustomFace(std::span<const std::uint8_t> subSpan) {
     MessageSegment seg;
     seg.kind = SegmentKind::Image;
-    std::vector<uint8_t> md5Bytes;
+    std::vector<std::uint8_t> md5Bytes;
     std::string thumbUrl;
     std::string bigUrl;
     std::string origUrl;
-    uint32_t size = 0;
-    visitFields(subSpan, [&](ProtoReader& cr, uint32_t cf, ProtoWireType cwt) {
+    std::uint32_t size = 0;
+    visitFields(subSpan, [&](ProtoReader& cr, std::uint32_t cf, ProtoWireType cwt) {
         if (cf == 2 && cwt == Wire::LengthDelimited) {
             (void)cr.readString(seg.fileName);
         } else if (cf == 13 && cwt == Wire::LengthDelimited) {
@@ -103,9 +116,9 @@ MessageSegment parseCustomFace(std::span<const uint8_t> subSpan) {
         } else if (cf == 25 && cwt == Wire::Varint) {
             (void)cr.readU32(size);
         } else if (cf == 34 && cwt == Wire::LengthDelimited) {
-            std::span<const uint8_t> resvSpan;
+            std::span<const std::uint8_t> resvSpan;
             if (cr.readBytes(resvSpan)) {
-                visitFields(resvSpan, [&](ProtoReader& rr, uint32_t rf, ProtoWireType rwt) {
+                visitFields(resvSpan, [&](ProtoReader& rr, std::uint32_t rf, ProtoWireType rwt) {
                     if (rf == 1 && rwt == Wire::Varint) {
                         (void)rr.readU32(seg.subType);
                     } else if (rf == 9 && rwt == Wire::LengthDelimited) {
@@ -135,11 +148,11 @@ MessageSegment parseCustomFace(std::span<const uint8_t> subSpan) {
     return seg;
 }
 
-MessageSegment parseVideo(std::span<const uint8_t> subSpan) {
+MessageSegment parseVideo(std::span<const std::uint8_t> subSpan) {
     MessageSegment seg;
     seg.kind = SegmentKind::Video;
-    std::vector<uint8_t> md5Bytes;
-    visitFields(subSpan, [&](ProtoReader& vr, uint32_t vf, ProtoWireType vwt) {
+    std::vector<std::uint8_t> md5Bytes;
+    visitFields(subSpan, [&](ProtoReader& vr, std::uint32_t vf, ProtoWireType vwt) {
         if (vf == 1 && vwt == Wire::LengthDelimited) {
             (void)vr.readString(seg.fileId);
         } else if (vf == 2 && vwt == Wire::LengthDelimited) {
@@ -149,7 +162,7 @@ MessageSegment parseVideo(std::span<const uint8_t> subSpan) {
         } else if (vf == 5 && vwt == Wire::Varint) {
             (void)vr.readU32(seg.duration);
         } else if (vf == 6 && vwt == Wire::Varint) {
-            uint64_t sz = 0;
+            std::uint64_t sz = 0;
             if (vr.readVarint(sz)) {
                 seg.fileSize = sz;
             }

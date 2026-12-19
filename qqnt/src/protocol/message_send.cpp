@@ -1,20 +1,27 @@
-#include "deepsuki/qqnt/protocol/message_codec.hpp"
-#include "deepsuki/qqnt/codec/sso.hpp"
-
-#include <ctime>
-#include "message_fields.hpp"
-
+module deepsuki.qqnt.protocol.message_codec;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 
-using namespace message_detail;
+namespace {
 
-std::vector<std::vector<uint8_t>> encodeSegmentElems(const MessageSegment& segment, bool isGroup) {
+using codec::ProtoReader;
+using codec::ProtoWriter;
+using proto_fields::ProtoWireType;
+using proto_fields::visitFields;
+namespace Wire = proto_fields::Wire;
+
+}  // namespace
+
+std::vector<std::vector<std::uint8_t>> encodeSegmentElems(const MessageSegment& segment, bool isGroup) {
     if (!segment.preparedElems.empty()) {
         return segment.preparedElems;
     }
-    std::vector<std::vector<uint8_t>> out;
+    std::vector<std::vector<std::uint8_t>> out;
 
     switch (segment.kind) {
         case SegmentKind::Text: {
@@ -56,8 +63,8 @@ std::vector<std::vector<uint8_t>> encodeSegmentElems(const MessageSegment& segme
         case SegmentKind::Face: {
             if (segment.isEmojiFace) {
                 ProtoWriter inner;
-                const uint32_t svcType = segment.isLargeFace ? 37U : 33U;
-                const uint32_t fieldNum = segment.isLargeFace ? 3U : 1U;
+                const std::uint32_t svcType = segment.isLargeFace ? 37U : 33U;
+                const std::uint32_t fieldNum = segment.isLargeFace ? 3U : 1U;
                 inner.varintField(fieldNum, segment.faceId);
 
                 ProtoWriter elem;
@@ -90,7 +97,7 @@ std::vector<std::vector<uint8_t>> encodeSegmentElems(const MessageSegment& segme
                 resv.stringField(6, segment.replySenderUid);
             }
 
-            std::vector<uint8_t> previewElemBytes;
+            std::vector<std::uint8_t> previewElemBytes;
             if (!segment.replyPreview.empty()) {
                 auto previews = encodeSegmentElems(MessageSegment::makeText(segment.replyPreview), isGroup);
                 if (!previews.empty()) {
@@ -108,7 +115,7 @@ std::vector<std::vector<uint8_t>> encodeSegmentElems(const MessageSegment& segme
                         3,
                         segment.replyTime != 0
                             ? segment.replyTime
-                            : static_cast<uint64_t>(std::time(nullptr)));
+                            : static_cast<std::uint64_t>(std::time(nullptr)));
                     src.varintField(4, 0);
                     if (!previewElemBytes.empty()) {
                         src.bytesField(5, previewElemBytes);
@@ -128,10 +135,10 @@ std::vector<std::vector<uint8_t>> encodeSegmentElems(const MessageSegment& segme
             break;
         }
         case SegmentKind::LightApp: {
-            auto deflated = codec::zlibDeflate(std::span<const uint8_t>(
-                reinterpret_cast<const uint8_t*>(segment.appPayload.data()),
+            auto deflated = codec::zlibDeflate(std::span<const std::uint8_t>(
+                reinterpret_cast<const std::uint8_t*>(segment.appPayload.data()),
                 segment.appPayload.size()));
-            std::vector<uint8_t> prefixed;
+            std::vector<std::uint8_t> prefixed;
             prefixed.reserve(1 + deflated.size());
             prefixed.push_back(0x01U);
             prefixed.insert(prefixed.end(), deflated.begin(), deflated.end());
@@ -157,8 +164,8 @@ std::vector<std::vector<uint8_t>> encodeSegmentElems(const MessageSegment& segme
                     } else if (!segment.fileId.empty()) {
                         face.bytesField(
                             4,
-                            std::span<const uint8_t>(
-                                reinterpret_cast<const uint8_t*>(segment.fileId.data()),
+                            std::span<const std::uint8_t>(
+                                reinterpret_cast<const std::uint8_t*>(segment.fileId.data()),
                                 segment.fileId.size()));
                     }
                     face.varintFieldIfNonZero(5, segment.packageId);
@@ -195,11 +202,11 @@ std::vector<std::vector<uint8_t>> encodeSegmentElems(const MessageSegment& segme
     return out;
 }
 
-std::vector<uint8_t> buildSendMsgRequest(
+std::vector<std::uint8_t> buildSendMsgRequest(
     const OutboundMessageTarget& target,
     std::span<const MessageSegment> segments,
-    uint64_t clientSequence,
-    uint32_t random) {
+    std::uint64_t clientSequence,
+    std::uint32_t random) {
     const bool isGroup = (target.chatType == ChatType::Group);
 
     ProtoWriter req;
@@ -257,13 +264,13 @@ std::vector<uint8_t> buildSendMsgRequest(
     return req.take();
 }
 
-std::expected<SendMessageResult, std::string> parseSendMsgResponse(std::span<const uint8_t> payload) {
+std::expected<SendMessageResult, std::string> parseSendMsgResponse(std::span<const std::uint8_t> payload) {
     if (payload.empty()) {
         return std::unexpected("Empty PbSendMsgResp payload");
     }
 
     SendMessageResult resp;
-    visitFields(payload, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    visitFields(payload, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (field == 1 && wt == Wire::Varint) {
             (void)reader.readI32(resp.result);
         } else if (field == 2 && wt == Wire::LengthDelimited) {

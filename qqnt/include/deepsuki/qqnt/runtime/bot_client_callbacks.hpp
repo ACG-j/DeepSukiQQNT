@@ -1,14 +1,18 @@
 #pragma once
 
 #include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/protocol/entities.hpp"
 #include "deepsuki/qqnt/session/qr_login_flow.hpp"
 
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
+#include <variant>
 #include <vector>
+
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.push_events;
 
 namespace deepsuki::qqnt::runtime {
 

@@ -2,13 +2,14 @@
 
 #include "action_params.hpp"
 #include "deepsuki/qqnt/msf/sso_transport.hpp"
-#include "deepsuki/qqnt/protocol/entities.hpp"
-#include "deepsuki/qqnt/protocol/group_fs.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 #include "deepsuki/qqnt/runtime/media_pipeline.hpp"
 
 #include <cstdint>
 #include <utility>
+
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.group_fs;
 
 namespace deepsuki::qqnt::onebot11 {
 

@@ -1,5 +1,4 @@
-#pragma once
-
+module;
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -8,11 +7,12 @@
 #include <utility>
 #include <vector>
 
+export module deepsuki.qqnt.protocol.contact_fs_oidb_reply;
 import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.protocol.proto_fields;
 import deepsuki.qqnt.protocol.oidb;
 
-namespace deepsuki::qqnt::protocol::contact_fs_oidb_reply {
+export namespace deepsuki::qqnt::protocol::contact_fs_oidb_reply {
 
 // The caller owns the reply body. Business-level status fields are not interpreted here.
 [[nodiscard]] inline std::expected<std::vector<std::uint8_t>, std::string> readSuccessfulBody(

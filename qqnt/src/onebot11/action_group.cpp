@@ -2,8 +2,6 @@
 
 #include "action_params.hpp"
 #include "deepsuki/qqnt/msf/sso_transport.hpp"
-#include "deepsuki/qqnt/protocol/contact_services.hpp"
-#include "deepsuki/qqnt/protocol/group_fs.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 
 #include <charconv>
@@ -11,6 +9,9 @@
 #include <cstdint>
 #include <expected>
 #include <utility>
+
+import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.group_at_all_quota;
 
 namespace deepsuki::qqnt::onebot11 {
 

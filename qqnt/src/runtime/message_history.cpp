@@ -4,9 +4,9 @@
 #include "message_enrichment.hpp"
 #include "sso_dispatch.hpp"
 
-#include "deepsuki/qqnt/protocol/message_codec.hpp"
-
 #include <utility>
+
+import deepsuki.qqnt.protocol.message_codec;
 
 namespace deepsuki::qqnt::runtime::detail {
 

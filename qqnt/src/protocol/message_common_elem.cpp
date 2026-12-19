@@ -1,19 +1,27 @@
-#include "message_elements.hpp"
-#include "message_picture_url.hpp"
-#include "message_fields.hpp"
+module deepsuki.qqnt.protocol.message_codec;
+import std;
+import :element_payloads;
+import :picture_url;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol::message_detail {
 
 namespace {
 
-void parseImageIndex(std::span<const uint8_t> idxSpan, MessageSegment& seg) {
-    visitFields(idxSpan, [&](ProtoReader& ir, uint32_t infField, ProtoWireType iwt) {
+using codec::ProtoReader;
+using proto_fields::ProtoWireType;
+using proto_fields::visitFields;
+namespace Wire = proto_fields::Wire;
+
+void parseImageIndex(std::span<const std::uint8_t> idxSpan, MessageSegment& seg) {
+    visitFields(idxSpan, [&](ProtoReader& ir, std::uint32_t infField, ProtoWireType iwt) {
         if (infField == 1 && iwt == Wire::LengthDelimited) {
-            std::span<const uint8_t> fiSpan;
+            std::span<const std::uint8_t> fiSpan;
             if (!ir.readBytes(fiSpan)) {
                 return;
             }
-            visitFields(fiSpan, [&](ProtoReader& fir, uint32_t fif, ProtoWireType fiwt) {
+            visitFields(fiSpan, [&](ProtoReader& fir, std::uint32_t fif, ProtoWireType fiwt) {
                 if (fif == 1 && fiwt == Wire::Varint) {
                     (void)fir.readU64(seg.fileSize);
                 } else if (fif == 2 && fiwt == Wire::LengthDelimited) {
@@ -45,22 +53,22 @@ void parseImageIndex(std::span<const uint8_t> idxSpan, MessageSegment& seg) {
     }
 }
 
-void parseImageBody(std::span<const uint8_t> bodySpan, MessageSegment& seg) {
-    visitFields(bodySpan, [&](ProtoReader& br, uint32_t bf, ProtoWireType bwt) {
+void parseImageBody(std::span<const std::uint8_t> bodySpan, MessageSegment& seg) {
+    visitFields(bodySpan, [&](ProtoReader& br, std::uint32_t bf, ProtoWireType bwt) {
         if (bf == 1 && bwt == Wire::LengthDelimited && seg.ntv2IndexNode.empty()) {
-            std::span<const uint8_t> idxSpan;
+            std::span<const std::uint8_t> idxSpan;
             if (!br.readBytes(idxSpan)) {
                 return;
             }
             parseImageIndex(idxSpan, seg);
         } else if (bf == 2 && bwt == Wire::LengthDelimited) {
-            std::span<const uint8_t> picSpan;
+            std::span<const std::uint8_t> picSpan;
             if (!br.readBytes(picSpan)) {
                 return;
             }
             std::string urlPath;
             std::string domain;
-            visitFields(picSpan, [&](ProtoReader& pr, uint32_t pf, ProtoWireType pwt) {
+            visitFields(picSpan, [&](ProtoReader& pr, std::uint32_t pf, ProtoWireType pwt) {
                 if (pf == 1 && pwt == Wire::LengthDelimited) {
                     (void)pr.readString(urlPath);
                 } else if (pf == 3 && pwt == Wire::LengthDelimited) {
@@ -78,14 +86,14 @@ void parseImageBody(std::span<const uint8_t> bodySpan, MessageSegment& seg) {
     });
 }
 
-void parseImageExt(std::span<const uint8_t> extSpan, MessageSegment& seg) {
-    visitFields(extSpan, [&](ProtoReader& er, uint32_t ef, ProtoWireType ewt) {
+void parseImageExt(std::span<const std::uint8_t> extSpan, MessageSegment& seg) {
+    visitFields(extSpan, [&](ProtoReader& er, std::uint32_t ef, ProtoWireType ewt) {
         if (ef == 1 && ewt == Wire::LengthDelimited) {
-            std::span<const uint8_t> picExtSpan;
+            std::span<const std::uint8_t> picExtSpan;
             if (!er.readBytes(picExtSpan)) {
                 return;
             }
-            visitFields(picExtSpan, [&](ProtoReader& per, uint32_t pef, ProtoWireType pewt) {
+            visitFields(picExtSpan, [&](ProtoReader& per, std::uint32_t pef, ProtoWireType pewt) {
                 if (pef == 1 && pewt == Wire::Varint) {
                     (void)per.readU32(seg.subType);
                 } else if (pef == 2 && pewt == Wire::LengthDelimited) {
@@ -103,9 +111,9 @@ void parseImageExt(std::span<const uint8_t> extSpan, MessageSegment& seg) {
 }  // namespace
 
 std::optional<MessageSegment> parseCommonElem(
-    std::span<const uint8_t> subSpan, uint32_t& outCommonServiceType, uint32_t& outCommonBusiType) {
-    std::vector<uint8_t> pbElem;
-    visitFields(subSpan, [&](ProtoReader& cr, uint32_t cf, ProtoWireType cwt) {
+    std::span<const std::uint8_t> subSpan, std::uint32_t& outCommonServiceType, std::uint32_t& outCommonBusiType) {
+    std::vector<std::uint8_t> pbElem;
+    visitFields(subSpan, [&](ProtoReader& cr, std::uint32_t cf, ProtoWireType cwt) {
         if (cf == 1 && cwt == Wire::Varint) {
             (void)cr.readU32(outCommonServiceType);
         } else if (cf == 2 && cwt == Wire::LengthDelimited) {
@@ -118,8 +126,8 @@ std::optional<MessageSegment> parseCommonElem(
     });
 
     if (outCommonServiceType == 33) {
-        uint32_t faceId = 0;
-        visitFields(pbElem, [&](ProtoReader& fr, uint32_t ff, ProtoWireType fwt) {
+        std::uint32_t faceId = 0;
+        visitFields(pbElem, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
             if (ff == 1 && fwt == Wire::Varint) {
                 (void)fr.readU32(faceId);
             } else {
@@ -128,8 +136,8 @@ std::optional<MessageSegment> parseCommonElem(
         });
         return MessageSegment::makeFace(faceId, false, true);
     } else if (outCommonServiceType == 37) {
-        uint32_t faceId = 0;
-        visitFields(pbElem, [&](ProtoReader& fr, uint32_t ff, ProtoWireType fwt) {
+        std::uint32_t faceId = 0;
+        visitFields(pbElem, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
             if (ff == 3 && fwt == Wire::Varint) {
                 (void)fr.readU32(faceId);
             } else {
@@ -141,15 +149,15 @@ std::optional<MessageSegment> parseCommonElem(
         MessageSegment seg;
         seg.kind = SegmentKind::Image;
         seg.busiType = outCommonBusiType;
-        visitFields(pbElem, [&](ProtoReader& mr, uint32_t mf, ProtoWireType mwt) {
+        visitFields(pbElem, [&](ProtoReader& mr, std::uint32_t mf, ProtoWireType mwt) {
             if (mf == 1 && mwt == Wire::LengthDelimited && seg.fileId.empty()) {
-                std::span<const uint8_t> bodySpan;
+                std::span<const std::uint8_t> bodySpan;
                 if (!mr.readBytes(bodySpan)) {
                     return;
                 }
                 parseImageBody(bodySpan, seg);
             } else if (mf == 2 && mwt == Wire::LengthDelimited) {
-                std::span<const uint8_t> extSpan;
+                std::span<const std::uint8_t> extSpan;
                 if (!mr.readBytes(extSpan)) {
                     return;
                 }

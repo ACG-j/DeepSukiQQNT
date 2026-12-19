@@ -1,7 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/protocol/group_fs.hpp"
 #include "wtlogin_hex_fixture.hpp"
+
+import deepsuki.qqnt.protocol.group_fs;
+import deepsuki.qqnt.protocol.group_at_all_quota;
 
 using namespace deepsuki::qqnt::protocol;
 using deepsuki::qqnt::wtlogin_fixture::fromHex;

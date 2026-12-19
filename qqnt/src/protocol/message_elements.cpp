@@ -1,31 +1,41 @@
-#include "message_elements.hpp"
-#include "deepsuki/qqnt/codec/sso.hpp"
-#include "message_fields.hpp"
+module deepsuki.qqnt.protocol.message_codec;
+import std;
+import :byte_strings;
+import :element_decode;
+import :element_payloads;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol::message_detail {
 
 namespace {
 
-void readPackedOrSingleU64(ProtoReader& reader, ProtoWireType wt, std::vector<uint64_t>& out) {
+using codec::ProtoReader;
+using proto_fields::ProtoWireType;
+using proto_fields::visitFields;
+namespace Wire = proto_fields::Wire;
+
+void readPackedOrSingleU64(ProtoReader& reader, ProtoWireType wt, std::vector<std::uint64_t>& out) {
     if (wt == Wire::Varint) {
-        uint64_t v = 0;
+        std::uint64_t v = 0;
         if (reader.readVarint(v)) {
             out.push_back(v);
         }
         return;
     }
     if (wt == Wire::LengthDelimited) {
-        std::span<const uint8_t> packed;
+        std::span<const std::uint8_t> packed;
         if (!reader.readBytes(packed)) {
             return;
         }
-        size_t pos = 0;
+        std::size_t pos = 0;
         while (pos < packed.size()) {
-            uint64_t v = 0;
+            std::uint64_t v = 0;
             unsigned shift = 0;
             while (pos < packed.size()) {
-                const uint8_t byte = packed[pos++];
-                v |= static_cast<uint64_t>(byte & 0x7FU) << shift;
+                const std::uint8_t byte = packed[pos++];
+                v |= static_cast<std::uint64_t>(byte & 0x7FU) << shift;
                 if ((byte & 0x80U) == 0) {
                     break;
                 }
@@ -42,14 +52,14 @@ void readPackedOrSingleU64(ProtoReader& reader, ProtoWireType wt, std::vector<ui
 }
 
 struct ParsedTextResvAttr {
-    uint32_t atType{0};
-    uint64_t atMemberUin{0};
+    std::uint32_t atType{0};
+    std::uint64_t atMemberUin{0};
     std::string atMemberUid;
 };
 
-ParsedTextResvAttr parseTextResvAttr(std::span<const uint8_t> data) {
+ParsedTextResvAttr parseTextResvAttr(std::span<const std::uint8_t> data) {
     ParsedTextResvAttr attr;
-    visitFields(data, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    visitFields(data, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (field == 3 && wt == Wire::Varint) {
             (void)reader.readU32(attr.atType);
         } else if (field == 4 && wt == Wire::Varint) {
@@ -65,26 +75,26 @@ ParsedTextResvAttr parseTextResvAttr(std::span<const uint8_t> data) {
 
 }  // namespace
 
-std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes, uint32_t& outCommonServiceType, uint32_t& outCommonBusiType) {
+std::optional<MessageSegment> parseSingleElem(std::span<const std::uint8_t> elemBytes, std::uint32_t& outCommonServiceType, std::uint32_t& outCommonBusiType) {
     outCommonServiceType = 0;
     outCommonBusiType = 0;
 
     std::optional<MessageSegment> result;
-    visitFields(elemBytes, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    visitFields(elemBytes, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (wt != Wire::LengthDelimited) {
             (void)reader.skipField(wt);
             return;
         }
-        std::span<const uint8_t> subSpan;
+        std::span<const std::uint8_t> subSpan;
         if (!reader.readBytes(subSpan)) {
             return;
         }
 
         if (field == 1) {  // Text
             std::string textMsg;
-            std::vector<uint8_t> attr6Buf;
-            std::vector<uint8_t> pbReserve;
-            visitFields(subSpan, [&](ProtoReader& tr, uint32_t tf, ProtoWireType twt) {
+            std::vector<std::uint8_t> attr6Buf;
+            std::vector<std::uint8_t> pbReserve;
+            visitFields(subSpan, [&](ProtoReader& tr, std::uint32_t tf, ProtoWireType twt) {
                 if (tf == 1 && twt == Wire::LengthDelimited) {
                     (void)tr.readString(textMsg);
                 } else if (tf == 3 && twt == Wire::LengthDelimited) {
@@ -112,8 +122,8 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
                 result = MessageSegment::makeText(std::move(textMsg));
             }
         } else if (field == 2) {  // Face
-            uint32_t index = 0;
-            visitFields(subSpan, [&](ProtoReader& fr, uint32_t ff, ProtoWireType fwt) {
+            std::uint32_t index = 0;
+            visitFields(subSpan, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
                 if (ff == 1 && fwt == Wire::Varint) {
                     (void)fr.readU32(index);
                 } else {
@@ -130,8 +140,8 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
         } else if (field == 12) {  // RichMsg
             MessageSegment seg;
             seg.kind = SegmentKind::LightApp;
-            std::vector<uint8_t> raw;
-            visitFields(subSpan, [&](ProtoReader& rr, uint32_t rf, ProtoWireType rwt) {
+            std::vector<std::uint8_t> raw;
+            visitFields(subSpan, [&](ProtoReader& rr, std::uint32_t rf, ProtoWireType rwt) {
                 if (rf == 1 && rwt == Wire::LengthDelimited) {
                     (void)rr.readBytesVec(raw);
                 } else if (rf == 2 && rwt == Wire::Varint) {
@@ -141,7 +151,7 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
                 }
             });
             if (raw.size() > 1 && raw[0] == 0x01U) {
-                auto inflated = codec::zlibInflate(std::span<const uint8_t>(raw).subspan(1));
+                auto inflated = codec::zlibInflate(std::span<const std::uint8_t>(raw).subspan(1));
                 if (inflated.has_value()) {
                     seg.appPayload = bytesToUtf8(*inflated);
                 }
@@ -155,10 +165,10 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
         } else if (field == 45) {  // SourceMsg
             MessageSegment seg;
             seg.kind = SegmentKind::Reply;
-            std::vector<uint64_t> origSeqs;
-            std::vector<std::vector<uint8_t>> previewElems;
-            std::vector<uint8_t> pbReserve;
-            visitFields(subSpan, [&](ProtoReader& sr, uint32_t sf, ProtoWireType swt) {
+            std::vector<std::uint64_t> origSeqs;
+            std::vector<std::vector<std::uint8_t>> previewElems;
+            std::vector<std::uint8_t> pbReserve;
+            visitFields(subSpan, [&](ProtoReader& sr, std::uint32_t sf, ProtoWireType swt) {
                 if (sf == 1) {
                     readPackedOrSingleU64(sr, swt, origSeqs);
                 } else if (sf == 2 && swt == Wire::Varint) {
@@ -166,7 +176,7 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
                 } else if (sf == 3 && swt == Wire::Varint) {
                     (void)sr.readU64(seg.replyTime);
                 } else if (sf == 5 && swt == Wire::LengthDelimited) {
-                    std::vector<uint8_t> nestedElem;
+                    std::vector<std::uint8_t> nestedElem;
                     if (sr.readBytesVec(nestedElem)) {
                         previewElems.push_back(std::move(nestedElem));
                     }
@@ -180,7 +190,7 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
                 seg.replySeq = origSeqs.front();
             }
             if (!pbReserve.empty()) {
-                visitFields(pbReserve, [&](ProtoReader& rr, uint32_t rf, ProtoWireType rwt) {
+                visitFields(pbReserve, [&](ProtoReader& rr, std::uint32_t rf, ProtoWireType rwt) {
                     if (rf == 3 && rwt == Wire::Varint) {
                         (void)rr.readU64(seg.replyMsgUid);
                     } else if (rf == 6 && rwt == Wire::LengthDelimited) {
@@ -191,8 +201,8 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
                 });
             }
             for (const auto& pe : previewElems) {
-                uint32_t dummySvc = 0;
-                uint32_t dummyBusi = 0;
+                std::uint32_t dummySvc = 0;
+                std::uint32_t dummyBusi = 0;
                 if (auto sub = parseSingleElem(pe, dummySvc, dummyBusi); sub.has_value()) {
                     if (!sub->text.empty()) {
                         seg.replyPreview += sub->text;
@@ -203,8 +213,8 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
         } else if (field == 51) {  // LightAppElem
             MessageSegment seg;
             seg.kind = SegmentKind::LightApp;
-            std::vector<uint8_t> bytesData;
-            visitFields(subSpan, [&](ProtoReader& lr, uint32_t lf, ProtoWireType lwt) {
+            std::vector<std::uint8_t> bytesData;
+            visitFields(subSpan, [&](ProtoReader& lr, std::uint32_t lf, ProtoWireType lwt) {
                 if (lf == 1 && lwt == Wire::LengthDelimited) {
                     (void)lr.readBytesVec(bytesData);
                 } else {
@@ -212,7 +222,7 @@ std::optional<MessageSegment> parseSingleElem(std::span<const uint8_t> elemBytes
                 }
             });
             if (bytesData.size() > 1 && bytesData[0] == 0x01U) {
-                auto inflated = codec::zlibInflate(std::span<const uint8_t>(bytesData).subspan(1));
+                auto inflated = codec::zlibInflate(std::span<const std::uint8_t>(bytesData).subspan(1));
                 if (inflated.has_value()) {
                     seg.appPayload = bytesToUtf8(*inflated);
                 }

@@ -1,10 +1,11 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/contact_services.hpp"
 #include "deepsuki/qqnt/runtime/contact_cache.hpp"
 #include "deepsuki/qqnt/session/bot_session.hpp"
 
 #include <stop_token>
+
+import deepsuki.qqnt.protocol.contact_types;
 
 namespace deepsuki::qqnt::runtime::detail {
 

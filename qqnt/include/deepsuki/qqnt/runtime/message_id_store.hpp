@@ -1,7 +1,5 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/entities.hpp"
-
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -11,7 +9,10 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
+
+import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::runtime {
 

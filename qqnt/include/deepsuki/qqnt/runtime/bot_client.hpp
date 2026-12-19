@@ -1,8 +1,5 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/contact_services.hpp"
-#include "deepsuki/qqnt/protocol/entities.hpp"
-#include "deepsuki/qqnt/protocol/message_codec.hpp"
 #include "deepsuki/qqnt/runtime/bot_client_callbacks.hpp"
 #include "deepsuki/qqnt/runtime/contact_cache.hpp"
 #include "deepsuki/qqnt/runtime/message_id_store.hpp"
@@ -18,6 +15,8 @@
 #include <string_view>
 #include <vector>
 
+import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.group_operations;
 import deepsuki.qqnt.protocol.system_services;
 import deepsuki.qqnt.protocol.social_ops;

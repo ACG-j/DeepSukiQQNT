@@ -10,6 +10,8 @@
 
 #include "deepsuki/qqnt/version.hpp"
 
+import deepsuki.qqnt.protocol.message_codec;
+
 namespace deepsuki::qqnt::runtime::detail {
 
 namespace {

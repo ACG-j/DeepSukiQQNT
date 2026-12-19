@@ -1,10 +1,9 @@
-#include "deepsuki/qqnt/protocol/contact_services.hpp"
-
-#include <array>
-#include <utility>
-#include "contact_fs_oidb_reply.hpp"
-
+module deepsuki.qqnt.protocol.contact_services;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.contact_fs_oidb_reply;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
@@ -15,10 +14,10 @@ using proto_fields::visitFields;
 
 namespace Wire = proto_fields::Wire;
 
-constexpr uint32_t kCmdFetchGroupMembers = 0xfe7;
-constexpr uint32_t kSvcFetchGroupMembers = 3;
+constexpr std::uint32_t kCmdFetchGroupMembers = 0xfe7;
+constexpr std::uint32_t kSvcFetchGroupMembers = 3;
 
-GroupMemberPermission toMemberPermission(uint64_t raw) noexcept {
+GroupMemberPermission toMemberPermission(std::uint64_t raw) noexcept {
     switch (raw) {
         case 1:
             return GroupMemberPermission::Owner;
@@ -31,8 +30,8 @@ GroupMemberPermission toMemberPermission(uint64_t raw) noexcept {
 
 }  // namespace
 
-std::vector<uint8_t> buildFetchGroupMembersOidb(uint64_t groupUin, std::span<const uint8_t> cookie) {
-    static constexpr std::array<uint32_t, 19> kMemberBodyTags = {
+std::vector<std::uint8_t> buildFetchGroupMembersOidb(std::uint64_t groupUin, std::span<const std::uint8_t> cookie) {
+    static constexpr std::array<std::uint32_t, 19> kMemberBodyTags = {
         10, 11, 12, 13, 16, 17, 18, 20, 21, 100, 101, 102, 103, 104, 105, 106, 107, 200, 201,
     };
 
@@ -43,7 +42,7 @@ std::vector<uint8_t> buildFetchGroupMembersOidb(uint64_t groupUin, std::span<con
     body.nestedField(
         4,
         [](ProtoWriter& bw) {
-            for (uint32_t tag : kMemberBodyTags) {
+            for (std::uint32_t tag : kMemberBodyTags) {
                 bw.boolField(tag, true);
             }
         },
@@ -56,30 +55,30 @@ std::vector<uint8_t> buildFetchGroupMembersOidb(uint64_t groupUin, std::span<con
 }
 
 std::expected<FetchGroupMembersPage, std::string> parseFetchGroupMembersOidb(
-    std::span<const uint8_t> oidbPayload) {
+    std::span<const std::uint8_t> oidbPayload) {
     auto body = contact_fs_oidb_reply::readSuccessfulBody(oidbPayload, "OidbSvcTrpcTcp.0xfe7_3");
     if (!body.has_value()) {
         return std::unexpected(body.error());
     }
 
     FetchGroupMembersPage page;
-    visitFields(*body, [&](ProtoReader& reader, uint32_t field, uint32_t wt) {
+    visitFields(*body, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
         if (field == 1 && wt == Wire::Varint) {
             (void)reader.readU64(page.groupUin);
         } else if (field == 2 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> mSpan;
+            std::span<const std::uint8_t> mSpan;
             if (!reader.readBytes(mSpan)) {
                 return;
             }
             BotGroupMember member;
             member.groupUin = page.groupUin;
-            visitFields(mSpan, [&](ProtoReader& mr, uint32_t mf, uint32_t mwt) {
+            visitFields(mSpan, [&](ProtoReader& mr, std::uint32_t mf, std::uint32_t mwt) {
                 if (mf == 1 && mwt == Wire::LengthDelimited) {
-                    std::span<const uint8_t> idSpan;
+                    std::span<const std::uint8_t> idSpan;
                     if (!mr.readBytes(idSpan)) {
                         return;
                     }
-                    visitFields(idSpan, [&](ProtoReader& ir, uint32_t idf, uint32_t iwt) {
+                    visitFields(idSpan, [&](ProtoReader& ir, std::uint32_t idf, std::uint32_t iwt) {
                         if (idf == 2 && iwt == Wire::LengthDelimited) {
                             (void)ir.readString(member.uid);
                         } else if (idf == 4 && iwt == Wire::Varint) {
@@ -91,11 +90,11 @@ std::expected<FetchGroupMembersPage, std::string> parseFetchGroupMembersOidb(
                 } else if (mf == 10 && mwt == Wire::LengthDelimited) {
                     (void)mr.readString(member.nickname);
                 } else if (mf == 11 && mwt == Wire::LengthDelimited) {
-                    std::span<const uint8_t> cardSpan;
+                    std::span<const std::uint8_t> cardSpan;
                     if (!mr.readBytes(cardSpan)) {
                         return;
                     }
-                    visitFields(cardSpan, [&](ProtoReader& cr, uint32_t cf, uint32_t cwt) {
+                    visitFields(cardSpan, [&](ProtoReader& cr, std::uint32_t cf, std::uint32_t cwt) {
                         if (cf == 2 && cwt == Wire::LengthDelimited) {
                             (void)cr.readString(member.card);
                         } else {
@@ -103,11 +102,11 @@ std::expected<FetchGroupMembersPage, std::string> parseFetchGroupMembersOidb(
                         }
                     });
                 } else if (mf == 12 && mwt == Wire::LengthDelimited) {
-                    std::span<const uint8_t> lvlSpan;
+                    std::span<const std::uint8_t> lvlSpan;
                     if (!mr.readBytes(lvlSpan)) {
                         return;
                     }
-                    visitFields(lvlSpan, [&](ProtoReader& lr, uint32_t lf, uint32_t lwt) {
+                    visitFields(lvlSpan, [&](ProtoReader& lr, std::uint32_t lf, std::uint32_t lwt) {
                         if (lf == 2 && lwt == Wire::Varint) {
                             (void)lr.readU32(member.level);
                         } else {
@@ -123,7 +122,7 @@ std::expected<FetchGroupMembersPage, std::string> parseFetchGroupMembersOidb(
                 } else if (mf == 102 && mwt == Wire::Varint) {
                     (void)mr.readU64(member.shutUpTimestamp);
                 } else if (mf == 107 && mwt == Wire::Varint) {
-                    uint64_t perm = 0;
+                    std::uint64_t perm = 0;
                     if (mr.readVarint(perm)) {
                         member.permission = toMemberPermission(perm);
                     }

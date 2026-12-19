@@ -3,7 +3,6 @@
 #include "action_params.hpp"
 #include "message_payload.hpp"
 #include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-#include "deepsuki/qqnt/protocol/entities.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 
 #include <algorithm>
@@ -11,6 +10,8 @@
 #include <expected>
 #include <utility>
 #include <vector>
+
+import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::onebot11 {
 

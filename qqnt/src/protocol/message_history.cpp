@@ -1,15 +1,27 @@
-#include "message_decode.hpp"
-#include "message_fields.hpp"
+module deepsuki.qqnt.protocol.message_codec;
+import std;
+import :common_message;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 
-using namespace message_detail;
+namespace {
 
-std::vector<uint8_t> buildGetGroupMsgRequest(
-    uint64_t groupUin,
-    uint64_t startSequence,
-    uint64_t endSequence,
-    uint32_t filter) {
+using codec::ProtoReader;
+using codec::ProtoWriter;
+using proto_fields::ProtoWireType;
+using proto_fields::visitFields;
+namespace Wire = proto_fields::Wire;
+using message_detail::parseCommonMessageInternal;
+
+}  // namespace
+
+std::vector<std::uint8_t> buildGetGroupMsgRequest(
+    std::uint64_t groupUin,
+    std::uint64_t startSequence,
+    std::uint64_t endSequence,
+    std::uint32_t filter) {
     ProtoWriter req;
     req.nestedField(
         1,
@@ -24,12 +36,12 @@ std::vector<uint8_t> buildGetGroupMsgRequest(
 }
 
 std::expected<std::vector<BotMessage>, std::string> parseGetGroupMsgResponse(
-    std::span<const uint8_t> payload,
-    uint64_t selfUin) {
-    uint32_t outerRet = 0;
+    std::span<const std::uint8_t> payload,
+    std::uint64_t selfUin) {
+    std::uint32_t outerRet = 0;
     std::string outerErr;
-    std::span<const uint8_t> bodySpan;
-    visitFields(payload, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    std::span<const std::uint8_t> bodySpan;
+    visitFields(payload, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (field == 1 && wt == Wire::Varint) {
             (void)reader.readU32(outerRet);
         } else if (field == 2 && wt == Wire::LengthDelimited) {
@@ -44,16 +56,16 @@ std::expected<std::vector<BotMessage>, std::string> parseGetGroupMsgResponse(
         return std::unexpected("SsoGetGroupMsg error " + std::to_string(outerRet) + ": " + outerErr);
     }
 
-    uint32_t bodyRet = 0;
+    std::uint32_t bodyRet = 0;
     std::string bodyMsg;
     std::vector<BotMessage> messages;
-    visitFields(bodySpan, [&](ProtoReader& br, uint32_t bf, ProtoWireType bwt) {
+    visitFields(bodySpan, [&](ProtoReader& br, std::uint32_t bf, ProtoWireType bwt) {
         if (bf == 1 && bwt == Wire::Varint) {
             (void)br.readU32(bodyRet);
         } else if (bf == 2 && bwt == Wire::LengthDelimited) {
             (void)br.readString(bodyMsg);
         } else if (bf == 6 && bwt == Wire::LengthDelimited) {
-            std::span<const uint8_t> msgSpan;
+            std::span<const std::uint8_t> msgSpan;
             if (br.readBytes(msgSpan)) {
                 messages.push_back(parseCommonMessageInternal(msgSpan, selfUin));
             }
@@ -67,11 +79,11 @@ std::expected<std::vector<BotMessage>, std::string> parseGetGroupMsgResponse(
     return messages;
 }
 
-std::vector<uint8_t> buildGetC2CMsgRequest(
+std::vector<std::uint8_t> buildGetC2CMsgRequest(
     std::string_view peerUid,
-    uint64_t startSequence,
-    uint64_t endSequence,
-    std::optional<uint64_t> peerUin) {
+    std::uint64_t startSequence,
+    std::uint64_t endSequence,
+    std::optional<std::uint64_t> peerUin) {
     ProtoWriter req;
     if (peerUin.has_value()) {
         req.varintField(1, *peerUin);
@@ -83,18 +95,18 @@ std::vector<uint8_t> buildGetC2CMsgRequest(
 }
 
 std::expected<std::vector<BotMessage>, std::string> parseGetC2CMsgResponse(
-    std::span<const uint8_t> payload,
-    uint64_t selfUin) {
-    uint32_t ret = 0;
+    std::span<const std::uint8_t> payload,
+    std::uint64_t selfUin) {
+    std::uint32_t ret = 0;
     std::string errMsg;
     std::vector<BotMessage> messages;
-    visitFields(payload, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    visitFields(payload, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (field == 1 && wt == Wire::Varint) {
             (void)reader.readU32(ret);
         } else if (field == 2 && wt == Wire::LengthDelimited) {
             (void)reader.readString(errMsg);
         } else if (field == 7 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> msgSpan;
+            std::span<const std::uint8_t> msgSpan;
             if (reader.readBytes(msgSpan)) {
                 messages.push_back(parseCommonMessageInternal(msgSpan, selfUin));
             }
@@ -108,11 +120,11 @@ std::expected<std::vector<BotMessage>, std::string> parseGetC2CMsgResponse(
     return messages;
 }
 
-std::vector<uint8_t> buildGetRoamMsgRequest(
+std::vector<std::uint8_t> buildGetRoamMsgRequest(
     std::string_view peerUid,
-    uint32_t time,
-    uint32_t count,
-    uint32_t direction) {
+    std::uint32_t time,
+    std::uint32_t count,
+    std::uint32_t direction) {
     ProtoWriter req;
     req.stringField(1, peerUid);
     req.varintField(2, time);
@@ -123,12 +135,12 @@ std::vector<uint8_t> buildGetRoamMsgRequest(
 }
 
 std::expected<std::vector<BotMessage>, std::string> parseGetRoamMsgResponse(
-    std::span<const uint8_t> payload,
-    uint64_t selfUin) {
+    std::span<const std::uint8_t> payload,
+    std::uint64_t selfUin) {
     std::vector<BotMessage> messages;
-    visitFields(payload, [&](ProtoReader& reader, uint32_t field, ProtoWireType wt) {
+    visitFields(payload, [&](ProtoReader& reader, std::uint32_t field, ProtoWireType wt) {
         if (field == 7 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> msgSpan;
+            std::span<const std::uint8_t> msgSpan;
             if (reader.readBytes(msgSpan)) {
                 messages.push_back(parseCommonMessageInternal(msgSpan, selfUin));
             }

@@ -1,10 +1,11 @@
 #include "action_media.hpp"
 
 #include "action_params.hpp"
-#include "deepsuki/qqnt/protocol/entities.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 
 #include <utility>
+
+import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::onebot11 {
 

@@ -5,14 +5,15 @@
 #include "message_payload.hpp"
 #include "deepsuki/qqnt/msf/sso_transport.hpp"
 #include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-#include "deepsuki/qqnt/protocol/entities.hpp"
-#include "deepsuki/qqnt/protocol/long_msg.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 
 #include <cstdint>
 #include <expected>
 #include <utility>
 #include <vector>
+
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.long_msg;
 
 namespace deepsuki::qqnt::onebot11 {
 

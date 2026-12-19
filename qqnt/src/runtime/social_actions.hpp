@@ -1,7 +1,5 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/contact_services.hpp"
-
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -10,6 +8,7 @@
 #include <string>
 #include <vector>
 
+import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.system_services;
 import deepsuki.qqnt.protocol.social_ops;
 

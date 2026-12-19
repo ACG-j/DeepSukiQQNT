@@ -1,12 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/protocol/message_codec.hpp"
-
 #include <cstdint>
 #include <variant>
 #include <vector>
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "messaging_push_fixture.hpp"
+
+import deepsuki.qqnt.protocol.message_codec;
 
 using namespace deepsuki::qqnt;
 using codec::ProtoWriter;

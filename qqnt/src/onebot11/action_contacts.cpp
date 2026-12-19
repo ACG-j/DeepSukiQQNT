@@ -1,13 +1,14 @@
 #include "action_contacts.hpp"
 
 #include "action_params.hpp"
-#include "deepsuki/qqnt/protocol/entities.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 
 #include <cstdint>
 #include <expected>
 #include <utility>
 #include <vector>
+
+import deepsuki.qqnt.protocol.contact_types;
 
 namespace deepsuki::qqnt::onebot11 {
 

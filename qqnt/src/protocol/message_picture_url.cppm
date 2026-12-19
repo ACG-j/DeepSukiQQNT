@@ -1,6 +1,5 @@
-#pragma once
-
-#include <string>
+module deepsuki.qqnt.protocol.message_codec:picture_url;
+import std;
 
 namespace deepsuki::qqnt::protocol::message_detail {
 

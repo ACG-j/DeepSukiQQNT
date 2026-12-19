@@ -1,9 +1,9 @@
-#include "deepsuki/qqnt/protocol/contact_services.hpp"
-
-#include <utility>
-#include "contact_fs_oidb_reply.hpp"
-
+module deepsuki.qqnt.protocol.contact_services;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.contact_fs_oidb_reply;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
@@ -14,12 +14,12 @@ using proto_fields::visitFields;
 
 namespace Wire = proto_fields::Wire;
 
-constexpr uint32_t kCmdFetchFriendRequests = 0x5cf;
-constexpr uint32_t kSvcFetchFriendRequests = 11;
+constexpr std::uint32_t kCmdFetchFriendRequests = 0x5cf;
+constexpr std::uint32_t kSvcFetchFriendRequests = 11;
 
 }  // namespace
 
-std::vector<uint8_t> buildFetchFriendRequestsOidb(std::string_view selfUid, uint32_t requestCount) {
+std::vector<std::uint8_t> buildFetchFriendRequestsOidb(std::string_view selfUid, std::uint32_t requestCount) {
     ProtoWriter body;
     body.varintField(1, 1);
     body.varintField(3, 6);
@@ -33,7 +33,7 @@ std::vector<uint8_t> buildFetchFriendRequestsOidb(std::string_view selfUid, uint
 }
 
 std::expected<std::vector<BotFriendRequest>, std::string> parseFetchFriendRequestsOidb(
-    std::span<const uint8_t> oidbPayload) {
+    std::span<const std::uint8_t> oidbPayload) {
     auto body = contact_fs_oidb_reply::readSuccessfulBody(oidbPayload, "OidbSvcTrpcTcp.0x5cf_11");
     if (!body.has_value()) {
         return std::unexpected(body.error());
@@ -41,16 +41,16 @@ std::expected<std::vector<BotFriendRequest>, std::string> parseFetchFriendReques
 
     std::vector<BotFriendRequest> requests;
     bool hasSuccessRead = false;
-    visitFields(*body, [&](ProtoReader& reader, uint32_t field, uint32_t wt) {
+    visitFields(*body, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
         if (field == 3 && wt == Wire::LengthDelimited) {
-            std::span<const uint8_t> successSpan;
+            std::span<const std::uint8_t> successSpan;
             if (!reader.readBytes(successSpan)) {
                 return;
             }
             hasSuccessRead = true;
-            visitFields(successSpan, [&](ProtoReader& sr, uint32_t sf, uint32_t swt) {
+            visitFields(successSpan, [&](ProtoReader& sr, std::uint32_t sf, std::uint32_t swt) {
                 if (sf == 7 && swt == Wire::LengthDelimited) {
-                    std::span<const uint8_t> itemSpan;
+                    std::span<const std::uint8_t> itemSpan;
                     if (!sr.readBytes(itemSpan)) {
                         return;
                     }
@@ -58,7 +58,7 @@ std::expected<std::vector<BotFriendRequest>, std::string> parseFetchFriendReques
                     std::string friendUid;
                     bool isInitiator = false;
                     BotFriendRequest req;
-                    visitFields(itemSpan, [&](ProtoReader& ir, uint32_t infField, uint32_t iwt) {
+                    visitFields(itemSpan, [&](ProtoReader& ir, std::uint32_t infField, std::uint32_t iwt) {
                         if (infField == 1 && iwt == Wire::LengthDelimited) {
                             (void)ir.readString(selfUid);
                         } else if (infField == 2 && iwt == Wire::LengthDelimited) {

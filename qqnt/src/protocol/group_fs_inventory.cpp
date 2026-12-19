@@ -1,15 +1,18 @@
-#include "deepsuki/qqnt/protocol/group_fs.hpp"
-
-#include "group_fs_wire.hpp"
-
+module deepsuki.qqnt.protocol.group_fs;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.contact_fs_oidb_reply;
+import deepsuki.qqnt.protocol.group_fs_ack;
+import deepsuki.qqnt.protocol.group_fs_request_ids;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
 
 using codec::ProtoReader;
 using codec::ProtoWriter;
-using group_fs_wire::kApplicationId;
+using group_fs_request_ids::kApplicationId;
 using proto_fields::visitFields;
 
 GroupFsEntry decodeGroupFsFileEntry(std::span<const std::uint8_t> body) {
@@ -71,7 +74,7 @@ std::expected<GroupFsList, std::string> parseGroupFileListOidb(std::span<const s
     auto body = contact_fs_oidb_reply::readSuccessfulBody(payload, "OidbSvcTrpcTcp.0x6d8_1");
     if (!body.has_value()) return std::unexpected(body.error());
     const auto list = contact_fs_oidb_reply::readLastLengthDelimitedField(*body, 2);
-    auto ack = group_fs_wire::readFileAck(list);
+    auto ack = group_fs_ack::readFileAck(list);
     if (ack.code != 0) {
         return std::unexpected("group file list rejected (" + std::to_string(ack.code) + "): " + ack.message);
     }
@@ -118,7 +121,7 @@ std::expected<GroupFsCount, std::string> parseGroupFileCountOidb(std::span<const
     auto body = contact_fs_oidb_reply::readSuccessfulBody(payload, "OidbSvcTrpcTcp.0x6d8_2");
     if (!body.has_value()) return std::unexpected(body.error());
     const auto count = contact_fs_oidb_reply::readLastLengthDelimitedField(*body, 3);
-    auto ack = group_fs_wire::readFileAck(count);
+    auto ack = group_fs_ack::readFileAck(count);
     if (ack.code != 0) return std::unexpected(ack.message);
     GroupFsCount out;
     visitFields(count, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
@@ -148,7 +151,7 @@ std::expected<GroupFsSpace, std::string> parseGroupFileSpaceOidb(std::span<const
     auto body = contact_fs_oidb_reply::readSuccessfulBody(payload, "OidbSvcTrpcTcp.0x6d8_3");
     if (!body.has_value()) return std::unexpected(body.error());
     const auto space = contact_fs_oidb_reply::readLastLengthDelimitedField(*body, 4);
-    auto ack = group_fs_wire::readFileAck(space);
+    auto ack = group_fs_ack::readFileAck(space);
     if (ack.code != 0) return std::unexpected(ack.message);
     GroupFsSpace out;
     visitFields(space, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {

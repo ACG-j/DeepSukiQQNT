@@ -1,32 +1,20 @@
-#include "deepsuki/qqnt/protocol/long_msg.hpp"
-
-#include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/protocol/message_codec.hpp"
-
+module;
 #include <zlib.h>
 #include <nlohmann/json.hpp>
 #include <openssl/rand.h>
 
-#include <algorithm>
-#include <array>
-#include <ctime>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
+module deepsuki.qqnt.protocol.long_msg;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.message_codec;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
 
 using codec::ProtoReader;
 using codec::ProtoWriter;
-
-template <typename Fn>
-void eachField(std::span<const std::uint8_t> data, Fn&& fn) {
-    ProtoReader reader(data);
-    std::uint32_t field = 0;
-    std::uint32_t wt = 0;
-    while (!reader.done() && reader.nextField(field, wt)) {
-        fn(reader, field, wt);
-    }
-}
+using proto_fields::visitFields;
 
 std::vector<std::uint8_t> buildOneCommonMessage(
     const ForwardNode& node, bool isGroup, std::uint64_t groupUin, std::uint64_t clientSequence) {
@@ -188,11 +176,11 @@ std::vector<std::uint8_t> buildLongMsgSendRequest(
 
 std::expected<std::string, std::string> parseLongMsgSendResponse(std::span<const std::uint8_t> payload) {
     std::string resId;
-    eachField(payload, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
+    visitFields(payload, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
         if (field == 2 && wt == 2) {
             std::span<const std::uint8_t> send;
             if (!reader.readBytes(send)) return;
-            eachField(send, [&](ProtoReader& sr, std::uint32_t sf, std::uint32_t swt) {
+            visitFields(send, [&](ProtoReader& sr, std::uint32_t sf, std::uint32_t swt) {
                 if (sf == 3 && swt == 2) (void)sr.readString(resId);
                 else (void)sr.skipField(swt);
             });
@@ -235,11 +223,11 @@ std::expected<std::vector<BotMessage>, std::string> parseLongMsgRecvResponse(
     std::span<const std::uint8_t> payload,
     std::uint64_t selfUin) {
     std::vector<std::uint8_t> compressed;
-    eachField(payload, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
+    visitFields(payload, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
         if (field == 1 && wt == 2) {
             std::span<const std::uint8_t> recv;
             if (!reader.readBytes(recv)) return;
-            eachField(recv, [&](ProtoReader& rr, std::uint32_t rf, std::uint32_t rwt) {
+            visitFields(recv, [&](ProtoReader& rr, std::uint32_t rf, std::uint32_t rwt) {
                 if (rf == 4 && rwt == 2) (void)rr.readBytesVec(compressed);
                 else (void)rr.skipField(rwt);
             });
@@ -255,21 +243,21 @@ std::expected<std::vector<BotMessage>, std::string> parseLongMsgRecvResponse(
         return std::unexpected(plain.error());
     }
     std::vector<BotMessage> messages;
-    eachField(*plain, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
+    visitFields(*plain, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
         if (field != 2 || wt != 2) {
             (void)reader.skipField(wt);
             return;
         }
         std::span<const std::uint8_t> item;
         if (!reader.readBytes(item)) return;
-        eachField(item, [&](ProtoReader& ir, std::uint32_t inf, std::uint32_t iwt) {
+        visitFields(item, [&](ProtoReader& ir, std::uint32_t inf, std::uint32_t iwt) {
             if (inf != 2 || iwt != 2) {
                 (void)ir.skipField(iwt);
                 return;
             }
             std::span<const std::uint8_t> buffer;
             if (!ir.readBytes(buffer)) return;
-            eachField(buffer, [&](ProtoReader& br, std::uint32_t bf, std::uint32_t bwt) {
+            visitFields(buffer, [&](ProtoReader& br, std::uint32_t bf, std::uint32_t bwt) {
                 if (bf == 1 && bwt == 2) {
                     std::span<const std::uint8_t> common;
                     if (!br.readBytes(common)) return;
