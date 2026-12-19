@@ -1,3 +1,7 @@
+module;
+// MinGW needs the header here to emit make_shared's tag as COMDAT.
+#include <memory>
+
 module deepsuki.qqnt.session.session_lifecycle;
 import std;
 import deepsuki.qqnt.codec.service_frame;

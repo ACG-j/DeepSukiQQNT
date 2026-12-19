@@ -16,7 +16,8 @@
 - [x] OneBot（25 个接口，最长 379 行）：配置、九组动作、CQ 段解析、消息转换、订阅及传输分别导入。`test_onebot_actions`、`test_onebot_management`、`test_onebot_reverse_ws` 及进程消息回环通过。
 - [x] Milky（3 个接口，最长 320 行）：`protocol_adapter` 只转换协议，`api_router` 调用运行时，`server` 管传输和启停。`test_milky_split` 通过 HTTP、WS 回环和 `HistoryRequest` 生命周期用例；后者直接验证停止、重启和销毁后旧请求失效，不是真实群历史查询。
 - 本批 Linux x64：`mcpp build --release --strict --offline`、`test_mcpp_abi.py` 和 `test_mcpp_integration.py`（24 例）通过；同源 CMake Release `ctest -E '^qsign_auth$'` 212 通过、外部签名 1 跳过。`prepare_mcpp.py` 与 CMake 两份编译数据库的 358 个 QQNT C++ 单元一致。未使用真实账号或签名服务。
-- [ ] [Windows x64 首轮失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50493957650/job/155802527476)：`keystore_replace.cpp` 先包含 `windows.h`，MinGW 在 C 链接上下文中引入标准库声明，与 `import std` 冲突。将 `<cstdlib>` 放在平台头之前，待原生 CI 复验。
+- [x] [Windows x64 首轮失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50493957650/job/155802527476)：`keystore_replace.cpp` 先包含 `windows.h`，MinGW 在 C 链接上下文中引入标准库声明，与 `import std` 冲突。将 `<cstdlib>` 放在平台头之前，[Windows x64 第二轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50494710410/job/155804862303) 已编译通过该单元，随后在两条 CLI 链接时发现独立问题。
+- [x] 复现并修复 MinGW 的 `std::make_shared` 重复符号。第二轮的四个报错单元（`forward_images`、`media_pipeline`、`bot_client`、`session_lifecycle`）原来只导入标准库。用 MinGW 16.2 交叉编译一个导出 `shared_ptr` 工厂的模块和包含 `<memory>` 的消费者，复现 `__tag` 重定义。在实现的全局模块片段包含 `<memory>` 后，`objdump -h` 确认该符号进入 COMDAT，最小示例链接通过。交叉链接不代表 Windows 原生运行。
 - [ ] 缩短 OneBot 的编译依赖链。`report_mcpp_build.py` 显示最长接口链为 10 层，检查 `action_history → action_router → ws_actions → forward_server → event_subscription`，避免为缩短链条增加转发层。
 
 ## 开发环境与 mcpp 主构建切换
