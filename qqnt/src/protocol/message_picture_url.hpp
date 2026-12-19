@@ -1,0 +1,23 @@
+#pragma once
+
+#include <string>
+
+namespace deepsuki::qqnt::protocol::message_detail {
+
+inline std::string toAbsolutePicUrl(const std::string& pathOrUrl, const std::string& domain = {}) {
+    if (pathOrUrl.empty()) {
+        return {};
+    }
+    if (pathOrUrl.rfind("http://", 0) == 0 || pathOrUrl.rfind("https://", 0) == 0) {
+        return pathOrUrl;
+    }
+    if (!domain.empty()) {
+        return "https://" + domain + pathOrUrl;
+    }
+    if (pathOrUrl.front() == '/') {
+        return "https://gchat.qpic.cn" + pathOrUrl;
+    }
+    return pathOrUrl;
+}
+
+}  // namespace deepsuki::qqnt::protocol::message_detail

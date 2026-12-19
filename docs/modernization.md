@@ -60,17 +60,18 @@
   - `4e18a31` 用原实现跑新增 `[onebot]` 11 例、240 条断言，拆后同样通过，覆盖离线动作、缓存、错误、HTTP 流水线、正向 WS 分片与角色。Linux x86-64 三套构建的 137 项 Catch2 注册名称和标签一致（2 项隐藏仅列出）。mcpp C++26 134 通过、Python 19 通过；CMake C++26 模块和 C++23 非模块各 CTest 138 通过，另各复跑 17 个相关用例 5 轮。各跳过 1 项外部服务。
 - [x] `src/runtime/bot_client.cpp` 从 2201 行降到 344 行，仅组装、转发和发出停止信号。联系人分页、消息发送、历史与撤回、群管理、社交、媒体和事件分责；每个客户端只建一份联系人缓存、消息索引和发送序号。本批生产代码最大 344 行，测试最大 394 行。
   - `5b9ce9c` 原实现与拆后均通过 `BotClient*` 20 例，其中 `[bot_client]` 15 例、423 断言。回环覆盖跨页 UID、群聊与私聊发包、监听中释放及发包后回包前销毁。Linux x86-64 mcpp C++26 和两种 CMake 的 13 个运行时源文件、154 项 Catch2 注册名称和标签一致（2 项隐藏仅列出）；mcpp 151 通过、Python 19 通过，CMake C++26 模块及 C++23 非模块各 CTest 155 通过，均另跳过 1 项外部服务。C++23 ASan + UBSan 相关 38 例通过，回包前销毁另连跑 30 轮通过。
-- [ ] `src/protocol/message_codec.cpp`（1797）：分开消息结构、分段编码与解码，用固定样本对照字节。
+- [x] `src/protocol/message_codec.cpp` 1797 → 258 行，保留消息组装和图片合并；分段、旧媒体、CommonElem、发送、推送、群通知、历史和操作分离，最大 291 行。`[message_split]` 拆前后 6 例通过，对照固定字节、嵌套回复、ACK 和错误。
+  - 本批 4 项协议测试以 `f503ef8` 的用例在原实现上验证。Linux x86-64 拆后 mcpp C++26 和 CMake C++26 模块、C++23 非模块均编译 101 个生产及工具 `.cpp`，182 项 Catch2 注册名称和标签一致（2 隐藏仅列出）。mcpp 179 通过、Python 19 通过，两套 CTest 各 183 通过；均跳过外部签名 1 项。依赖检查 268 文件无违规。
 - [ ] `src/session/bot_session.cpp`（1652）：分开状态转换、连接调度和生命周期，状态机只保留一个写入口。
 - [ ] `tools/qqnt_onebot.cpp`（1153）：分开参数解析、启动编排与退出清理。
-- [ ] `src/protocol/contact_services.cpp`（1027）：按联系人业务拆请求构造与响应解析。
-- [ ] `src/protocol/rich_media.cpp`（934）：分开媒体元数据、请求构造和响应解析。
+- [x] `src/protocol/contact_services.cpp` 1027 → 234 行，按好友同步、群目录与成员、陌生人、好友申请、群通知分责，最大 234 行。`[contacts_split]` 拆前后 7 例通过，覆盖分页、不透明字段、UID/UIN 和错误层次。
+- [x] `src/protocol/rich_media.cpp` 934 → 237 行，元数据、上传下载请求、响应及投递扩展独立，最大 303 行。`[rich_split]` 拆前后 8 例通过，覆盖场景字节、原始 IndexNode、缩略图和 rkey。
 - [ ] `tools/qqnt_probe.cpp`（792）：分开参数、命令执行与结果展示。
 - [ ] `src/msf/sso_transport.cpp`（779）：分开帧处理、请求关联和连接生命周期。
 - [ ] `src/sign/qsign_client.cpp`（736）：分开传输、数据转换和错误映射。
 - [ ] `src/milky/server.cpp`（733）：分开协议适配、路由与传输。
 - [ ] `src/wtlogin/trans_emp.cpp`（695）：分开请求编码和响应解析，保持字段契约。
-- [ ] `src/protocol/group_fs.cpp`（689）：按文件和目录操作划分职责。
+- [x] `src/protocol/group_fs.cpp` 689 → 109 行，目录与文件变更、列表与配额、传输、离线文件、Highway 扩展和群提醒额度分开，最大 160 行。`[fs_split]` 拆前后 7 例通过，覆盖字段、计数和有符号错误码。
 - [ ] `src/util/qr_code.cpp`（643）：分开编码与渲染，用合成数据检查输出。
 - [x] `src/runtime/media_pipeline.cpp` 从 627 行降到 198 行，保留发送编排；上传实现 `media_upload.cpp` 363 行，来源解析 `forward_sources.hpp` 39 行，适配器 `forward_nodes.cpp` 103 行。Linux x86-64 拆前补两例后 Catch2 113 通过；拆后 mcpp C++26 的 Catch2 116 通过、Python 19 通过，CMake C++23 的 CTest 120 通过，各跳过 1 项外部服务。
 

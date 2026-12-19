@@ -1,0 +1,196 @@
+#include "deepsuki/qqnt/protocol/rich_media.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace protocol = deepsuki::qqnt::protocol;
+using Bytes = std::vector<std::uint8_t>;
+using protocol::RichMediaKind;
+
+} // namespace
+
+TEST_CASE("Rich media keeps probe failures separate from image description fallback", "[rich_split]") {
+    const Bytes header{
+        0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a,
+        0, 0, 0, 13, 'I', 'H', 'D', 'R', 0, 0, 1, 2, 0, 0, 0, 3,
+    };
+    const auto png = protocol::describeImage(header, {});
+    CHECK(png.fileName == "image.png");
+    CHECK(png.picFormat == 1001);
+    CHECK(png.width == 258);
+    CHECK(png.height == 3);
+    CHECK(png.bytes == header);
+
+    const Bytes unknown{'a', 'b', 'c'};
+    const auto probe = protocol::probeImage(unknown);
+    REQUIRE_FALSE(probe.has_value());
+    CHECK(probe.error() == "unsupported image container; expected png, jpeg, gif, or bmp");
+    const auto fallback = protocol::describeImage(unknown, "custom");
+    CHECK(fallback.fileName == "custom.jpg");
+    CHECK(fallback.picFormat == 1000);
+    CHECK(fallback.width == 0);
+    CHECK(fallback.height == 0);
+    CHECK(fallback.md5Hex == "900150983CD24FB0D6963F7D28E17F72");
+    CHECK(fallback.sha1Hex == "A9993E364706816ABA3E25717850C26C9CD0D89D");
+
+    const auto unsupported = protocol::describeRecord(unknown, {});
+    REQUIRE_FALSE(unsupported.has_value());
+    CHECK(unsupported.error() ==
+          "record must already be SILK or AMR; external transcoding is required and was not performed");
+}
+
+TEST_CASE("Rich media describes prefixed SILK with duration rounded from complete frames", "[rich_split]") {
+    Bytes silk{0x02, '#', '!', 'S', 'I', 'L', 'K', '_', 'V', '3', '\n'};
+    for (int i = 0; i < 51; ++i) {
+        silk.insert(silk.end(), {0x00, 0x01, 0x42});
+    }
+    // End the synthetic stream with a zero length, not an additional frame.
+    silk.insert(silk.end(), {0x00, 0x00});
+    const auto voice = protocol::describeRecord(silk, {});
+    REQUIRE(voice.has_value());
+    CHECK(voice->fileName == "voice.silk");
+    CHECK(voice->typeCode == 3);
+    CHECK(voice->durationSeconds == 2);
+    CHECK(voice->bytes == silk);
+}
+
+TEST_CASE("Rich media image download keeps group and UID scenes and raw index node", "[rich_split]") {
+    // Noncanonical field order is intentional: the node must be forwarded verbatim.
+    constexpr std::array<std::uint8_t, 4> index{0x10, 0x07, 0x08, 0x00};
+    const Bytes privatePacket{
+        0x08, 0xc5, 0x23, 0x10, 0xc8, 0x01, 0x22, 0x2c, 0x0a, 0x1e, 0x0a, 0x05, 0x08, 0x01,
+        0x10, 0xc8, 0x01, 0x12, 0x11, 0xa8, 0x06, 0x02, 0xb0, 0x06, 0x01, 0xc0, 0x0c, 0x01,
+        0xca, 0x0c, 0x05, 0x08, 0x02, 0x12, 0x01, 0x75, 0x1a, 0x02, 0x08, 0x02, 0x1a, 0x0a,
+        0x0a, 0x04, 0x10, 0x07, 0x08, 0x00, 0x12, 0x02, 0x12, 0x00, 0x60, 0x01,
+    };
+    const Bytes groupPacket{
+        0x08, 0xc4, 0x23, 0x10, 0xc8, 0x01, 0x22, 0x2a, 0x0a, 0x1c, 0x0a, 0x05, 0x08, 0x01,
+        0x10, 0xc8, 0x01, 0x12, 0x0f, 0xa8, 0x06, 0x02, 0xb0, 0x06, 0x01, 0xc0, 0x0c, 0x02,
+        0xd2, 0x0c, 0x03, 0x08, 0xac, 0x02, 0x1a, 0x02, 0x08, 0x02, 0x1a, 0x0a, 0x0a, 0x04,
+        0x10, 0x07, 0x08, 0x00, 0x12, 0x02, 0x12, 0x00, 0x60, 0x01,
+    };
+    CHECK(protocol::buildRichDownloadOidb(RichMediaKind::Image, false, 300, "u", index) == privatePacket);
+    CHECK(protocol::buildRichDownloadOidb(RichMediaKind::Image, true, 300, "u", index) == groupPacket);
+}
+
+TEST_CASE("Rich media private video upload retains thumbnail and explicit empty fields", "[rich_split]") {
+    const protocol::RichMediaFile clip{
+        .bytes = {1, 2}, .fileName = "v", .md5Hex = "M", .sha1Hex = "S", .durationSeconds = 3, .typeCode = 2,
+    };
+    const protocol::RichMediaFile thumbnail{
+        .bytes = {3}, .fileName = "t", .md5Hex = {}, .sha1Hex = {}, .width = 2, .height = 1, .picFormat = 1001,
+    };
+    const Bytes packet{
+        0x08, 0xe9, 0x23, 0x10, 0x64, 0x22, 0x74, 0x0a, 0x1d, 0x0a, 0x04, 0x08, 0x01, 0x10,
+        0x64, 0x12, 0x11, 0xa8, 0x06, 0x02, 0xb0, 0x06, 0x02, 0xc0, 0x0c, 0x01, 0xca, 0x0c,
+        0x05, 0x08, 0x02, 0x12, 0x01, 0x75, 0x1a, 0x02, 0x08, 0x02, 0x12, 0x53, 0x0a, 0x15,
+        0x0a, 0x11, 0x08, 0x02, 0x12, 0x01, 0x4d, 0x1a, 0x01, 0x53, 0x22, 0x01, 0x76, 0x2a,
+        0x02, 0x08, 0x02, 0x40, 0x03, 0x10, 0x00, 0x0a, 0x16, 0x0a, 0x12, 0x08, 0x01, 0x22,
+        0x01, 0x74, 0x2a, 0x05, 0x08, 0x01, 0x10, 0xe9, 0x07, 0x30, 0x02, 0x38, 0x01, 0x48,
+        0x01, 0x10, 0x64, 0x10, 0x01, 0x18, 0x00, 0x20, 0x82, 0x01, 0x28, 0x01, 0x32, 0x15,
+        0x0a, 0x04, 0x08, 0x00, 0x12, 0x00, 0x12, 0x05, 0x1a, 0x03, 0x80, 0x01, 0x00, 0x1a,
+        0x06, 0x2a, 0x00, 0x62, 0x00, 0x6a, 0x00, 0x38, 0x0a, 0x40, 0x00,
+    };
+    CHECK(protocol::buildRichUploadOidb(RichMediaKind::Video, false, 0, "u", clip, &thumbnail, 0, {}, 130) == packet);
+}
+
+TEST_CASE("Rich media upload response keeps primary and thumbnail endpoints separate", "[rich_split]") {
+    const Bytes wire{
+        0x22, 0x41, 0x12, 0x3f, 0x0a, 0x01, 0x4b, 0x1a, 0x05, 0x08, 0x81, 0x84, 0x8c, 0x20,
+        0x1a, 0x07, 0x08, 0x81, 0x84, 0x8c, 0x20, 0x10, 0x00, 0x32, 0x19, 0x0a, 0x0c, 0x0a,
+        0x0a, 0x0a, 0x04, 0x1a, 0x02, 0x41, 0x42, 0x12, 0x02, 0x69, 0x64, 0x0a, 0x09, 0x0a,
+        0x07, 0x12, 0x05, 0x6c, 0x61, 0x74, 0x65, 0x72, 0x42, 0x01, 0xff, 0x52, 0x0c, 0x12,
+        0x01, 0x54, 0x22, 0x07, 0x10, 0x09, 0x08, 0xff, 0x80, 0x80, 0x08,
+    };
+    const Bytes msgInfo{
+        0x0a, 0x0c, 0x0a, 0x0a, 0x0a, 0x04, 0x1a, 0x02, 0x41, 0x42, 0x12, 0x02, 0x69, 0x64,
+        0x0a, 0x09, 0x0a, 0x07, 0x12, 0x05, 0x6c, 0x61, 0x74, 0x65, 0x72,
+    };
+    const auto reply = protocol::parseRichUploadOidb(wire);
+    REQUIRE(reply.has_value());
+    CHECK(reply->uKey == "K");
+    CHECK(reply->subUKey == "T");
+    CHECK_FALSE(reply->fileExists);
+    CHECK(reply->httpUrls == std::vector<std::string>{"http://1.2.3.4:80/"});
+    CHECK(reply->subHttpUrls == std::vector<std::string>{"http://127.0.0.1:9/"});
+    CHECK(reply->fileUuid == "id");
+    CHECK(reply->fileSha1Hex == "AB");
+    CHECK(reply->msgInfo == msgInfo);
+    CHECK(reply->compatInner == Bytes{0xff});
+
+    const Bytes noKey{0x22, 0x02, 0x12, 0x00};
+    const auto alreadyExists = protocol::parseRichUploadOidb(noKey);
+    REQUIRE(alreadyExists.has_value());
+    CHECK(alreadyExists->fileExists);
+}
+
+TEST_CASE("Rich media distinguishes envelope errors, upload rejection and absent URL", "[rich_split]") {
+    const Bytes badBody{0x22, 0x02, 0xff};
+    const Bytes rejected{0x22, 0x07, 0x0a, 0x05, 0x10, 0x07, 0x1a, 0x01, 'x'};
+    const Bytes failedEnvelope{0x18, 0x09, 0x2a, 0x01, 'z'};
+
+    const auto invalid = protocol::parseRichUploadOidb(badBody);
+    REQUIRE_FALSE(invalid.has_value());
+    CHECK(invalid.error() == "oidb: bad body");
+    const auto inner = protocol::parseRichUploadOidb(rejected);
+    REQUIRE_FALSE(inner.has_value());
+    CHECK(inner.error() == "NTV2 upload rejected (7): x");
+    const auto outer = protocol::parseRichUploadOidb(failedEnvelope);
+    REQUIRE_FALSE(outer.has_value());
+    CHECK(outer.error() == "NTV2 upload OIDB result 9: z");
+    const auto failedDownload = protocol::parseRichDownloadOidb(failedEnvelope);
+    REQUIRE_FALSE(failedDownload.has_value());
+    CHECK(failedDownload.error() == "NTV2 download OIDB result 9");
+    const auto missing = protocol::parseRichDownloadOidb({});
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(missing.error() == "NTV2 download response did not include a URL");
+}
+
+TEST_CASE("Rich media download parses URL pieces and multiple rkeys without truncating TTL", "[rich_split]") {
+    const Bytes download{
+        0x22, 0x26, 0x1a, 0x24, 0x0a, 0x07, 0x26, 0x72, 0x6b, 0x65, 0x79, 0x3d, 0x78, 0x10,
+        0xac, 0x02, 0x1a, 0x16, 0x0a, 0x0c, 0x65, 0x78, 0x61, 0x6d, 0x70, 0x6c, 0x65, 0x2e,
+        0x74, 0x65, 0x73, 0x74, 0x12, 0x06, 0x2f, 0x64, 0x3f, 0x78, 0x3d, 0x31,
+    };
+    const auto url = protocol::parseRichDownloadOidb(download);
+    REQUIRE(url.has_value());
+    CHECK(url->url == "https://example.test/d?x=1&rkey=x");
+    CHECK(url->rKeyParam == "&rkey=x");
+    CHECK(url->ttlSeconds == 300);
+    CHECK(protocol::ntImageDownloadUrl("id+/", "&rkey=k=", true) ==
+          "https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=id%2B%2F&rkey=k%3D");
+
+    const Bytes rkeys{
+        0x22, 0x1a, 0x22, 0x18, 0x0a, 0x0f, 0x0a, 0x01, 0x72, 0x10, 0x81, 0x80, 0x80, 0x80,
+        0x10, 0x18, 0x08, 0x20, 0x09, 0x28, 0x14, 0x0a, 0x05, 0x0a, 0x01, 0x70, 0x28, 0x0a,
+    };
+    const auto keys = protocol::parseFetchRKeyOidb(rkeys);
+    REQUIRE(keys.has_value());
+    REQUIRE(keys->size() == 2);
+    CHECK((*keys)[0].rkey == "r");
+    CHECK((*keys)[0].ttlSeconds == 0x100000001ULL);
+    CHECK((*keys)[0].storeId == 8);
+    CHECK((*keys)[0].createTime == 9);
+    CHECK((*keys)[0].type == 20);
+    CHECK((*keys)[1].rkey == "p");
+    CHECK((*keys)[1].type == 10);
+    CHECK((*keys)[1].ttlSeconds == 0);
+}
+
+TEST_CASE("Rich media Highway extension preserves empty MsgInfo bodies and port fallback", "[rich_split]") {
+    constexpr std::array<std::uint8_t, 8> msgInfo{0x0a, 0x02, 0x08, 0x07, 0x10, 0x01, 0x0a, 0x00};
+    const Bytes ext{
+        0x0a, 0x01, 0x46, 0x12, 0x01, 0x4b, 0x2a, 0x0e, 0x0a, 0x0c, 0x0a, 0x08, 0x08, 0x01,
+        0x12, 0x04, 0x68, 0x6f, 0x73, 0x74, 0x10, 0x50, 0x32, 0x02, 0x08, 0x07, 0x32, 0x00,
+        0x50, 0x80, 0x80, 0x40, 0x5a, 0x04, 0x0a, 0x02, 0xab, 0xcd,
+    };
+    CHECK(protocol::buildNtv2HighwayExt("F", "K", "aBcD", {"http://host:bad/p"}, msgInfo) == ext);
+    const Bytes prefix(ext.begin(), ext.end() - 6);
+    CHECK(protocol::buildNtv2HighwayExt("F", "K", "xx", {"http://host:bad/p"}, msgInfo) == prefix);
+}
