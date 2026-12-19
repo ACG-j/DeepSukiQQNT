@@ -1,18 +1,11 @@
-#include "deepsuki/qqnt/net/resource_loader.hpp"
-#include "deepsuki/qqnt/runtime/media_pipeline.hpp"
-
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <trantor/net/EventLoopThread.h>
 
-#include <chrono>
-#include <cstdint>
-#include <filesystem>
-#include <fstream>
-#include <future>
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
+import std;
+import deepsuki.qqnt.net.resource_loader;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.media_pipeline;
 
 using namespace deepsuki::qqnt;
 

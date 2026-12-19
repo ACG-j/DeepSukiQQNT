@@ -1,10 +1,11 @@
-#include "meta_events.hpp"
-
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-
+module;
+#include <cstdint>
 #include <nlohmann/json.hpp>
 
-#include <ctime>
+module deepsuki.qqnt.onebot11.meta_events;
+import std;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::onebot11 {
 namespace {
@@ -19,6 +20,8 @@ nlohmann::json metaEvent(uint64_t selfId, std::string_view type) {
 }
 
 } // namespace
+
+MetaEvents::MetaEvents(const std::shared_ptr<runtime::BotClient>& client) : client_(client) {}
 
 uint64_t MetaEvents::selfId() const noexcept {
     const auto client = client_.lock();

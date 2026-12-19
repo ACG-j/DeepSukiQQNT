@@ -1,6 +1,9 @@
-#include "session_connection.hpp"
+module;
+#include <trantor/net/EventLoop.h>
 
-#include <algorithm>
+module deepsuki.qqnt.session.session_connection;
+import std;
+import deepsuki.qqnt.msf.sso_types;
 
 namespace deepsuki::qqnt::session::detail {
 

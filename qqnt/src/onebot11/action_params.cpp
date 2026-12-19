@@ -1,11 +1,9 @@
-#include "action_params.hpp"
-
+module;
+#include <cstdint>
 #include <nlohmann/json.hpp>
 
-#include <algorithm>
-#include <cctype>
-#include <charconv>
-#include <system_error>
+module deepsuki.qqnt.onebot11.action_params;
+import std;
 
 namespace deepsuki::qqnt::onebot11 {
 namespace {

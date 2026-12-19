@@ -1,11 +1,24 @@
-#include "event_subscription.hpp"
+module;
+#include <atomic>
+#include <cstdint>
+#include <trantor/net/EventLoop.h>
+#include <nlohmann/json.hpp>
 
-#include "forward_server.hpp"
-#include "message_payload.hpp"
-#include "reverse_ws.hpp"
-
-#include <ctime>
-#include <utility>
+module deepsuki.qqnt.onebot11.event_subscription;
+import std;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.cq_codec;
+import deepsuki.qqnt.onebot11.forward_server;
+import deepsuki.qqnt.onebot11.message_payload;
+import deepsuki.qqnt.onebot11.meta_events;
+import deepsuki.qqnt.onebot11.reverse_ws;
+import deepsuki.qqnt.onebot11.server_lifetime;
+import deepsuki.qqnt.onebot11.webhook_sender;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.push_events;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.bot_client_callbacks;
+import deepsuki.qqnt.runtime.message_id_store;
 
 namespace deepsuki::qqnt::onebot11 {
 

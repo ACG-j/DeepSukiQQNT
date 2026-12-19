@@ -1,4 +1,7 @@
 #pragma once
 
-// Borrowed by network operations. Keep the external type in the global module.
-namespace trantor { class EventLoop; }
+// Keep Trantor types in the global module, without importing the timing wheel.
+namespace trantor {
+class EventLoop;
+class TcpServer;
+}

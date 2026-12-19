@@ -1,6 +1,5 @@
-#include "deepsuki/qqnt/sign/whitelist.hpp"
-
-#include <unordered_set>
+module deepsuki.qqnt.sign.whitelist;
+import std;
 
 namespace deepsuki::qqnt::sign {
 namespace {

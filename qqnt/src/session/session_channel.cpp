@@ -1,7 +1,13 @@
-#include "session_channel.hpp"
+module;
+#include <trantor/net/EventLoop.h>
 
-#include <algorithm>
-#include <string_view>
+module deepsuki.qqnt.session.session_channel;
+import std;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.sign.qsign_types;
+import deepsuki.qqnt.session.qr_login_state;
 
 namespace deepsuki::qqnt::session::detail {
 namespace {

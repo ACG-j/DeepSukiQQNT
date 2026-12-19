@@ -1,17 +1,20 @@
-#include "action_group.hpp"
-
-#include "action_params.hpp"
-#include "deepsuki/qqnt/msf/sso_transport.hpp"
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-
-#include <charconv>
+module;
 #include <cstddef>
 #include <cstdint>
-#include <expected>
-#include <utility>
+#include <nlohmann/json.hpp>
 
+module deepsuki.qqnt.onebot11.action_group;
+import std;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.onebot11.action_params;
+import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.group_at_all_quota;
+import deepsuki.qqnt.protocol.group_operations;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::onebot11 {
 

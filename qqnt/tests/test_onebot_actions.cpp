@@ -1,15 +1,18 @@
-#include "deepsuki/qqnt/onebot11/server.hpp"
-
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThread.h>
 
-#include <chrono>
-#include <expected>
-#include <future>
-#include <memory>
-#include <string>
-#include <utility>
+import std;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.server;
+import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.session.bot_session;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

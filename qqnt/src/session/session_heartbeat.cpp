@@ -1,9 +1,12 @@
-#include "session_heartbeat.hpp"
-#include "session_channel.hpp"
+module;
+#include <trantor/net/EventLoop.h>
 
-#include <algorithm>
-
+module deepsuki.qqnt.session.session_heartbeat;
+import std;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.session.qr_login_state;
 
 namespace deepsuki::qqnt::session::detail {
 

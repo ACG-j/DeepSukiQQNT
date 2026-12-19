@@ -1,3 +1,5 @@
+#include <atomic>
+#include <cstdint>
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 #include <trantor/net/EventLoopThread.h>
@@ -5,21 +7,17 @@
 #include <trantor/net/TcpConnection.h>
 #include <trantor/net/TcpServer.h>
 
-#include "deepsuki/qqnt/onebot11/server.hpp"
-
-#include <array>
-#include <atomic>
-#include <chrono>
-#include <cstdint>
-#include <future>
-#include <memory>
-#include <mutex>
-#include <string>
-#include <thread>
-#include <utility>
-
 #include "onebot_transport_fixture.hpp"
 #include "onebot_mock_msf.hpp"
+
+import std;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.server;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.session.bot_session;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

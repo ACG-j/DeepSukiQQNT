@@ -1,10 +1,10 @@
-#include "deepsuki/qqnt/onebot11/config.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
-
+module;
 #include <trantor/net/InetAddress.h>
+#include <nlohmann/json.hpp>
 
-#include <algorithm>
-#include <unordered_set>
+module deepsuki.qqnt.onebot11.config;
+import std;
+import deepsuki.qqnt.net.http;
 
 namespace deepsuki::qqnt::onebot11 {
 

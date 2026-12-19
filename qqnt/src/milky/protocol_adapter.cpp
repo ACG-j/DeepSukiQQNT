@@ -1,7 +1,10 @@
-#include "protocol_adapter.hpp"
+module;
+#include <nlohmann/json.hpp>
 
-#include <cstdlib>
-#include <utility>
+module deepsuki.qqnt.milky.protocol_adapter;
+import std;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.push_events;
 
 namespace deepsuki::qqnt::milky::detail {
 

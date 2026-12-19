@@ -1,29 +1,22 @@
+#include <cstdint>
+#include <cstring>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <nlohmann/json.hpp>
 
-#include <cstdint>
-#include <cstring>
-#include <functional>
-#include <limits>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
-#include "../src/runtime/forward_images.hpp"
-#include "../src/runtime/outbound_image.hpp"
-#include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/net/resource_loader.hpp"
-#include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "../src/util/saturating_u32.hpp"
-
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.net.resource_loader;
+import deepsuki.qqnt.onebot11.cq_codec;
 import deepsuki.qqnt.protocol.group_fs;
 import deepsuki.qqnt.protocol.long_msg;
-import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.runtime.forward_images;
+import deepsuki.qqnt.runtime.outbound_image;
+import deepsuki.qqnt.util.saturating_u32;
 
 using namespace deepsuki::qqnt;
 

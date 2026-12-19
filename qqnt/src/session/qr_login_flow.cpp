@@ -1,6 +1,9 @@
-#include "deepsuki/qqnt/session/qr_login_flow.hpp"
-#include "deepsuki/qqnt/session/ticket_import.hpp"
-#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
+module deepsuki.qqnt.session.qr_login_flow;
+import std;
+import deepsuki.qqnt.session.qr_login_state;
+import deepsuki.qqnt.session.ticket_import;
+import deepsuki.qqnt.wtlogin.login_reply;
+import deepsuki.qqnt.wtlogin.trans_emp;
 
 namespace deepsuki::qqnt::session {
 

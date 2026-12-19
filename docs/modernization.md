@@ -7,6 +7,21 @@
 - 每完成一项就把 `[ ]` 改为 `[x]`，在该行或紧随其后的缩进段落记录**改了什么、如何验证、结果**，可引用 PR、CI 或测试路径。独立任务分行，部分通过只记进展。失败、跳过、未测分别写清；不得附账号、令牌或真实聊天数据。
 - 每批迁移检查：原行为测试通过；新增依赖无环且方向正确；公开接口不泄漏实现；新文件和迁移结果均不超过 600 行；两条构建路径使用同一实现。不要把特性优化、行为变更和机械迁移混在一个 PR 中。
 
+## 会话、运行时与适配器命名模块
+
+- [x] `wtlogin`、签名与 SSO：`qr_attempt`、`qsign_types`、`sso_types` 独立导出，存储不再导入传输实现。`test_trans_emp_split`、`test_sign_split`、`test_msf_split` 覆盖回复解析、取消、超时和序号复用。
+- [x] `management.config` 独立导出。`native/qqnt_api.cpp` 直接导入所需模块，公开 `native/qqnt_api.h` 未改。纯 C17 消费者分别链接 mcpp 和 CMake 静态库通过。
+- [x] Session（22 个接口，最长 398 行）：`SessionState` 持有二维码流程与存储，`SessionLifecycle` 推进代次，独立处理票据导入、敏感数据清理与文件原子替换。`test_session_split_lifecycle`、`test_session_reconnect` 覆盖回调内取消、再次登录、登出和断线重连。
+- [x] Runtime（19 个接口，最长 357 行）：`BotClient` 组装服务并发出停止信号，`ClientEvents` 管监听器，联系人和消息索引由各自服务管理。`outbound_types` 不依赖转发或上传实现。`test_bot_client_cache`、`test_bot_client_lifetime`、`test_forward_nodes` 验证缓存淘汰、销毁后回执和转发回退。
+- [x] OneBot（25 个接口，最长 389 行）：配置、九组动作、CQ 段解析、消息转换、订阅及传输分别导入。`test_onebot_actions`、`test_onebot_management`、`test_onebot_reverse_ws` 及进程消息回环通过。
+- [x] Milky（3 个接口，最长 320 行）：`protocol_adapter` 只转换协议，`api_router` 调用运行时，`server` 管传输和启停。`test_milky_split` 通过 HTTP、WS 回环和 `HistoryRequest` 生命周期用例；后者直接验证停止、重启和销毁后旧请求失效，不是真实群历史查询。
+- 本批 Linux x64：`mcpp build --release --strict --offline`、`test_mcpp_abi.py` 和 `test_mcpp_integration.py`（24 例）通过；同源 CMake Release `ctest -E '^qsign_auth$'` 212 通过、外部签名 1 跳过。`prepare_mcpp.py` 与 CMake 两份编译数据库的 358 个 QQNT C++ 单元一致。未使用真实账号或签名服务。
+- [x] [Windows x64 首轮失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50493957650/job/155802527476)：`keystore_replace.cpp` 先包含 `windows.h`，MinGW 在 C 链接上下文中引入标准库声明，与 `import std` 冲突。将 `<cstdlib>` 放在平台头之前，[Windows x64 第二轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50494710410/job/155804862303) 已编译通过该单元，随后在两条 CLI 链接时发现独立问题。
+- [x] 复现并修复 MinGW 的 `std::make_shared` 重复符号。第二轮的四个报错单元（`forward_images`、`media_pipeline`、`bot_client`、`session_lifecycle`）原来只导入标准库。用 MinGW 16.2 交叉编译一个导出 `shared_ptr` 工厂的模块和包含 `<memory>` 的消费者，复现 `__tag` 重定义。在实现的全局模块片段包含 `<memory>` 后，`objdump -h` 确认该符号进入 COMDAT，最小示例链接通过。交叉链接不代表 Windows 原生运行。
+- [x] 将 8 个模块接口中的完整 JSON 头改为前置声明。[Windows ARM64 原生编译](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50495667777/job/155807802883) 在 `config_file.cpp` 初始化 JSON 时触发 GCC 17 `apply_identity_attributes` 内部错误。完整模板定义留在使用它的翻译单元。138 个 `.cppm` 均不再包含 `json.hpp`，Linux x64 两套构建通过，相关 CTest 32 通过、外部签名 1 跳过，C17 与 24 项进程集成通过。原生结果见 [#59 检查](https://github.com/xiaojiang233/DeepSukiQQNT/pull/59/checks)。
+- [x] 隔离会话容器和监听器的头文件。[Windows ARM64 后续原生编译](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50497469711/job/155813205800) 已通过配置初始化，在 `bot_session.cpp` 合并 `session_channel` 与 `std` 的 `unordered_set` 构造函数时发生 `noexcept` 冲突。会话通道统一导入 `std`，Trantor 的 `TcpServer` 和时间轮留在两个监听实现中。Linux x64 mcpp 严格构建、C17 与 24 项集成通过；CMake 212 通过、外部签名 1 跳过。原生结果见 [#59 检查](https://github.com/xiaojiang233/DeepSukiQQNT/pull/59/checks)。
+- [ ] 缩短 OneBot 的编译依赖链。`report_mcpp_build.py` 显示最长接口链为 10 层，检查 `action_history → action_router → ws_actions → forward_server → event_subscription`，避免为缩短链条增加转发层。
+
 ## 开发环境与 mcpp 主构建切换
 - [x] [PR #57](https://github.com/xiaojiang233/DeepSukiQQNT/pull/57) `37b5638` [三平台 mcpp](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487993911) 和 Windows ARM64 原生检查通过。Linux x64、Windows x64 均命中 mcpp 缓存，主构建分别为 2m46s、4m14s；仅 Linux x64 编译 Catch2，206 通过、1 项外部签名跳过。
 
@@ -110,13 +125,16 @@
 - [x] 迁移 [7 个网络模块](mcpp.md#验证命名模块)。`http_ws_util.cpp`（460 行）拆为 `http`、`http_server`、`websocket`，原 15 个函数逐字保留。`http_response_reader`、`async_http`、`backup_dns`、`resource_loader` 实现主体未改。调用方拥有事件循环，请求完成后撤销计时器并释放回调。网络层最长 230 行。
   - `21e00d0` 在旧实现补端点、请求消费和帧长边界。迁移前后网络 17 例、1505 断言，含回环 DNS、断连、超时、事件循环退出；C++26 模块连续 10 轮通过。另以本机回环同时发出即时和静默请求，原 C++23 与新 C++26 均在 15 秒超时后确认各回调仅一次。
   - Linux x86-64 mcpp C++26 Catch2 197 通过、Python 22 通过、模块探针 11 → 21 → 22；CMake C++26 模块、C++23 非模块、C++23 ASan/UBSan 各 CTest 201 通过，均跳过外部签名 1 项。200 项注册一致（2 隐藏仅列出），378 个文件无依赖违规。真实工程的编辑器缺口见第 1 节。
-- [ ] 迁移传输、上传、签名客户端与登录模块，保留资源上限、错误返回和异步生命周期，使用本地模拟验证。
+- [x] 迁移传输、上传、签名客户端与登录模块。见[业务模块验收](#会话运行时与适配器命名模块)；同轮回环覆盖 Highway 静默上传上限、分块应答推进及签名队列满载。
 - [x] 迁移领域模型与协议服务，验证消息、联系人、群组和媒体的既有输入输出。见[协议模块与原生回归](#协议模块与原生回归)及下方固定字节用例。
 - [ ] 迁移会话与运行时，验证重连、队列满载、取消和销毁；明确每份可变状态的唯一拥有者。
+  - 模块与生命周期回归已通过（见上）；已有满载用例验证签名和上传预算，不等同于会话与运行时排队压力验证。
 - [ ] 迁移 OneBot、Milky、管理接口与 CLI；保留 `native/qqnt_api.h`，用 C 消费者验证公开 ABI。
+  - 适配器、管理配置和纯 C 验收已完成。两个 CLI 改为直接导入本批业务模块，CLI 自身的实现与工具头尚未整体迁移。
 - [ ] 清点剩余自有业务头与跨模块文本包含，验证工具和测试按需导入，不用全量重导出掩盖依赖。
   - `03624cd` 盘点：130 个 `.hpp`（公开目录 43、实现目录 56、工具 19、测试 12）及独立 C 头 `native/qqnt_api.h`。53 个模块接口或分区和 60 个实现单元仅文本包含两种项目头：`net/event_loop_fwd.hpp` 9 处、`version.hpp` 1 处。根模块不重导出，联系人及消息模块只重导出各自签名需要的 3 个值类型模块。
-  - 仍有 22 个只转接 include / import 的过渡头。排除库外导入探针 `test_modules.cpp`，实现、工具和测试的 `.cpp` 中分别有 39、19、67 处直接包含过渡头。下一批先按使用方改为直接导入，再移除无消费者的入口。
+  - `03624cd` 仍有 22 个只转接 include / import 的过渡头。排除库外导入探针 `test_modules.cpp`，实现、工具和测试的 `.cpp` 中分别有 39、19、67 处直接包含过渡头。下一批先按使用方改为直接导入，再移除无消费者的入口。
+  - 本批移除 75 个 `.hpp`，剩余 55 个（公开目录 21、实现目录 3、工具 19、测试 12）。库内 138 个接口/分区、136 个实现单元，按源文件合并同模块的直接导入后共 554 条项目模块依赖，拓扑排序无环，分层检查 415 个文件无违规。库实现除 C ABI 外全部为命名模块，项目头仅保留 `event_loop_fwd.hpp`、`version.hpp` 和 C 头。工具和测试 `.cpp` 对基础层过渡头仍有 10 和 27 处直接包含。
 
 ## 4. 逐个拆分超限文件
 

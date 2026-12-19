@@ -1,22 +1,31 @@
-#include "api_router.hpp"
-#include "protocol_adapter.hpp"
-
-#include "deepsuki/qqnt/milky/server.hpp"
-
-#include "deepsuki/qqnt/net/http.hpp"
-#include "deepsuki/qqnt/net/http_server.hpp"
-#include "deepsuki/qqnt/net/websocket.hpp"
-
+module;
+// TcpServer pulls in <unordered_set> via TimingWheel. Avoid merging its
+// declarations with the std BMI on Arm GCC.
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <ctime>
+#include <unordered_set>
 #include <nlohmann/json.hpp>
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/TcpConnection.h>
 #include <trantor/net/TcpServer.h>
 
-#include <atomic>
-#include <ctime>
-#include <mutex>
-#include <unordered_set>
-#include <vector>
+module deepsuki.qqnt.milky.server;
+import deepsuki.qqnt.milky.api_router;
+import deepsuki.qqnt.milky.protocol_adapter;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_server;
+import deepsuki.qqnt.net.websocket;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.bot_client_callbacks;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.push_events;
 
 namespace deepsuki::qqnt::milky {
 namespace {
@@ -70,7 +79,7 @@ struct MilkyServer::Impl {
         std::weak_ptr<Impl> weakThis = selfWeak;
         runtime::BotClientCallbacks cbs;
         cbs.onMessage = [weakThis](const protocol::BotMessage& msg, int64_t) {
-            if (auto self = weakThis.lock(); self && self->api.running.load()) {
+            if (auto self = weakThis.lock(); self && self->api.running()) {
                 if (msg.isOutgoing && !self->config.reportSelfMessage) {
                     return;
                 }
@@ -79,16 +88,18 @@ struct MilkyServer::Impl {
         };
         cbs.onNotice = [weakThis](const protocol::PushEvent& notice) {
             auto self = weakThis.lock();
-            if (!self || !self->api.running.load()) return;
+            if (!self || !self->api.running()) return;
             if (auto event = detail::toMilkyNotice(notice)) {
-                self->broadcastEvent(event->type, std::move(event->data));
+                auto& [type, data] = *event;
+                self->broadcastEvent(type, std::move(data));
             }
         };
         cbs.onRequest = [weakThis](const protocol::PushEvent& req) {
             auto self = weakThis.lock();
-            if (!self || !self->api.running.load()) return;
+            if (!self || !self->api.running()) return;
             if (auto event = detail::toMilkyRequest(req)) {
-                self->broadcastEvent(event->type, std::move(event->data));
+                auto& [type, data] = *event;
+                self->broadcastEvent(type, std::move(data));
             }
         };
         if (listenerId != 0) {
@@ -206,7 +217,7 @@ MilkyServer::~MilkyServer() {
 }
 
 void MilkyServer::start() {
-    if (!impl_->loop || impl_->api.running.exchange(true)) {
+    if (!impl_->loop || !impl_->api.start()) {
         return;
     }
     impl_->hookBotClient();
@@ -231,10 +242,9 @@ void MilkyServer::start() {
 }
 
 void MilkyServer::stop() {
-    if (!impl_ || !impl_->api.running.exchange(false)) {
+    if (!impl_ || !impl_->api.stop()) {
         return;
     }
-    ++impl_->api.historyEpoch;  // stop invalidates pending results, even after restart.
     if (impl_->api.client && impl_->listenerId != 0) {
         impl_->api.client->removeListener(impl_->listenerId);
         impl_->listenerId = 0;
@@ -257,7 +267,7 @@ void MilkyServer::stop() {
     impl_->boundPort.store(0);
 }
 
-bool MilkyServer::isRunning() const noexcept { return impl_ && impl_->api.running.load(); }
+bool MilkyServer::isRunning() const noexcept { return impl_ && impl_->api.running(); }
 uint16_t MilkyServer::port() const noexcept { return impl_ ? impl_->boundPort.load() : 0; }
 size_t MilkyServer::wsClientCount() const noexcept {
     if (!impl_) return 0;

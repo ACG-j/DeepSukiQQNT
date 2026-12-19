@@ -1,22 +1,27 @@
-#include "message_sender.hpp"
-#include "contact_directory.hpp"
-#include "sso_dispatch.hpp"
-#include "deepsuki/qqnt/runtime/media_pipeline.hpp"
-
-#include <ctime>
-#include <optional>
-#include <random>
-#include <utility>
+module deepsuki.qqnt.runtime.message_sender;
+import std;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.message_codec;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.contact_directory;
+import deepsuki.qqnt.runtime.media_pipeline;
+import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.runtime.outbound_types;
+import deepsuki.qqnt.runtime.sso_dispatch;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::runtime::detail {
 namespace {
 
-uint32_t nextRandomU32() {
+std::uint32_t nextRandomU32() {
     static thread_local std::mt19937 rng{std::random_device{}()};
     return rng();
 }
 
-uint64_t peerUinOf(const protocol::OutboundMessageTarget& target) {
+std::uint64_t peerUinOf(const protocol::OutboundMessageTarget& target) {
     return target.chatType == protocol::ChatType::Group ? target.groupUin : target.peerUin;
 }
 
@@ -38,14 +43,14 @@ bool MessageSender::checkOnline(const Callback& callback) const {
     return false;
 }
 
-std::string MessageSender::resolveUid(uint64_t uin) const {
+std::string MessageSender::resolveUid(std::uint64_t uin) const {
     if (uin == directory_->session->uin() && !directory_->session->uid().empty()) {
         return directory_->session->uid();
     }
     return directory_->contacts.resolveUid(uin);
 }
 
-bool MessageSender::fillGroupSegmentUids(uint64_t groupUin, Segments& segments) const {
+bool MessageSender::fillGroupSegmentUids(std::uint64_t groupUin, Segments& segments) const {
     bool anyMissing = false;
     for (auto& seg : segments) {
         if (seg.kind == protocol::SegmentKind::Mention && !seg.mentionAll && seg.targetUin != 0) {
@@ -73,7 +78,7 @@ bool MessageSender::fillGroupSegmentUids(uint64_t groupUin, Segments& segments) 
     return anyMissing;
 }
 
-void MessageSender::sendGroupMessage(uint64_t groupUin, Segments segments, Callback callback) {
+void MessageSender::sendGroupMessage(std::uint64_t groupUin, Segments segments, Callback callback) {
     if (!checkOnline(callback)) return;
 
     auto weak = weak_from_this();
@@ -97,7 +102,7 @@ void MessageSender::sendGroupMessage(uint64_t groupUin, Segments segments, Callb
     prepare(weak, std::move(target), std::move(segments), std::move(callback));
 }
 
-void MessageSender::sendPrivateMessage(uint64_t userUin, Segments segments, Callback callback) {
+void MessageSender::sendPrivateMessage(std::uint64_t userUin, Segments segments, Callback callback) {
     if (!checkOnline(callback)) return;
 
     auto weak = weak_from_this();
@@ -195,8 +200,8 @@ void MessageSender::sendPrepared(
     auto sender = lockForSend(weak, target, callback);
     if (!sender) return;
 
-    const uint64_t clientSeq = ++sender->clientSequence_;
-    const uint32_t random = nextRandomU32();
+    const std::uint64_t clientSeq = ++sender->clientSequence_;
+    const std::uint32_t random = nextRandomU32();
     auto payload = protocol::buildSendMsgRequest(target, segments, clientSeq, random);
     sender->directory_->session->sendSsoRequest(
         makeDefaultSsoOptions("MessageSvc.PbSendMsg", std::move(payload)),
@@ -214,8 +219,8 @@ void MessageSender::sendPrepared(
 void MessageSender::handleResponse(
     const Target& target,
     Segments segments,
-    uint64_t clientSeq,
-    uint32_t random,
+    std::uint64_t clientSeq,
+    std::uint32_t random,
     std::expected<codec::SsoResponse, msf::SsoError> resp,
     const Callback& callback) {
     if (!resp.has_value()) {
@@ -242,7 +247,7 @@ void MessageSender::handleResponse(
         parsed->clientSequence = clientSeq;
     }
     if (parsed->timestamp == 0) {
-        parsed->timestamp = static_cast<uint64_t>(std::time(nullptr));
+        parsed->timestamp = static_cast<std::uint64_t>(std::time(nullptr));
     }
 
     protocol::BotMessage localMsg;

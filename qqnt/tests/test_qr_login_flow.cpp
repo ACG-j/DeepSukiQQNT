@@ -1,11 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/session/qr_login_flow.hpp"
-
-#include <array>
-#include <chrono>
-#include <utility>
-#include "deepsuki/qqnt/wtlogin/login_reply.hpp"
+import std;
+import deepsuki.qqnt.session.qr_login_flow;
+import deepsuki.qqnt.wtlogin.login_reply;
 
 using namespace deepsuki::qqnt::session;
 using namespace std::chrono_literals;

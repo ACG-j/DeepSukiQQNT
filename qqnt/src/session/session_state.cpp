@@ -1,8 +1,11 @@
-#include "session_state.hpp"
-
-#include "deepsuki/qqnt/session/keystore_file.hpp"
-
-#include <algorithm>
+module deepsuki.qqnt.session.session_state;
+import std;
+import deepsuki.qqnt.session.keystore_file;
+import deepsuki.qqnt.session.qr_login_flow;
+import deepsuki.qqnt.session.session_import;
+import deepsuki.qqnt.session.session_store;
+import deepsuki.qqnt.wtlogin.login_reply;
+import deepsuki.qqnt.wtlogin.trans_emp;
 
 namespace deepsuki::qqnt::session::detail {
 

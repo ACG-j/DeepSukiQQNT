@@ -1,31 +1,23 @@
-// GCC -O0: include <atomic> before module imports to avoid duplicate memory_order operators.
 #include <atomic>
+#include <cstdint>
 #include <catch2/catch_test_macros.hpp>
-
-#include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-#include "deepsuki/qqnt/version.hpp"
-
 #include <trantor/net/EventLoopThread.h>
 
-#include <array>
-#include <chrono>
-#include <cstdint>
-#include <expected>
-#include <future>
-#include <memory>
-#include <span>
-#include <string>
-#include <string_view>
-#include <thread>
-#include <utility>
-#include <vector>
-
 #include "mock_msf_runtime_server.hpp"
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "messaging_push_fixture.hpp"
 
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.message_codec;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.bot_client_callbacks;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

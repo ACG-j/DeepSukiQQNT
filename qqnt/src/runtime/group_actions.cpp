@@ -1,14 +1,14 @@
-#include <span>
-
-#include "group_actions.hpp"
-
-#include "contact_directory.hpp"
-#include "sso_dispatch.hpp"
-
-#include <utility>
-
-import deepsuki.qqnt.protocol.social_ops;
+module deepsuki.qqnt.runtime.group_actions;
+import std;
+import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.protocol.contact_services;
+import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.group_operations;
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.contact_directory;
+import deepsuki.qqnt.runtime.sso_dispatch;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::runtime::detail {
 namespace {
@@ -18,8 +18,8 @@ namespace {
 template <typename BuildPayload, typename Parser>
 void dispatchForGroupMember(
     const std::shared_ptr<ContactDirectory>& contactDirectory,
-    uint64_t groupUin,
-    uint64_t userUin,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
     const char* command,
     BuildPayload buildPayload,
     Parser parser,
@@ -58,7 +58,7 @@ GroupActions::GroupActions(std::shared_ptr<ContactDirectory> directory)
     : directory_(std::move(directory)) {}
 
 void GroupActions::fetchGroupExtra(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     std::function<void(std::expected<protocol::BotGroupExtra, std::string>)> callback) {
     dispatchTypedSso(
         directory_->session,
@@ -69,7 +69,7 @@ void GroupActions::fetchGroupExtra(
 }
 
 void GroupActions::fetchGroupNotifications(
-    uint64_t count,
+    std::uint64_t count,
     bool filtered,
     std::function<void(std::expected<std::vector<protocol::BotGroupNotification>, std::string>)> callback) {
     std::weak_ptr<ContactDirectory> weakDirectory = directory_;
@@ -77,7 +77,7 @@ void GroupActions::fetchGroupNotifications(
         directory_->session,
         filtered ? "OidbSvcTrpcTcp.0x10c0_2" : "OidbSvcTrpcTcp.0x10c0_1",
         protocol::buildFetchGroupNotificationsOidb(count, 0, filtered),
-        [weakDirectory, filtered](std::span<const uint8_t> data)
+        [weakDirectory, filtered](std::span<const std::uint8_t> data)
             -> std::expected<std::vector<protocol::BotGroupNotification>, std::string> {
             auto res = protocol::parseFetchGroupNotificationsOidb(data, filtered);
             if (res.has_value()) {
@@ -95,9 +95,9 @@ void GroupActions::fetchGroupNotifications(
 }
 
 void GroupActions::setGroupNotification(
-    uint64_t sequence,
-    uint64_t subType,
-    uint64_t groupUin,
+    std::uint64_t sequence,
+    std::uint64_t subType,
+    std::uint64_t groupUin,
     protocol::GroupNotificationOperate operate,
     std::string message,
     std::function<void(std::expected<void, std::string>)> callback) {
@@ -110,7 +110,7 @@ void GroupActions::setGroupNotification(
 }
 
 void GroupActions::muteGroupGlobal(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     bool isMute,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchTypedSso(
@@ -122,9 +122,9 @@ void GroupActions::muteGroupGlobal(
 }
 
 void GroupActions::muteGroupMember(
-    uint64_t groupUin,
-    uint64_t userUin,
-    uint32_t durationSeconds,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
+    std::uint32_t durationSeconds,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchForGroupMember(
         directory_, groupUin, userUin, "OidbSvcTrpcTcp.0x1253_1",
@@ -136,8 +136,8 @@ void GroupActions::muteGroupMember(
 }
 
 void GroupActions::kickGroupMember(
-    uint64_t groupUin,
-    uint64_t userUin,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
     bool rejectAddRequest,
     std::string reason,
     std::function<void(std::expected<void, std::string>)> callback) {
@@ -151,7 +151,7 @@ void GroupActions::kickGroupMember(
 }
 
 void GroupActions::renameGroup(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     std::string name,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchTypedSso(
@@ -163,8 +163,8 @@ void GroupActions::renameGroup(
 }
 
 void GroupActions::setGroupMemberCard(
-    uint64_t groupUin,
-    uint64_t userUin,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
     std::string card,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchForGroupMember(
@@ -177,8 +177,8 @@ void GroupActions::setGroupMemberCard(
 }
 
 void GroupActions::setGroupMemberSpecialTitle(
-    uint64_t groupUin,
-    uint64_t userUin,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
     std::string title,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchForGroupMember(
@@ -191,7 +191,7 @@ void GroupActions::setGroupMemberSpecialTitle(
 }
 
 void GroupActions::quitGroup(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchTypedSso(
         directory_->session,
@@ -202,10 +202,10 @@ void GroupActions::quitGroup(
 }
 
 void GroupActions::transferGroupOwner(
-    uint64_t groupUin,
-    uint64_t newOwnerUin,
+    std::uint64_t groupUin,
+    std::uint64_t newOwnerUin,
     std::function<void(std::expected<void, std::string>)> callback) {
-    const uint64_t oldOwner = directory_->session ? directory_->session->uin() : 0;
+    const std::uint64_t oldOwner = directory_->session ? directory_->session->uin() : 0;
     dispatchTypedSso(
         directory_->session,
         "OidbSvcTrpcTcp.0x89e_0",
@@ -215,7 +215,7 @@ void GroupActions::transferGroupOwner(
 }
 
 void GroupActions::setGroupRemark(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     std::string remark,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchTypedSso(
@@ -227,9 +227,9 @@ void GroupActions::setGroupRemark(
 }
 
 void GroupActions::groupClockIn(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     std::function<void(std::expected<protocol::BotGroupClockInResult, std::string>)> callback) {
-    const uint64_t selfUin = directory_->session ? directory_->session->uin() : 0;
+    const std::uint64_t selfUin = directory_->session ? directory_->session->uin() : 0;
     const std::string ver = directory_->session ? directory_->session->clientProfile().version : std::string{};
     dispatchTypedSso(
         directory_->session,
@@ -240,8 +240,8 @@ void GroupActions::groupClockIn(
 }
 
 void GroupActions::setGroupAdmin(
-    uint64_t groupUin,
-    uint64_t userUin,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
     bool isAdmin,
     std::function<void(std::expected<void, std::string>)> callback) {
     dispatchForGroupMember(

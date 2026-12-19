@@ -1,13 +1,21 @@
+module;
 // GCC -O0: include <atomic> before module imports to avoid duplicate memory_order operators.
-#include "server_lifetime.hpp"
-#include "deepsuki/qqnt/onebot11/server.hpp"
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
+#include <nlohmann/json.hpp>
 
-#include "action_router.hpp"
-#include "event_subscription.hpp"
-#include "forward_server.hpp"
-#include "reverse_ws.hpp"
-
-#include <utility>
+module deepsuki.qqnt.onebot11.server;
+import std;
+import deepsuki.qqnt.onebot11.action_router;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.event_subscription;
+import deepsuki.qqnt.onebot11.forward_server;
+import deepsuki.qqnt.onebot11.meta_events;
+import deepsuki.qqnt.onebot11.reverse_ws;
+import deepsuki.qqnt.onebot11.server_lifetime;
+import deepsuki.qqnt.runtime.bot_client;
 
 namespace deepsuki::qqnt::onebot11 {
 

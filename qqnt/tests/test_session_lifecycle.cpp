@@ -1,21 +1,14 @@
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThread.h>
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <condition_variable>
-#include <cstdint>
-#include <mutex>
-#include <string>
-#include <thread>
-#include <utility>
-#include <vector>
 
 #include "session_lifecycle_fixture.hpp"
-#include "deepsuki/qqnt/session/bot_session.hpp"
+
+import std;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.session.bot_session;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

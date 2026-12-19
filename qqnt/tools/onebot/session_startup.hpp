@@ -1,10 +1,10 @@
 #pragma once
 
-#include "deepsuki/qqnt/session/bot_session.hpp"
-#include "deepsuki/qqnt/session/keystore_file.hpp"
-
 #include <atomic>
 #include <optional>
+
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.session.keystore_file;
 
 namespace deepsuki::qqnt::cli::onebot {
 

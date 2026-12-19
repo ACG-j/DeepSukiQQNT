@@ -1,15 +1,17 @@
-#include "deepsuki/qqnt/msf/sso_transport.hpp"
-#include "sso_frame_codec.hpp"
-#include "sso_pending_requests.hpp"
-
-#include "deepsuki/qqnt/sign/whitelist.hpp"
-
+module;
+#include <atomic>
 #include <openssl/crypto.h>
 #include <trantor/net/EventLoop.h>
-#include <algorithm>
-#include <atomic>
-#include <future>
-#include <random>
+
+module deepsuki.qqnt.msf.sso_transport;
+import std;
+import deepsuki.qqnt.msf.msf_client;
+import deepsuki.qqnt.msf.sso_frame_codec;
+import deepsuki.qqnt.msf.sso_pending_requests;
+import deepsuki.qqnt.sign.qsign_client;
+import deepsuki.qqnt.sign.whitelist;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.codec.service_frame;
 
 namespace deepsuki::qqnt::msf {
 namespace {

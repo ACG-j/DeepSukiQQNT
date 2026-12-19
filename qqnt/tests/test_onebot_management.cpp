@@ -1,15 +1,15 @@
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 #include <trantor/net/EventLoopThread.h>
 
-#include "deepsuki/qqnt/onebot11/server.hpp"
 #include "onebot_transport_fixture.hpp"
 
-#include <chrono>
-#include <expected>
-#include <future>
-#include <memory>
-#include <string>
+import std;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.server;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.session.bot_session;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

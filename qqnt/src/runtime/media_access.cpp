@@ -1,9 +1,14 @@
-#include "media_access.hpp"
-#include "sso_dispatch.hpp"
-
-#include "deepsuki/qqnt/logging/console_logger.hpp"
-
-#include <utility>
+module deepsuki.qqnt.runtime.media_access;
+import std;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.logging.console_logger;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.protocol.highway_session;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.runtime.sso_dispatch;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::runtime::detail {
 
@@ -67,7 +72,7 @@ std::string MediaAccess::imageDownloadUrl(std::string_view fileId, bool isGroup)
 
 void MediaAccess::resolveImageDownloadUrl(
     bool isGroup,
-    uint64_t peerUin,
+    std::uint64_t peerUin,
     protocol::MessageSegment segment,
     std::function<void(std::string url)> callback) {
     if (segment.ntv2IndexNode.empty() || segment.url.find("&rkey=") != std::string::npos ||
@@ -127,7 +132,7 @@ void MediaAccess::fetchHighwaySession(
         if (callback) callback(std::unexpected(std::string("BotSession is not online")));
         return;
     }
-    const uint64_t botUin = session->uin();
+    const std::uint64_t botUin = session->uin();
     session->sendHighwaySessionRequest(
         [botUin, callback = std::move(callback)](
             std::expected<codec::SsoResponse, msf::SsoError> resp) mutable {

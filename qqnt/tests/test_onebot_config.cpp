@@ -1,15 +1,12 @@
-#include "deepsuki/qqnt/onebot11/config.hpp"
-#include "deepsuki/qqnt/management/config.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
-#include <chrono>
-#include <filesystem>
-#include <fstream>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
 
-import deepsuki.qqnt.protocol.system_services;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.management.config;
+import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.system_services;
 
 using namespace deepsuki::qqnt;
 

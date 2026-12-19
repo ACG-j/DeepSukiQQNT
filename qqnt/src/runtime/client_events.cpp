@@ -1,16 +1,22 @@
-#include "client_events.hpp"
-
-#include "contact_directory.hpp"
-#include "media_access.hpp"
-#include "message_enrichment.hpp"
-#include "message_sender.hpp"
-#include "sso_dispatch.hpp"
-
-#include <utility>
-
-#include "deepsuki/qqnt/version.hpp"
-
+module deepsuki.qqnt.runtime.client_events;
+import std;
+import deepsuki.qqnt;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.protocol.message_codec;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.push_events;
+import deepsuki.qqnt.runtime.bot_client_callbacks;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.contact_directory;
+import deepsuki.qqnt.runtime.media_access;
+import deepsuki.qqnt.runtime.message_enrichment;
+import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.runtime.message_sender;
+import deepsuki.qqnt.runtime.sso_dispatch;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.session.bot_session_types;
+import deepsuki.qqnt.session.qr_login_state;
 
 namespace deepsuki::qqnt::runtime::detail {
 
@@ -76,14 +82,14 @@ void ClientEvents::setCallbacks(BotClientCallbacks callbacks) {
     listeners[0] = std::move(callbacks);
 }
 
-uint64_t ClientEvents::addListener(BotClientCallbacks callbacks) {
+std::uint64_t ClientEvents::addListener(BotClientCallbacks callbacks) {
     std::lock_guard lock(cbMutex);
-    const uint64_t id = nextListenerId++;
+    const std::uint64_t id = nextListenerId++;
     listeners.emplace(id, std::move(callbacks));
     return id;
 }
 
-void ClientEvents::removeListener(uint64_t listenerId) {
+void ClientEvents::removeListener(std::uint64_t listenerId) {
     std::lock_guard lock(cbMutex);
     listeners.erase(listenerId);
 }
@@ -122,7 +128,7 @@ void ClientEvents::attach() {
     if (!directory_->session) return;
     auto weak = weak_from_this();
     session::BotSessionCallbacks callbacks;
-    callbacks.onQrCode = [weak](std::vector<uint8_t> png, std::string url) {
+    callbacks.onQrCode = [weak](std::vector<std::uint8_t> png, std::string url) {
         if (auto events = weak.lock()) events->notify(&BotClientCallbacks::onQrCode, png, url);
     };
     callbacks.onStateChanged = [weak](session::QrLoginState state) {
@@ -189,7 +195,7 @@ void ClientEvents::handlePushPacket(codec::SsoResponse packet) {
         enrichMessage(directory_->contacts, *msg);
         const bool seen = msg->sequence != 0 && msg->peerUin != 0 &&
             store_->findIdBySeq(msg->chatType, msg->peerUin, msg->sequence).has_value();
-        const int64_t msgId = store_->record(*msg);
+        const std::int64_t msgId = store_->record(*msg);
         if (sukiCommandEnabled_.load() && isSukiCommand(*msg)) {
             if (!seen) {
                 replySuki(*msg);
@@ -227,7 +233,7 @@ void ClientEvents::replySuki(const protocol::BotMessage& message) {
         }
         return;
     }
-    const uint64_t peer = message.peerUin != 0 ? message.peerUin : message.senderUin;
+    const std::uint64_t peer = message.peerUin != 0 ? message.peerUin : message.senderUin;
     if (peer != 0 && peer != session->uin()) {
         sender_->sendPrivateMessage(peer, std::move(segments), {});
     }

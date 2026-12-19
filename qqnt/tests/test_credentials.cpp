@@ -1,17 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/session/credential_store.hpp"
-
-#include "deepsuki/qqnt/session/keystore_file.hpp"
-
-#include <chrono>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <algorithm>
-#include <array>
-#include <type_traits>
-#include <vector>
+import std;
+import deepsuki.qqnt.session.credential_store;
+import deepsuki.qqnt.session.keystore_file;
 
 using namespace deepsuki::qqnt;
 

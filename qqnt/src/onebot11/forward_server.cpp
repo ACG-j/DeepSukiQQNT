@@ -1,14 +1,33 @@
-#include "forward_server.hpp"
-
-#include "action_response.hpp"
-#include "action_router.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
-#include "deepsuki/qqnt/net/http_server.hpp"
-#include "deepsuki/qqnt/onebot11/server.hpp"
-
-#include <openssl/crypto.h>
-
+module;
+// TcpServer pulls in <unordered_set> via TimingWheel. Avoid merging its
+// declarations with the std BMI on Arm GCC.
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
+#include <unordered_map>
+#include <cstddef>
+#include <cstdint>
+#include <openssl/crypto.h>
+#include <trantor/net/EventLoop.h>
+#include <trantor/net/InetAddress.h>
+#include <trantor/net/TcpConnection.h>
+#include <trantor/utils/MsgBuffer.h>
+#include <trantor/net/TcpServer.h>
+#include <nlohmann/json.hpp>
+
+module deepsuki.qqnt.onebot11.forward_server;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_server;
+import deepsuki.qqnt.net.websocket;
+import deepsuki.qqnt.onebot11.action_response;
+import deepsuki.qqnt.onebot11.action_router;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.meta_events;
+import deepsuki.qqnt.onebot11.ws_actions;
 
 namespace deepsuki::qqnt::onebot11 {
 
@@ -111,6 +130,8 @@ ForwardServer::ForwardServer(trantor::EventLoop* eventLoop, std::shared_ptr<cons
                              std::shared_ptr<ActionRouter> router, MetaEvents events)
     : loop(eventLoop), config(std::move(cfg)), actions(std::move(router)), meta(std::move(events)) {}
 
+ForwardServer::~ForwardServer() = default;
+
 std::unique_ptr<trantor::TcpServer> ForwardServer::listen(uint16_t port, bool allowHttp, bool allowWs) {
     const auto& host = config->host;
     auto server = std::make_unique<trantor::TcpServer>(
@@ -169,6 +190,14 @@ void ForwardServer::stopListeners() {
     }
     boundHttpPort.store(0);
     boundWsPort.store(0);
+}
+
+uint16_t ForwardServer::httpPort() const noexcept {
+    return boundHttpPort.load();
+}
+
+uint16_t ForwardServer::wsPort() const noexcept {
+    return boundWsPort.load();
 }
 
 size_t ForwardServer::wsCount() const noexcept {

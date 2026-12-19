@@ -1,21 +1,14 @@
+#include <atomic>
+#include <cstdint>
+#include <cstdlib>
 #include <catch2/catch_test_macros.hpp>
-
-#include "deepsuki/qqnt/sign/qsign_client.hpp"
-
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThread.h>
 #include <trantor/net/TcpConnection.h>
 #include <trantor/net/TcpServer.h>
 
-#include <array>
-#include <atomic>
-#include <chrono>
-#include <condition_variable>
-#include <cstdlib>
-#include <future>
-#include <mutex>
-#include <string>
-#include <thread>
+import std;
+import deepsuki.qqnt.sign.qsign_client;
 
 using namespace deepsuki::qqnt;
 

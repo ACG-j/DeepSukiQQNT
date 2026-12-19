@@ -1,10 +1,13 @@
-#include "../src/onebot11/forward_nodes.hpp"
-#include "../src/runtime/forward_sources.hpp"
-
-#include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-#include "deepsuki/qqnt/runtime/media_pipeline.hpp"
-
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
+
+import std;
+import deepsuki.qqnt.onebot11.cq_codec;
+import deepsuki.qqnt.onebot11.forward_nodes;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.forward_sources;
+import deepsuki.qqnt.runtime.media_pipeline;
+import deepsuki.qqnt.runtime.outbound_types;
 
 using namespace deepsuki::qqnt;
 

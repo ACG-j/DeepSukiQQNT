@@ -82,7 +82,19 @@ python3 scripts/test_mcpp_abi.py build/mcpp.jsonl  # 仅原生 Linux GNU
 
 ## 验证命名模块
 
-`mcpp.toml` 发现 `qqnt/include/`、`qqnt/src/` 下的 `.cppm` 接口和 `qqnt/src/` 下的 `.cpp` 实现。库入口 [qqnt.cppm](../qqnt/src/qqnt.cppm) 目前只公开 `deepsuki::qqnt::kFrameworkVersion`；定义仍来自 `version.hpp`，没有复制版本号。业务组件还未整体迁移，不能通过 `import deepsuki.qqnt;` 获得全部 API。
+`mcpp.toml` 发现 `qqnt/include/`、`qqnt/src/` 下的 `.cppm` 接口和 `qqnt/src/` 下的 `.cpp` 实现。库入口 [qqnt.cppm](../qqnt/src/qqnt.cppm) 目前只公开 `deepsuki::qqnt::kFrameworkVersion`；定义仍来自 `version.hpp`，没有复制版本号。根模块不重导出业务 API。原来包含 Session、Runtime、OneBot、Milky、管理配置、SSO、签名和登录 `.hpp` 的 C++ 消费者需改用命名模块；C 消费者仍只包含 `deepsuki/qqnt/native/qqnt_api.h`。
+
+按所用类型导入，以下是组装 OneBot 端点的常用接口：
+
+```cpp
+import std;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.server;
+```
+
+只处理二维码状态时用 `deepsuki.qqnt.session.qr_login_state`；订阅消息时另导入 `runtime.bot_client_callbacks` 和 `protocol.message_types`（同一 `deepsuki.qqnt.` 前缀）。Milky 入口是 `milky.server`。协议编码与适配器转换不放进 Runtime。使用 JSON、Trantor 或 Catch2 的消费者先包含第三方头，再导入模块。
 
 两个 CLI 的 `main` 分别放在 `qqnt/tools/qqnt_onebot.cpp`、`qqnt/tools/qqnt_probe.cpp`。各自的实现放在 `tools/onebot/` 和 `tools/probe/`，不互相调用。新增 `.cpp` 时，mcpp 通过包级 `sources` 发现，CMake 则要加入对应的 `add_executable`。当前 mcpp 构建会将两组辅助实现都链接进两个程序，不能假定另一组符号已被裁剪。
 

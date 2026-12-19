@@ -1,15 +1,27 @@
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
+module;
+// MinGW needs the header here to emit make_shared's tag as COMDAT.
+#include <memory>
 
-#include "client_events.hpp"
-#include "message_sender.hpp"
-#include "message_history.hpp"
-#include "contact_directory.hpp"
-#include "group_actions.hpp"
-#include "social_actions.hpp"
-#include "media_access.hpp"
-
-#include <stop_token>
-#include <utility>
+module deepsuki.qqnt.runtime.bot_client;
+import std;
+import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.group_operations;
+import deepsuki.qqnt.protocol.highway_session;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.runtime.bot_client_callbacks;
+import deepsuki.qqnt.runtime.client_events;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.contact_directory;
+import deepsuki.qqnt.runtime.group_actions;
+import deepsuki.qqnt.runtime.media_access;
+import deepsuki.qqnt.runtime.message_history;
+import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.runtime.message_sender;
+import deepsuki.qqnt.runtime.social_actions;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::runtime {
 
@@ -33,7 +45,7 @@ struct BotClient::Impl {
     detail::GroupActions groups;
     detail::SocialActions social;
 
-    Impl(std::shared_ptr<session::BotSession> session, size_t maxMessageHistory)
+    Impl(std::shared_ptr<session::BotSession> session, std::size_t maxMessageHistory)
         : directory(std::make_shared<detail::ContactDirectory>(session, stop.get_token())),
           store(std::make_shared<MessageIdStore>(maxMessageHistory)),
           sender(std::make_shared<detail::MessageSender>(directory, store, stop.get_token())),
@@ -44,7 +56,7 @@ struct BotClient::Impl {
 
 BotClient::BotClient(
     std::shared_ptr<session::BotSession> session,
-    size_t maxMessageHistory)
+    std::size_t maxMessageHistory)
     : impl_(std::make_shared<Impl>(std::move(session), maxMessageHistory)) {
     impl_->events->attach();
 }
@@ -64,11 +76,11 @@ void BotClient::setCallbacks(BotClientCallbacks callbacks) {
     impl_->events->setCallbacks(std::move(callbacks));
 }
 
-uint64_t BotClient::addListener(BotClientCallbacks callbacks) {
+std::uint64_t BotClient::addListener(BotClientCallbacks callbacks) {
     return impl_->events->addListener(std::move(callbacks));
 }
 
-void BotClient::removeListener(uint64_t listenerId) {
+void BotClient::removeListener(std::uint64_t listenerId) {
     impl_->events->removeListener(listenerId);
 }
 
@@ -81,67 +93,67 @@ bool BotClient::sukiCommandEnabled() const noexcept {
 }
 
 void BotClient::sendGroupMessage(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     std::vector<protocol::MessageSegment> segments,
     Completion<SentMessageInfo> callback) {
     impl_->sender->sendGroupMessage(groupUin, std::move(segments), std::move(callback));
 }
 
 void BotClient::sendPrivateMessage(
-    uint64_t userUin,
+    std::uint64_t userUin,
     std::vector<protocol::MessageSegment> segments,
     Completion<SentMessageInfo> callback) {
     impl_->sender->sendPrivateMessage(userUin, std::move(segments), std::move(callback));
 }
 
-void BotClient::recallMessageById(int64_t messageId, Completion<void> callback) {
+void BotClient::recallMessageById(std::int64_t messageId, Completion<void> callback) {
     impl_->history.recallMessageById(messageId, std::move(callback));
 }
 
-void BotClient::recallGroupMessage(uint64_t groupUin, uint64_t sequence, Completion<void> callback) {
+void BotClient::recallGroupMessage(std::uint64_t groupUin, std::uint64_t sequence, Completion<void> callback) {
     impl_->history.recallGroupMessage(groupUin, sequence, std::move(callback));
 }
 
 void BotClient::recallPrivateMessage(
-    uint64_t userUin,
-    uint64_t sequence,
-    uint32_t random,
-    uint32_t timestamp,
-    uint64_t clientSequence,
+    std::uint64_t userUin,
+    std::uint64_t sequence,
+    std::uint32_t random,
+    std::uint32_t timestamp,
+    std::uint64_t clientSequence,
     Completion<void> callback) {
     impl_->history.recallPrivateMessage(
         userUin, sequence, random, timestamp, clientSequence, std::move(callback));
 }
 
 void BotClient::setEssenceMessage(
-    uint64_t groupUin,
-    uint64_t sequence,
-    uint32_t random,
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
+    std::uint32_t random,
     bool enable,
     Completion<void> callback) {
     impl_->history.setEssenceMessage(groupUin, sequence, random, enable, std::move(callback));
 }
 
 void BotClient::getGroupHistory(
-    uint64_t groupUin,
-    uint64_t startSequence,
-    uint64_t endSequence,
+    std::uint64_t groupUin,
+    std::uint64_t startSequence,
+    std::uint64_t endSequence,
     Completion<std::vector<protocol::BotMessage>> callback) {
     impl_->history.getGroupHistory(groupUin, startSequence, endSequence, std::move(callback));
 }
 
 void BotClient::getC2CHistory(
-    uint64_t userUin,
-    uint64_t startSequence,
-    uint64_t endSequence,
+    std::uint64_t userUin,
+    std::uint64_t startSequence,
+    std::uint64_t endSequence,
     Completion<std::vector<protocol::BotMessage>> callback) {
     impl_->history.getC2CHistory(userUin, startSequence, endSequence, std::move(callback));
 }
 
 void BotClient::getRoamHistory(
-    uint64_t userUin,
-    uint32_t time,
-    uint32_t count,
+    std::uint64_t userUin,
+    std::uint32_t time,
+    std::uint32_t count,
     Completion<std::vector<protocol::BotMessage>> callback) {
     impl_->history.getRoamHistory(userUin, time, count, std::move(callback));
 }
@@ -155,13 +167,13 @@ void BotClient::fetchGroups(bool forceRefresh, Completion<std::vector<protocol::
 }
 
 void BotClient::fetchGroupMembers(
-    uint64_t groupUin,
+    std::uint64_t groupUin,
     bool forceRefresh,
     Completion<std::vector<protocol::BotGroupMember>> callback) {
     impl_->directory->fetchGroupMembers(groupUin, forceRefresh, std::move(callback));
 }
 
-void BotClient::fetchStranger(uint64_t userUin, Completion<protocol::BotStranger> callback) {
+void BotClient::fetchStranger(std::uint64_t userUin, Completion<protocol::BotStranger> callback) {
     impl_->directory->fetchStranger(userUin, std::move(callback));
 }
 
@@ -169,21 +181,21 @@ void BotClient::loadSelfProfile(std::function<void(std::string nickname)> callba
     impl_->directory->loadSelfProfile(std::move(callback));
 }
 
-void BotClient::fetchGroupExtra(uint64_t groupUin, Completion<protocol::BotGroupExtra> callback) {
+void BotClient::fetchGroupExtra(std::uint64_t groupUin, Completion<protocol::BotGroupExtra> callback) {
     impl_->groups.fetchGroupExtra(groupUin, std::move(callback));
 }
 
 void BotClient::fetchGroupNotifications(
-    uint64_t count,
+    std::uint64_t count,
     bool filtered,
     Completion<std::vector<protocol::BotGroupNotification>> callback) {
     impl_->groups.fetchGroupNotifications(count, filtered, std::move(callback));
 }
 
 void BotClient::setGroupNotification(
-    uint64_t sequence,
-    uint64_t subType,
-    uint64_t groupUin,
+    std::uint64_t sequence,
+    std::uint64_t subType,
+    std::uint64_t groupUin,
     protocol::GroupNotificationOperate operate,
     std::string message,
     Completion<void> callback) {
@@ -191,64 +203,64 @@ void BotClient::setGroupNotification(
         sequence, subType, groupUin, operate, std::move(message), std::move(callback));
 }
 
-void BotClient::muteGroupGlobal(uint64_t groupUin, bool isMute, Completion<void> callback) {
+void BotClient::muteGroupGlobal(std::uint64_t groupUin, bool isMute, Completion<void> callback) {
     impl_->groups.muteGroupGlobal(groupUin, isMute, std::move(callback));
 }
 
 void BotClient::muteGroupMember(
-    uint64_t groupUin,
-    uint64_t userUin,
-    uint32_t durationSeconds,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
+    std::uint32_t durationSeconds,
     Completion<void> callback) {
     impl_->groups.muteGroupMember(groupUin, userUin, durationSeconds, std::move(callback));
 }
 
 void BotClient::kickGroupMember(
-    uint64_t groupUin,
-    uint64_t userUin,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
     bool rejectAddRequest,
     std::string reason,
     Completion<void> callback) {
     impl_->groups.kickGroupMember(groupUin, userUin, rejectAddRequest, std::move(reason), std::move(callback));
 }
 
-void BotClient::renameGroup(uint64_t groupUin, std::string name, Completion<void> callback) {
+void BotClient::renameGroup(std::uint64_t groupUin, std::string name, Completion<void> callback) {
     impl_->groups.renameGroup(groupUin, std::move(name), std::move(callback));
 }
 
 void BotClient::setGroupMemberCard(
-    uint64_t groupUin,
-    uint64_t userUin,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
     std::string card,
     Completion<void> callback) {
     impl_->groups.setGroupMemberCard(groupUin, userUin, std::move(card), std::move(callback));
 }
 
 void BotClient::setGroupMemberSpecialTitle(
-    uint64_t groupUin,
-    uint64_t userUin,
+    std::uint64_t groupUin,
+    std::uint64_t userUin,
     std::string title,
     Completion<void> callback) {
     impl_->groups.setGroupMemberSpecialTitle(groupUin, userUin, std::move(title), std::move(callback));
 }
 
-void BotClient::quitGroup(uint64_t groupUin, Completion<void> callback) {
+void BotClient::quitGroup(std::uint64_t groupUin, Completion<void> callback) {
     impl_->groups.quitGroup(groupUin, std::move(callback));
 }
 
-void BotClient::transferGroupOwner(uint64_t groupUin, uint64_t newOwnerUin, Completion<void> callback) {
+void BotClient::transferGroupOwner(std::uint64_t groupUin, std::uint64_t newOwnerUin, Completion<void> callback) {
     impl_->groups.transferGroupOwner(groupUin, newOwnerUin, std::move(callback));
 }
 
-void BotClient::setGroupRemark(uint64_t groupUin, std::string remark, Completion<void> callback) {
+void BotClient::setGroupRemark(std::uint64_t groupUin, std::string remark, Completion<void> callback) {
     impl_->groups.setGroupRemark(groupUin, std::move(remark), std::move(callback));
 }
 
-void BotClient::groupClockIn(uint64_t groupUin, Completion<protocol::BotGroupClockInResult> callback) {
+void BotClient::groupClockIn(std::uint64_t groupUin, Completion<protocol::BotGroupClockInResult> callback) {
     impl_->groups.groupClockIn(groupUin, std::move(callback));
 }
 
-void BotClient::setGroupAdmin(uint64_t groupUin, uint64_t userUin, bool isAdmin, Completion<void> callback) {
+void BotClient::setGroupAdmin(std::uint64_t groupUin, std::uint64_t userUin, bool isAdmin, Completion<void> callback) {
     impl_->groups.setGroupAdmin(groupUin, userUin, isAdmin, std::move(callback));
 }
 
@@ -272,11 +284,11 @@ void BotClient::fetchClientKey(Completion<protocol::ClientKeyResult> callback) {
     impl_->social.fetchClientKey(std::move(callback));
 }
 
-void BotClient::sendNudge(uint64_t peerUin, uint64_t targetUin, bool isGroup, Completion<void> callback) {
+void BotClient::sendNudge(std::uint64_t peerUin, std::uint64_t targetUin, bool isGroup, Completion<void> callback) {
     impl_->social.sendNudge(peerUin, targetUin, isGroup, std::move(callback));
 }
 
-void BotClient::deleteFriend(uint64_t userUin, bool block, Completion<void> callback) {
+void BotClient::deleteFriend(std::uint64_t userUin, bool block, Completion<void> callback) {
     impl_->social.deleteFriend(userUin, block, std::move(callback));
 }
 
@@ -284,7 +296,7 @@ void BotClient::setFriendRequest(std::string targetUid, bool accept, Completion<
     impl_->social.setFriendRequest(std::move(targetUid), accept, std::move(callback));
 }
 
-void BotClient::sendFriendLike(uint64_t userUin, uint32_t count, Completion<void> callback) {
+void BotClient::sendFriendLike(std::uint64_t userUin, std::uint32_t count, Completion<void> callback) {
     impl_->social.sendFriendLike(userUin, count, std::move(callback));
 }
 
@@ -293,19 +305,19 @@ void BotClient::recallNudge(protocol::RecallNudgeRequest request, Completion<voi
 }
 
 void BotClient::setGroupReaction(
-    uint64_t groupUin,
-    uint64_t sequence,
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
     std::string code,
     bool isAdd,
     Completion<void> callback) {
     impl_->social.setGroupReaction(groupUin, sequence, std::move(code), isAdd, std::move(callback));
 }
 
-void BotClient::setPinGroup(uint64_t groupUin, bool isPin, Completion<void> callback) {
+void BotClient::setPinGroup(std::uint64_t groupUin, bool isPin, Completion<void> callback) {
     impl_->social.setPinGroup(groupUin, isPin, std::move(callback));
 }
 
-void BotClient::setPinFriend(uint64_t userUin, bool isPin, Completion<void> callback) {
+void BotClient::setPinFriend(std::uint64_t userUin, bool isPin, Completion<void> callback) {
     impl_->social.setPinFriend(userUin, isPin, std::move(callback));
 }
 
@@ -327,7 +339,7 @@ std::string BotClient::imageDownloadUrl(std::string_view fileId, bool isGroup) c
 
 void BotClient::resolveImageDownloadUrl(
     bool isGroup,
-    uint64_t peerUin,
+    std::uint64_t peerUin,
     protocol::MessageSegment segment,
     std::function<void(std::string url)> callback) {
     impl_->media->resolveImageDownloadUrl(isGroup, peerUin, std::move(segment), std::move(callback));

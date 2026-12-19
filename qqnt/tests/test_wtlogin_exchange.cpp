@@ -1,23 +1,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <iostream>
-#include <span>
-#include <string>
-#include <vector>
-
-#include "deepsuki/qqnt/crypto/secp192k1.hpp"
-#include "deepsuki/qqnt/platform/profile.hpp"
 #include "wtlogin_hex_fixture.hpp"
 
-#include "deepsuki/qqnt/codec/tlv.hpp"
-#include "deepsuki/qqnt/wtlogin/trans_emp.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
+import std;
+import deepsuki.qqnt.codec.tlv;
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.crypto.secp192k1;
+import deepsuki.qqnt.crypto.tea;
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.wtlogin.trans_emp;
 
 using namespace deepsuki::qqnt;
 using wtlogin_fixture::fixedFromHex;

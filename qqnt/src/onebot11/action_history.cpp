@@ -1,17 +1,17 @@
-#include "action_history.hpp"
+module;
+#include <atomic>
+#include <cstdint>
+#include <nlohmann/json.hpp>
 
-#include "action_params.hpp"
-#include "message_payload.hpp"
-#include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-
-#include <algorithm>
-#include <ctime>
-#include <expected>
-#include <utility>
-#include <vector>
-
+module deepsuki.qqnt.onebot11.action_history;
+import std;
+import deepsuki.qqnt.onebot11.action_params;
+import deepsuki.qqnt.onebot11.action_response;
+import deepsuki.qqnt.onebot11.cq_codec;
+import deepsuki.qqnt.onebot11.message_payload;
 import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.message_id_store;
 
 namespace deepsuki::qqnt::onebot11 {
 

@@ -1,13 +1,14 @@
-#include "webhook_sender.hpp"
-
-#include "deepsuki/qqnt/net/async_http.hpp"
-#include "deepsuki/qqnt/onebot11/server.hpp"
-
+module;
+#include <atomic>
+#include <cstdint>
 #include <openssl/hmac.h>
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 
-#include <array>
-#include <string_view>
-#include <unordered_map>
+module deepsuki.qqnt.onebot11.webhook_sender;
+import std;
+import deepsuki.qqnt.net.async_http;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.onebot11.config;
 
 namespace deepsuki::qqnt::onebot11 {
 

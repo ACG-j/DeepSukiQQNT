@@ -1,19 +1,17 @@
-#include "deepsuki/qqnt/runtime/media_pipeline.hpp"
-
-#include "media_upload.hpp"
-#include "outbound_image.hpp"
-
-#include "deepsuki/qqnt/net/resource_loader.hpp"
-
-#include <trantor/net/EventLoop.h>
-
-#include <algorithm>
-#include "deepsuki/qqnt/crypto/hash.hpp"
-
+module deepsuki.qqnt.runtime.media_upload;
+import std;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.crypto.hash;
+import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.protocol.group_fs;
-import deepsuki.qqnt.protocol.message_codec;
-import deepsuki.qqnt.protocol.rich_media;
 import deepsuki.qqnt.protocol.highway_session;
+import deepsuki.qqnt.protocol.message_codec;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.runtime.outbound_image;
+import deepsuki.qqnt.runtime.sso_dispatch;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::runtime {
 namespace {
@@ -83,14 +81,8 @@ void detail::sendMediaRequest(
         callback(std::unexpected(std::string("BotSession is not online")));
         return;
     }
-    msf::SsoRequestOptions opts;
-    opts.command = std::move(command);
-    opts.payload = std::move(payload);
-    opts.protocol = codec::ServiceProtocol::Protocol12;
-    opts.encrypt = codec::EncryptType::D2Key;
-    opts.signIfWhitelisted = true;
     session->sendSsoRequest(
-        std::move(opts),
+        makeDefaultSsoOptions(std::move(command), std::move(payload)),
         [callback = std::move(callback)](std::expected<codec::SsoResponse, msf::SsoError> resp) {
             if (!resp.has_value()) {
                 callback(std::unexpected(resp.error().message));

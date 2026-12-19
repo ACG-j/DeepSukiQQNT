@@ -1,9 +1,8 @@
-#include "deepsuki/qqnt/session/credential_store.hpp"
-
+module;
 #include <openssl/crypto.h>
 
-#include <algorithm>
-#include <utility>
+module deepsuki.qqnt.session.credential_store;
+import std;
 
 namespace deepsuki::qqnt::session {
 namespace {

@@ -1,30 +1,26 @@
-// GCC -O0: include <atomic> before module imports to avoid duplicate memory_order operators.
 #include <atomic>
+#include <cstdint>
 #include <catch2/catch_test_macros.hpp>
-
-#include "deepsuki/qqnt/codec/service_frame.hpp"
-#include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/milky/server.hpp"
-#include "deepsuki/qqnt/native/qqnt_api.h"
-#include "deepsuki/qqnt/wtlogin/nt_login.hpp"
-
 #include <nlohmann/json.hpp>
 #include <trantor/net/EventLoopThread.h>
 #include <trantor/net/TcpClient.h>
 #include <trantor/net/TcpServer.h>
 
-#include <array>
-#include <chrono>
-#include <future>
-#include <mutex>
-#include <string>
-#include <vector>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
+#include "deepsuki/qqnt/native/qqnt_api.h"
 #include "sso_reply_fixture.hpp"
 
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.milky.server;
+import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.protocol.highway_session;
 import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.session.bot_session;
+import deepsuki.qqnt.wtlogin.nt_login;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

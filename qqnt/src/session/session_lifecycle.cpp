@@ -1,11 +1,15 @@
-#include "session_lifecycle.hpp"
-#include "session_connection.hpp"
-#include "session_channel.hpp"
-#include "session_heartbeat.hpp"
-#include "session_registration.hpp"
-#include "session_qr_login.hpp"
+module;
+// MinGW needs the header here to emit make_shared's tag as COMDAT.
+#include <memory>
 
+module deepsuki.qqnt.session.session_lifecycle;
+import std;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.sign.qsign_types;
+import deepsuki.qqnt.session.qr_login_state;
 
 namespace deepsuki::qqnt::session::detail {
 namespace {

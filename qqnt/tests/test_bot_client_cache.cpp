@@ -1,14 +1,13 @@
-#include "deepsuki/qqnt/runtime/bot_client.hpp"
-
+#include <cstdint>
+#include <initializer_list>
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstdint>
-#include <expected>
-#include <initializer_list>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
+import std;
+import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.message_id_store;
 
 using namespace deepsuki::qqnt;
 

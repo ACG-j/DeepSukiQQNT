@@ -1,12 +1,16 @@
 #pragma once
 
-#include "deepsuki/qqnt/sign/qsign_client.hpp"
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 
 #include <condition_variable>
+#include <cstdint>
+#include <expected>
 #include <mutex>
 #include <optional>
 #include <span>
 #include <string>
+
+import deepsuki.qqnt.sign.qsign_client;
 
 namespace deepsuki::qqnt::cli::probe {
 

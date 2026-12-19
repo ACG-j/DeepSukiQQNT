@@ -1,19 +1,26 @@
-#include "reverse_ws.hpp"
-
-#include "ws_actions.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
-#include "deepsuki/qqnt/onebot11/server.hpp"
-
+module;
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <openssl/rand.h>
 #include <trantor/net/EventLoop.h>
+#include <trantor/net/InetAddress.h>
 #include <trantor/net/Resolver.h>
 #include <trantor/net/TcpClient.h>
+#include <trantor/net/TcpConnection.h>
+#include <trantor/utils/MsgBuffer.h>
 #include <trantor/net/TLSPolicy.h>
+#include <nlohmann/json.hpp>
 
-#include <algorithm>
-#include <array>
-#include <sstream>
-#include <utility>
+module deepsuki.qqnt.onebot11.reverse_ws;
+import std;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.websocket;
+import deepsuki.qqnt.onebot11.action_router;
+import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.meta_events;
+import deepsuki.qqnt.onebot11.server_lifetime;
+import deepsuki.qqnt.onebot11.ws_actions;
 
 namespace deepsuki::qqnt::onebot11 {
 
