@@ -193,6 +193,10 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_extensions_milky_native.cpp
         tests/test_login_reply.cpp
         tests/test_contact_codecs.cpp
+        tests/test_contacts_split.cpp
+        tests/test_group_fs_split.cpp
+        tests/test_message_bytes.cpp
+        tests/test_rich_split.cpp
         tests/test_message_codec.cpp
         tests/test_bot_client_actions.cpp
         tests/test_bot_client_cache.cpp

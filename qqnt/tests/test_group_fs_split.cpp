@@ -1,0 +1,145 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "deepsuki/qqnt/protocol/group_fs.hpp"
+#include "wtlogin_hex_fixture.hpp"
+
+using namespace deepsuki::qqnt::protocol;
+using deepsuki::qqnt::wtlogin_fixture::fromHex;
+
+TEST_CASE("Group FS listing preserves root defaults and typed entries", "[fs_split]") {
+    CHECK(buildGroupFileListOidb(300, "", 5, 0) == fromHex("08d80d10012213121108ac0210071a012f2832480168058801026001"));
+    // The middle item has an unknown type and must not show up in either collection.
+    const auto listing = parseGroupFileListOidb(fromHex(
+        "08d80d1001223f123d20002a1f08011a1b0a0146120141188180808010206630044005480678ac0282010144"
+        "2a0208072a14080212100a014412012f1a014220072808309003"));
+    REQUIRE(listing.has_value());
+    CHECK_FALSE(listing->end);
+    REQUIRE(listing->files.size() == 1);
+    REQUIRE(listing->folders.size() == 1);
+    const auto& file = listing->files[0];
+    CHECK_FALSE(file.folder);
+    CHECK(file.id == "F");
+    CHECK(file.name == "A");
+    CHECK(file.parentId == "D");
+    CHECK(file.size == 0x100000001ULL);
+    CHECK(file.busId == 102);
+    CHECK(file.uploadTime == 4);
+    CHECK(file.modifyTime == 5);
+    CHECK(file.downloadTimes == 6);
+    CHECK(file.uploaderUin == 300);
+    const auto& folder = listing->folders[0];
+    CHECK(folder.folder);
+    CHECK(folder.id == "D");
+    CHECK(folder.name == "B");
+    CHECK(folder.parentId == "/");
+    CHECK(folder.uploadTime == 7);
+    CHECK(folder.modifyTime == 8);
+    CHECK(folder.uploaderUin == 400);
+}
+
+TEST_CASE("Group FS tickets distinguish transfer key fields and download host priority", "[fs_split]") {
+    CHECK(buildGroupFileUploadOidb(300, "", "x", 128, fromHex("11"), fromHex("22"), fromHex("33")) ==
+          fromHex("08d60d100022210a1f08ac021007186620062a012f3201783a022f784080014a01115201225a0133"));
+    const auto upload = parseGroupFileUploadOidb(fromHex("08d60d100022160a14220269703a026964420200ff4a0101500170903f"));
+    REQUIRE(upload.has_value());
+    CHECK(upload->exists);
+    CHECK(upload->fileId == "id");
+    CHECK(upload->fileKey == fromHex("00ff"));
+    CHECK(upload->checkKey == fromHex("01"));
+    CHECK(upload->uploadIp == "ip");
+    CHECK(upload->uploadPort == 8080);
+
+    const auto secure = parseGroupFileDownloadOidb(fromHex("08d60d100222161a142a05706c61696e32030abc006a06736563757265"), "a b");
+    REQUIRE(secure.has_value());
+    CHECK(*secure == "https://secure/ftn_handler/0ABC00/?fname=a b");
+    const auto fallback = parseGroupFileDownloadOidb(fromHex("08d60d1002220e1a0c2a05706c61696e32030abc00"), "x");
+    REQUIRE(fallback.has_value());
+    CHECK(*fallback == "https://plain/ftn_handler/0ABC00/?fname=x");
+    const auto missing = parseGroupFileDownloadOidb(fromHex("08d60d100222091a072a05706c61696e"), "x");
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(missing.error() == "group file download response has no URL");
+}
+
+TEST_CASE("Group FS mutations preserve field selection and signed acknowledgement errors", "[fs_split]") {
+    CHECK(buildGroupFileMoveOidb(300, "x", "p", "q") == fromHex("08d60d10052212321008ac02100718662201782a0170320171"));
+    CHECK(buildGroupFolderCreateOidb(300, "", "x") == fromHex("08d70d1000220d0a0b08ac0210071a012f220178"));
+    CHECK(buildGroupFileFeedOidb(300, "x", 129) == fromHex("08d90d100422132a1108ac0210021a0a08661201781881012801"));
+
+    const auto payload = fromHex("08d70d1002221a1207080312036f6c641a0f08fdffffffffffffffff0112026e6f");
+    const auto rename = parseGroupFsAck(payload, 3, "rename");
+    REQUIRE_FALSE(rename.has_value());
+    CHECK(rename.error() == "rename rejected (-3): no");
+    const auto other = parseGroupFsAck(payload, 2, "other");
+    REQUIRE_FALSE(other.has_value());
+    CHECK(other.error() == "other rejected (3): old");
+    CHECK(parseGroupFsAck(payload, 4, "missing").has_value());
+    const auto download = parseGroupFileDownloadOidb(fromHex("08d60d100222111a0f08fdffffffffffffffff0112026e6f"), "x");
+    REQUIRE_FALSE(download.has_value());
+    CHECK(download.error() == "group file download rejected (-3): no");
+}
+
+TEST_CASE("Group FS quotas preserve full flags, 64-bit counters and error layers", "[fs_split]") {
+    const auto count = parseGroupFileCountOidb(fromHex("08d80d100222081a062009300a3801"));
+    REQUIRE(count.has_value());
+    CHECK(count->fileCount == 9);
+    CHECK(count->limitCount == 10);
+    CHECK(count->full);
+    const auto space = parseGroupFileSpaceOidb(fromHex("08d80d1003220e220c208180808020288380808010"));
+    REQUIRE(space.has_value());
+    CHECK(space->totalSpace == 0x200000001ULL);
+    CHECK(space->usedSpace == 0x100000003ULL);
+
+    const auto inner = parseGroupFileCountOidb(fromHex("08d80d1002220b1a090808120571756f7461"));
+    REQUIRE_FALSE(inner.has_value());
+    CHECK(inner.error() == "quota");
+    const auto outer = parseGroupFileCountOidb(fromHex("08d80d100218092a056f75746572"));
+    REQUIRE_FALSE(outer.has_value());
+    CHECK(outer.error() == "OidbSvcTrpcTcp.0x6d8_2 failed with result 9: outer");
+    const auto malformed = parseGroupFileCountOidb(fromHex("220202"));
+    REQUIRE_FALSE(malformed.has_value());
+    CHECK(malformed.error() == "oidb: bad body");
+}
+
+TEST_CASE("Offline FS upload and private file message have different envelopes", "[fs_split]") {
+    CHECK(buildOfflineFileUploadOidb("s", "r", "x", 128, fromHex("11"), fromHex("22"),
+                                     fromHex("33"), fromHex("44")) == fromHex(
+        "08b71c10a40d223508a40d10009a0124520173a2010172f0018001c202017892030122e2030133"
+        "b204022f78f2060111c2070144a80603b00601c00c01"));
+    const auto ticket = parseOfflineFileUploadOidb(fromHex("08b71c10a40d221a9a0117e203026970d205026964a2060180f00601c20c03637263"));
+    REQUIRE(ticket.has_value());
+    CHECK(ticket->exists);
+    CHECK(ticket->uuid == "id");
+    CHECK(ticket->uploadKey == fromHex("80"));
+    CHECK(ticket->crcMedia == "crc");
+    REQUIRE(ticket->uploadUrls.size() == 1);
+    CHECK(ticket->uploadUrls[0] == "http://ip:80/");
+    const auto rejected = parseOfflineFileUploadOidb(fromHex("08b71c10a40d220a9a01075004a201026e6f"));
+    REQUIRE_FALSE(rejected.has_value());
+    CHECK(rejected.error() == "offline file upload rejected (4): no");
+
+    CHECK(buildPrivateFileMessage(300, "r", "x", "id", "crc", fromHex("22"), 128, 7, 9, 300) == fromHex(
+        "0a0a7a0808ac021004420172120808011000180020001a2212200a1e08001a0269642201222a0178"
+        "3080014801900300b803ac02ca030363726320072809"));
+}
+
+TEST_CASE("FS Highway upload extension distinguishes group routing from private", "[fs_split]") {
+    CHECK(buildFileUploadExt(3, 300, "x", 128, fromHex("11"), fromHex("22"), fromHex("33"),
+                             fromHex("44"), "id", fromHex("55"), "ip", 80, true) == fromHex(
+        "08641001a2065fa2060ba00603c00cac028019ac02c20c1da0068001c20c0111e212012282190133a21f0144"
+        "c225026964e22b0155e21217a00603c20c03313030e01203821905312e312e31c02504821904a2060178"
+        "a21f0dc20c0a0a060801120269701050"));
+    CHECK(buildFileUploadExt(3, 300, "x", 128, fromHex("11"), fromHex("22"), fromHex("33"),
+                             fromHex("44"), "id", fromHex("55"), "ip", 80, false) == fromHex(
+        "08641001a20657a20603a00603c20c1da0068001c20c0111e212012282190133a21f0144c225026964e22b0155"
+        "e21217a00603c20c03313030e01203821905312e312e31c02504821904a2060178a21f0dc20c0a0a060801"
+        "120269701050c00c01"));
+}
+
+TEST_CASE("Group mention quota in the FS interface keeps account and group counters separate", "[fs_split]") {
+    CHECK(buildGroupAtAllRemainOidb(300, 400) == fromHex("08a7111000220c08011002180120ac02289003"));
+    const auto quota = parseGroupAtAllRemainOidb(fromHex("08a71110002206080110031805"));
+    REQUIRE(quota.has_value());
+    CHECK(quota->canAtAll);
+    CHECK(quota->remainForUin == 3);
+    CHECK(quota->remainForGroup == 5);
+}
