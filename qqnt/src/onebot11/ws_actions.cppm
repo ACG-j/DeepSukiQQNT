@@ -4,7 +4,7 @@ module;
 
 export module deepsuki.qqnt.onebot11.ws_actions;
 import deepsuki.qqnt.net.websocket;
-import deepsuki.qqnt.onebot11.action_router;
+import deepsuki.qqnt.onebot11.action_response;
 
 export namespace deepsuki::qqnt::onebot11 {
 
@@ -15,7 +15,7 @@ enum class WsRole {
 };
 
 void drainWsActions(
-    ActionRouter& actions,
+    const ActionInvoker& actions,
     const trantor::TcpConnectionPtr& conn,
     std::string& buffer,
     net::WsReaderState& reader,

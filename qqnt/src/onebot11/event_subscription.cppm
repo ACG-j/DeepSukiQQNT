@@ -1,14 +1,14 @@
 module;
 #include <cstdint>
+#include <functional>
+#include <string_view>
 #include <memory>
 #include <trantor/net/EventLoop.h>
 #include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.event_subscription;
 import deepsuki.qqnt.onebot11.config;
-import deepsuki.qqnt.onebot11.forward_server;
 import deepsuki.qqnt.onebot11.meta_events;
-import deepsuki.qqnt.onebot11.reverse_ws;
 import deepsuki.qqnt.onebot11.server_lifetime;
 import deepsuki.qqnt.onebot11.webhook_sender;
 import deepsuki.qqnt.protocol.message_types;
@@ -21,8 +21,8 @@ export namespace deepsuki::qqnt::onebot11 {
 class EventSubscription : public std::enable_shared_from_this<EventSubscription> {
 public:
     EventSubscription(std::shared_ptr<const ServerLifetime> lifetime, std::shared_ptr<runtime::BotClient> client,
-                      std::shared_ptr<const OneBot11Config> config, std::shared_ptr<ForwardServer> forward,
-                      std::shared_ptr<ReverseWs> reverse);
+                      std::shared_ptr<const OneBot11Config> config,
+                      std::function<void(std::string_view)> publish);
     void subscribe();
     void startHeartbeat();
     void stop();
@@ -36,8 +36,7 @@ private:
     std::shared_ptr<const ServerLifetime> lifetime;
     std::shared_ptr<runtime::BotClient> client;
     std::shared_ptr<const OneBot11Config> config;
-    std::shared_ptr<ForwardServer> forward;
-    std::shared_ptr<ReverseWs> reverse;
+    std::function<void(std::string_view)> publish;
     MetaEvents meta;
     WebhookSender webhooks;
     trantor::TimerId heartbeatTimer{0};

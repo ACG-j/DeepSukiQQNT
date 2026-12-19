@@ -33,17 +33,25 @@ add_library(deepsuki_qqnt STATIC
     src/wtlogin/trans_emp.cpp
     src/wtlogin/login_reply.cpp
     src/wtlogin/nt_login.cpp
+    src/wtlogin/nt_login_crypto.cpp
     src/wtlogin/qr_login_request.cpp
     src/wtlogin/request_envelope.cpp
     src/wtlogin/trans_emp_reply.cpp
     src/platform/profile.cpp
     src/sign/whitelist.cpp
+    src/sign/whitelist_data_1.cpp
+    src/sign/whitelist_data_2.cpp
+    src/sign/whitelist_data_3.cpp
     src/sign/qsign_client.cpp
     src/sign/qsign_http.cpp
     src/sign/qsign_protocol.cpp
     src/msf/address_policy.cpp
     src/msf/msf_client.cpp
     src/msf/sso_transport.cpp
+    src/msf/sso_transport_lifecycle.cpp
+    src/msf/sso_transport_credentials.cpp
+    src/msf/sso_transport_channels.cpp
+    src/msf/sso_transport_requests.cpp
     src/msf/sso_frame_codec.cpp
     src/msf/sso_pending_requests.cpp
     src/session/session_secret.cpp
@@ -145,6 +153,8 @@ add_library(deepsuki_qqnt STATIC
     src/milky/api_router.cpp
     src/milky/protocol_adapter.cpp
     src/native/qqnt_api.cpp
+    src/native/qqnt_api_json.cpp
+    src/native/qqnt_api_callbacks.cpp
     src/util/qr_code.cpp
     src/util/qr_codewords.cpp
     src/util/qr_matrix.cpp
@@ -157,6 +167,7 @@ target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
     FILES src/qqnt.cppm
           include/deepsuki/qqnt/management/config.cppm
           include/deepsuki/qqnt/milky/server.cppm
+          include/deepsuki/qqnt/msf/msf_options.cppm
           include/deepsuki/qqnt/msf/sso_transport.cppm
           include/deepsuki/qqnt/msf/sso_types.cppm
           include/deepsuki/qqnt/onebot11/config.cppm
@@ -189,6 +200,9 @@ target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
           src/milky/protocol_adapter.cppm
           src/msf/sso_frame_codec.cppm
           src/msf/sso_pending_requests.cppm
+          src/msf/sso_channel_manager.cppm
+          src/msf/sso_credentials.cppm
+          src/msf/sso_request_preparer.cppm
           src/onebot11/action_account.cppm
           src/onebot11/action_contacts.cppm
           src/onebot11/action_files.cppm
@@ -424,7 +438,11 @@ if(DEEPSUKI_QQNT_BUILD_TESTS AND DEEPSUKI_QQNT_BUILD_CATCH2)
         tests/test_http_transport.cpp
         tests/test_http_boundaries.cpp
         tests/test_console_logger.cpp
-        tests/test_codec.cpp
+        tests/test_codec_wire.cpp
+        tests/test_codec_tlv.cpp
+        tests/test_codec_mini_proto.cpp
+        tests/test_codec_service.cpp
+        tests/test_codec_sso.cpp
         tests/test_wire.cpp
         tests/test_mini_proto.cpp
         tests/test_tlv.cpp

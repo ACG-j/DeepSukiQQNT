@@ -6,7 +6,7 @@ module;
 #include <trantor/net/InetAddress.h>
 
 export module deepsuki.qqnt.onebot11.reverse_ws;
-import deepsuki.qqnt.onebot11.action_router;
+import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.meta_events;
 import deepsuki.qqnt.onebot11.server_lifetime;
@@ -17,7 +17,7 @@ export namespace deepsuki::qqnt::onebot11 {
 class ReverseWs : public std::enable_shared_from_this<ReverseWs> {
 public:
     ReverseWs(std::shared_ptr<const ServerLifetime> lifetime, std::shared_ptr<const OneBot11Config> config,
-              std::shared_ptr<ActionRouter> actions, MetaEvents meta);
+              ActionInvoker actions, MetaEvents meta);
     void start();
     void stop();
     void broadcast(std::string_view text);
@@ -30,7 +30,7 @@ private:
 
     std::shared_ptr<const ServerLifetime> lifetime;
     std::shared_ptr<const OneBot11Config> config;
-    std::shared_ptr<ActionRouter> actions;
+    ActionInvoker actions;
     MetaEvents meta;
     std::mutex wsMutex;
     std::vector<std::shared_ptr<Link>> reverseLinks;

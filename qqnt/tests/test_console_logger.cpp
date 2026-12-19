@@ -4,8 +4,9 @@
 
 #include <sstream>
 #include <string>
-#include "deepsuki/qqnt/logging/event_log.hpp"
-#include "deepsuki/qqnt/logging/console_logger.hpp"
+
+import deepsuki.qqnt.logging.event_log;
+import deepsuki.qqnt.logging.console_logger;
 
 using namespace deepsuki::qqnt::logging;
 

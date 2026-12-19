@@ -6,10 +6,11 @@
 #include <algorithm>
 #include <array>
 #include <iostream>
-#include "deepsuki/qqnt/codec/wire.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
 
 import deepsuki.qqnt.wtlogin.trans_emp;
+
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.crypto.tea;
 
 namespace deepsuki::qqnt::cli::probe {
 

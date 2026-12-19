@@ -16,7 +16,7 @@ module deepsuki.qqnt.onebot11.reverse_ws;
 import std;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.net.websocket;
-import deepsuki.qqnt.onebot11.action_router;
+import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.meta_events;
 import deepsuki.qqnt.onebot11.server_lifetime;
@@ -38,8 +38,8 @@ struct ReverseWs::Link {
 };
 
 ReverseWs::ReverseWs(std::shared_ptr<const ServerLifetime> state, std::shared_ptr<const OneBot11Config> cfg,
-                     std::shared_ptr<ActionRouter> router, MetaEvents events)
-    : lifetime(std::move(state)), config(std::move(cfg)), actions(std::move(router)), meta(std::move(events)) {}
+                     ActionInvoker actionInvoker, MetaEvents events)
+    : lifetime(std::move(state)), config(std::move(cfg)), actions(std::move(actionInvoker)), meta(std::move(events)) {}
 
 void ReverseWs::start() {
     for (const auto& url : config->reverseWsUrls) {
@@ -227,7 +227,7 @@ void ReverseWs::connect(const std::shared_ptr<Link>& link, const trantor::InetAd
                 link->upgraded = true;
                 net::sendWsText(conn, self->meta.lifecycle("connect").dump(), true);
             }
-            drainWsActions(*self->actions, conn, link->buf, link->reader, WsRole::Universal, true);
+            drainWsActions(self->actions, conn, link->buf, link->reader, WsRole::Universal, true);
         });
 
     link->client->connect();

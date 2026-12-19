@@ -8,6 +8,7 @@ module;
 
 module deepsuki.qqnt.onebot11.server;
 import std;
+import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.action_router;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.event_subscription;
@@ -25,9 +26,20 @@ struct OneBot11Server::Impl {
         auto config = std::make_shared<const OneBot11Config>(std::move(cfg));
         const MetaEvents meta(client);
         actions = std::make_shared<ActionRouter>(client, config);
-        forward = std::make_shared<ForwardServer>(eventLoop, config, actions, meta);
-        reverse = std::make_shared<ReverseWs>(lifetime, config, actions, meta);
-        events = std::make_shared<EventSubscription>(lifetime, std::move(client), config, forward, reverse);
+        auto actionRouter = actions;
+        const ActionInvoker actionInvoker =
+            [actionRouter](std::string_view action, const nlohmann::json& params,
+                      std::function<void(nlohmann::json)> callback) {
+                actionRouter->invokeAction(std::string(action), params, std::move(callback));
+            };
+        forward = std::make_shared<ForwardServer>(eventLoop, config, actionInvoker, meta);
+        reverse = std::make_shared<ReverseWs>(lifetime, config, actionInvoker, meta);
+        const auto eventPublisher = [forward = forward, reverse = reverse](std::string_view text) {
+            forward->broadcast(text);
+            reverse->broadcast(text);
+        };
+        events = std::make_shared<EventSubscription>(
+            lifetime, std::move(client), config, eventPublisher);
     }
 
     std::shared_ptr<ServerLifetime> lifetime;

@@ -7,10 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "deepsuki/qqnt/codec/tlv.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
-#include "deepsuki/qqnt/crypto/tea.hpp"
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.codec.tlv;
+import deepsuki.qqnt.codec.wire;
+import deepsuki.qqnt.crypto.tea;
 
 using namespace deepsuki::qqnt;
 

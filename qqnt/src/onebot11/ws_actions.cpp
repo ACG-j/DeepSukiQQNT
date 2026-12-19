@@ -6,14 +6,13 @@ module deepsuki.qqnt.onebot11.ws_actions;
 import std;
 import deepsuki.qqnt.net.websocket;
 import deepsuki.qqnt.onebot11.action_response;
-import deepsuki.qqnt.onebot11.action_router;
 
 namespace deepsuki::qqnt::onebot11 {
 
 namespace {
 
 void handleWsTextFrame(
-    ActionRouter& actions,
+    const ActionInvoker& actions,
     const trantor::TcpConnectionPtr& conn,
     WsRole role,
     std::string_view payload,
@@ -48,13 +47,13 @@ void handleWsTextFrame(
             ? parsed.at("params")
             : nlohmann::json::object();
 
-    actions.invokeAction(action, params, std::move(reply));
+    actions(action, params, std::move(reply));
 }
 
 } // namespace
 
 void drainWsActions(
-    ActionRouter& actions,
+    const ActionInvoker& actions,
     const trantor::TcpConnectionPtr& conn,
     std::string& buffer,
     net::WsReaderState& reader,

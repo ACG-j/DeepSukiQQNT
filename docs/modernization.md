@@ -7,6 +7,11 @@
 - 每完成一项就把 `[ ]` 改为 `[x]`，在该行或紧随其后的缩进段落记录**改了什么、如何验证、结果**，可引用 PR、CI 或测试路径。独立任务分行，部分通过只记进展。失败、跳过、未测分别写清；不得附账号、令牌或真实聊天数据。
 - 每批迁移检查：原行为测试通过；新增依赖无环且方向正确；公开接口不泄漏实现；新文件和迁移结果均不超过 600 行；两条构建路径使用同一实现。不要把特性优化、行为变更和机械迁移混在一个 PR 中。
 
+## 收尾：边界与依赖
+
+- [ ] 两个 CLI 分别迁移到命名模块，清除基础设施转接头，保留外部接口与测试夹具。
+- [x] 按职责拆分 SSO、NTLogin、签名命令清单、C ABI 实现和编解码测试，目标单文件 400 行以内。SSO 传输拆为生命周期、凭证、渠道、请求职责；NTLogin 的 OpenSSL 例程、白名单数据、C ABI JSON/回调桥和 codec 测试分别拆分。mcpp/CMake C++26 构建与 212 项 CTest 通过，变更后的 QQNT C++ 文件均不超过 400 行。
+
 ## 会话、运行时与适配器命名模块
 
 - [x] `wtlogin`、签名与 SSO：`qr_attempt`、`qsign_types`、`sso_types` 独立导出，存储不再导入传输实现。`test_trans_emp_split`、`test_sign_split`、`test_msf_split` 覆盖回复解析、取消、超时和序号复用。
@@ -16,11 +21,12 @@
 - [x] OneBot（25 个接口，最长 389 行）：配置、九组动作、CQ 段解析、消息转换、订阅及传输分别导入。`test_onebot_actions`、`test_onebot_management`、`test_onebot_reverse_ws` 及进程消息回环通过。
 - [x] Milky（3 个接口，最长 320 行）：`protocol_adapter` 只转换协议，`api_router` 调用运行时，`server` 管传输和启停。`test_milky_split` 通过 HTTP、WS 回环和 `HistoryRequest` 生命周期用例；后者直接验证停止、重启和销毁后旧请求失效，不是真实群历史查询。
 - 本批 Linux x64：`mcpp build --release --strict --offline`、`test_mcpp_abi.py` 和 `test_mcpp_integration.py`（24 例）通过；同源 CMake Release `ctest -E '^qsign_auth$'` 212 通过、外部签名 1 跳过。`prepare_mcpp.py` 与 CMake 两份编译数据库的 358 个 QQNT C++ 单元一致。未使用真实账号或签名服务。
+- [x] 收尾批复核：mcpp x86-64 Release 严格离线构建、纯 C17 ABI 和 13 项 mcpp 测试通过；同源 CMake Release 212/212 通过（外部签名 1 项按环境跳过）。依赖检查 435 个 QQNT C/C++ 文件无违规。
 - [x] [Windows x64 首轮失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50493957650/job/155802527476)：`keystore_replace.cpp` 先包含 `windows.h`，MinGW 在 C 链接上下文中引入标准库声明，与 `import std` 冲突。将 `<cstdlib>` 放在平台头之前，[Windows x64 第二轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50494710410/job/155804862303) 已编译通过该单元，随后在两条 CLI 链接时发现独立问题。
 - [x] 复现并修复 MinGW 的 `std::make_shared` 重复符号。第二轮的四个报错单元（`forward_images`、`media_pipeline`、`bot_client`、`session_lifecycle`）原来只导入标准库。用 MinGW 16.2 交叉编译一个导出 `shared_ptr` 工厂的模块和包含 `<memory>` 的消费者，复现 `__tag` 重定义。在实现的全局模块片段包含 `<memory>` 后，`objdump -h` 确认该符号进入 COMDAT，最小示例链接通过。交叉链接不代表 Windows 原生运行。
 - [x] 将 8 个模块接口中的完整 JSON 头改为前置声明。[Windows ARM64 原生编译](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50495667777/job/155807802883) 在 `config_file.cpp` 初始化 JSON 时触发 GCC 17 `apply_identity_attributes` 内部错误。完整模板定义留在使用它的翻译单元。138 个 `.cppm` 均不再包含 `json.hpp`，Linux x64 两套构建通过，相关 CTest 32 通过、外部签名 1 跳过，C17 与 24 项进程集成通过。原生结果见 [#59 检查](https://github.com/xiaojiang233/DeepSukiQQNT/pull/59/checks)。
 - [x] 隔离会话容器和监听器的头文件。[Windows ARM64 后续原生编译](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50497469711/job/155813205800) 已通过配置初始化，在 `bot_session.cpp` 合并 `session_channel` 与 `std` 的 `unordered_set` 构造函数时发生 `noexcept` 冲突。会话通道统一导入 `std`，Trantor 的 `TcpServer` 和时间轮留在两个监听实现中。Linux x64 mcpp 严格构建、C17 与 24 项集成通过；CMake 212 通过、外部签名 1 跳过。原生结果见 [#59 检查](https://github.com/xiaojiang233/DeepSukiQQNT/pull/59/checks)。
-- [ ] 缩短 OneBot 的编译依赖链。`report_mcpp_build.py` 显示最长接口链为 10 层，检查 `action_history → action_router → ws_actions → forward_server → event_subscription`，避免为缩短链条增加转发层。
+- [x] 缩短 OneBot 的编译依赖链。`action_router` 将历史动作放到实现私有状态，WS/Forward/Reverse 只依赖 `ActionInvoker`，事件订阅只依赖事件发布职责；未增加转发模块。`report_mcpp_build.py` 当前最长接口链为 9 层，mcpp/CMake 构建及 OneBot 回环测试通过。
 
 ## 开发环境与 mcpp 主构建切换
 - [x] [PR #57](https://github.com/xiaojiang233/DeepSukiQQNT/pull/57) `37b5638` [三平台 mcpp](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487993911) 和 Windows ARM64 原生检查通过。Linux x64、Windows x64 均命中 mcpp 缓存，主构建分别为 2m46s、4m14s；仅 Linux x64 编译 Catch2，206 通过、1 项外部签名跳过。

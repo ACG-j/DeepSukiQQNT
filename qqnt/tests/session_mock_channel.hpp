@@ -13,7 +13,7 @@
 #include <string>
 #include <string_view>
 
-#include "deepsuki/qqnt/codec/service_frame.hpp"
+import deepsuki.qqnt.codec.service_frame;
 
 namespace session_lifecycle_test {
 

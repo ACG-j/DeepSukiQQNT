@@ -35,7 +35,7 @@ public:
     void cancel(SsoRequestId id, sign::QSignClient* signer);
     // A callback may shut down or reconnect the owner, replacing the signer.
     void failAll(SsoError::Kind kind, const std::string& reason,
-                 const std::unique_ptr<sign::QSignClient>& signer);
+                 sign::QSignClient* signer);
     void discard(); // Silent shutdown; caller separately shuts down the signer.
 
 private:

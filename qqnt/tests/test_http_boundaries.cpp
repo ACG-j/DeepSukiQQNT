@@ -3,9 +3,10 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "deepsuki/qqnt/net/http.hpp"
-#include "deepsuki/qqnt/net/http_server.hpp"
-#include "deepsuki/qqnt/net/websocket.hpp"
+
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_server;
+import deepsuki.qqnt.net.websocket;
 
 using namespace deepsuki::qqnt::net;
 

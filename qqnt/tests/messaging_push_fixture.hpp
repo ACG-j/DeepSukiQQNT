@@ -3,7 +3,8 @@
 #include <cstdint>
 #include <string_view>
 #include <vector>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
+
+import deepsuki.qqnt.codec.mini_proto;
 
 namespace deepsuki::qqnt::messaging_test {
 

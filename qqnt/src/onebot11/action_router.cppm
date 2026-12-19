@@ -5,7 +5,6 @@ module;
 #include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.action_router;
-import deepsuki.qqnt.onebot11.action_history;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.runtime.bot_client;
 
@@ -16,6 +15,8 @@ public:
     ActionRouter(
         std::shared_ptr<runtime::BotClient> client,
         std::shared_ptr<const OneBot11Config> config);
+
+    ~ActionRouter();
 
     ActionRouter(const ActionRouter&) = delete;
     ActionRouter& operator=(const ActionRouter&) = delete;
@@ -29,9 +30,8 @@ public:
     void cancelHistory();
 
 private:
-    std::shared_ptr<runtime::BotClient> client_;
-    std::shared_ptr<const OneBot11Config> config_;
-    std::shared_ptr<GroupHistoryActions> groupHistory_;
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };
 
 } // namespace deepsuki::qqnt::onebot11
