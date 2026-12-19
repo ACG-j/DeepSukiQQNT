@@ -25,6 +25,7 @@
 - [x] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
   - [六库评估](mcpp.md#mcpp-原生依赖评估)：mcpp 默认清单接管 JSON 及测试专用 Catch2，其余四库保留显式供应。Linux x86-64/glibc 在 `6dde28f` 副本从空 `target/` 离线构建，Catch2 123 通过、1 外部服务跳过，Python 19 通过，模块探针 11 → 21 → 22。[干净 Debian CI](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50338853369) 未预装系统 JSON 和 Catch2，在线解析并编译 3.12.0 / 3.15.2，结果相同。此项验收限 Linux x86-64/glibc，不含额外的 bubblewrap 隔离。
 - [ ] 验收真实业务模块的 mcppls 诊断和跳转，不能用上面的独立探针代替。Linux x86-64 运行 `mcppls check --root . qqnt/src/net/async_http.cpp` 识别到 mcpp tier 1，但将 `http.cppm` 和实现 `http.cpp` 同时报为提供者，clangd 报 `pp_cond_span_module_decl`，不接受条件编译内的模块声明；旧 `qqnt/src/codec/tlv.cpp` 同样复现。后续隔离验证无条件模块声明和 C++23 同源方案，不屏蔽诊断。
+  - 隔离对照：从 `ae80fab` 导出副本，仅展开 `DEEPSUKI_QQNT_MODULES` 的 89 个条件分支为模块路径，mcpp 严格离线 Release 构建通过。`mcppls check` 对 `tlv.cpp` 和 `async_http.cpp` 返回 0；stdio 从 TLV 跳到 `wire.cppm` 的 `Reader`，悬停、补全、错误诊断及撤销清除通过。但 `test_modules.cpp` 检查仍非零，副本未保留 C++23 分支，不能直接替换生产源码。
 - [ ] 隔离 mcpp 的两个 CLI 辅助实现。实测 `--strict` 拒绝 `[targets.*].sources` 和 `[targets.*.build].sources`；当前使用包级源文件。Linux `nm -C` 在两个 mcpp 产物均能看到两组 `cli::` 符号，CMake 已分别链接。后续比较工作区分包与目标级源码支持，保留现有运行和测试命令。
 - [ ] 在其他目标复核 mcpp 依赖的 ABI 和头文件来源，分别记录交叉编译和原生测试，特别检查 Windows 静态依赖与 CRT。
 - [x] `version.hpp` 的 `kFrameworkVersion` 是版本来源，`mcpp.toml` 仅保留受检副本。PR 和发布入口共用 `check_version()`。`python3 scripts/test_release_version.py` 5 项通过；本地模拟 `v0.3.0` 通过，`v0.2.76` 和清单不符均在构建前拒绝，未发布。
@@ -84,6 +85,8 @@
 - [x] `src/runtime/media_pipeline.cpp` 从 627 行降到 198 行，保留发送编排；上传实现 `media_upload.cpp` 363 行，来源解析 `forward_sources.hpp` 39 行，适配器 `forward_nodes.cpp` 103 行。Linux x86-64 拆前补两例后 Catch2 113 通过；拆后 mcpp C++26 的 Catch2 116 通过、Python 19 通过，CMake C++23 的 CTest 120 通过，各跳过 1 项外部服务。
 
 ### 测试
+
+- [x] `MockMsfRuntimeServer` 的帧校验不再从事件循环调用 Catch2。保留各字段检查，失败只记录静态阶段名，五个调用场景都在测试线程断言。#44 的 GCC 模块 CI 曾在 `[msf_split]` 触发 Catch2 `OutputRedirect` 断言，本地改前 300 次未复现，不能据此断言唯一原因；改后 C++26 模块 300 次通过，CMake 两条路径各 CTest 198 通过、1 外部签名跳过。
 
 - [x] 反向 WebSocket 的分片状态随连接保留，重连前清空。`test_onebot_reverse_ws.cpp` 用 Ping/Pong 分隔两次读取，再用完整动作标记回复序列结束。`ad71456` 同一连接只收到 `[2]`；仅保留状态而不重置会在重连后收到 `[1, 2]`。修复后同一连接为 `[1, 2]`、重连后为 `[2]`，Linux x86-64 CMake C++26 模块与 C++23 非模块各连跑 30 轮通过，完整 CTest 各 139 通过。mcpp C++26 135 通过、Python 19 通过，各构建跳过 1 项外部服务。
 
