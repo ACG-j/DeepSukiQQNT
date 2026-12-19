@@ -1,5 +1,4 @@
 module;
-#include "../platform/mingw_intrinsics.hpp"
 #include <ctime>
 
 #ifdef _WIN32

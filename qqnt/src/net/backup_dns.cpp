@@ -1,6 +1,6 @@
 module;
-#include "../platform/mingw_intrinsics.hpp"
 #ifdef _WIN32
+#include <cstdint> // Load the C++ runtime declarations before winnt.h opens extern "C".
 #include <winsock2.h>
 #else
 #include <poll.h>

@@ -13,6 +13,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 
+# Build libstdc++'s std BMI and all consumers for the same portable x64 ISA.
+# With MSYS2's SSE3 default, <random> and winnt.h disagree on intrinsic linkage.
+if(MINGW AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+    string(APPEND CMAKE_CXX_FLAGS " -march=x86-64")
+endif()
+
 option(DEEPSUKI_QQNT_BUILD_TESTS "Build QQNT tests" ON)
 enable_testing()
 add_subdirectory(qqnt)

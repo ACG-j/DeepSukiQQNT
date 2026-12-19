@@ -1,5 +1,4 @@
 module;
-#include "../platform/mingw_intrinsics.hpp"
 #include <trantor/net/TcpConnection.h>
 
 module deepsuki.qqnt.net.http_server;
