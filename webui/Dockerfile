@@ -4,7 +4,6 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY tsconfig.json vite.config.ts index.html ./
 COPY src ./src
-COPY static ./static
 ARG DEEPSUKI_BUILD_COMMIT=""
 ARG DEEPSUKI_BUILD_DIRTY="0"
 ENV DEEPSUKI_BUILD_COMMIT=${DEEPSUKI_BUILD_COMMIT} DEEPSUKI_BUILD_DIRTY=${DEEPSUKI_BUILD_DIRTY}
