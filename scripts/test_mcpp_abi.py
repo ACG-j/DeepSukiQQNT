@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Compile, link and run the pure C QQNT consumer from one native mcpp build report."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(report: Path) -> None:
+    # mcpp emits progress events before its final build result.
+    with report.open(encoding='utf-8') as stream:
+        last = ''
+        for line in stream:
+            if line.strip():
+                last = line
+    result = json.loads(last)
+    if result.get('kind') != 'mcpp.build' or result['data']['status'] != 'ok':
+        raise ValueError('expected a successful mcpp build report')
+    data = result['data']
+    config = data['configuration']
+    if config['profile'] != 'release':
+        raise ValueError('expected a release build report')
+    triple = config['triple']
+    host = platform.machine().lower()
+    if sys.platform != 'linux' or host not in {'x86_64', 'aarch64'} or triple != f'{host}-linux-gnu':
+        raise ValueError(f'expected native Linux x64 or ARM64, got host {sys.platform}/{host}, target {triple}')
+
+    artifacts = {item['name']: item for item in data['artifacts']}
+    static = artifacts['deepsuki_qqnt']
+    archive = Path(static['path'])
+    if static['kind'] != 'static' or not archive.is_file():
+        raise ValueError(f'missing mcpp deepsuki_qqnt static archive: {archive}')
+
+    # Use mcpp's selected compiler, sysroot, linker and C++ runtime. The host
+    # g++ (and its libstdc++) can be older than the one that built the archive.
+    contract_path = Path(config['outputDir']) / 'mcpp-contract.json'
+    contract = json.loads(contract_path.read_text(encoding='utf-8'))
+    if contract['dialect'] != 'gnu' or contract['target'] != triple:
+        raise ValueError(f'wrong GNU toolchain contract for {triple}: {contract_path}')
+    cc = contract['compile']['c']
+    linker = contract['link']
+
+    # Custom dependency prefixes are emitted as runtime directories for the
+    # matching CLI. The rest mirrors the native Linux dependencies in build.mcpp.
+    launch_env = artifacts['qqnt_onebot']['launch']['env']
+    prefix_dirs = launch_env.get('LD_LIBRARY_PATH', '').split(os.pathsep)
+    system_dirs = ['/usr/local/lib', f'/usr/lib/{triple}', '/usr/lib64', '/usr/lib']
+    search_dirs = dict.fromkeys(path for path in prefix_dirs + system_dirs if path)
+    libraries = ['-ltrantor', '-lssl', '-lcrypto', '-lcares', '-lz', '-pthread']
+
+    with tempfile.TemporaryDirectory(prefix='qqnt-mcpp-abi-') as tmp:
+        work = Path(tmp)
+        obj = work / 'native_consumer.o'
+        exe = work / 'qqnt_c_consumer'
+        subprocess.run([
+            cc['program'], *cc['args'], '-std=c17', '-Wall', '-Wextra', '-pedantic-errors', '-Werror',
+            '-I', str(ROOT / 'qqnt/include'), '-c', str(ROOT / 'qqnt/tests/native_consumer.c'), '-o', str(obj),
+        ], cwd=work, check=True)
+        subprocess.run([
+            linker['program'], *linker['args'], str(obj), str(archive),
+            *(f'-L{path}' for path in search_dirs),
+            *(f'-Wl,-rpath,{path}' for path in search_dirs),
+            # Like mcpp, use transitive RPATH for the private loader. The
+            # distribution's OpenSSL may itself need system shared libraries.
+            '-Wl,--disable-new-dtags', *libraries, '-o', str(exe),
+        ], cwd=work, check=True)
+        subprocess.run([str(exe)], cwd=work, env=os.environ | launch_env, check=True, timeout=15)
+    print(f'PASS: pure C17 QQNT consumer against the mcpp static archive ({triple})')
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('report', type=Path, help='JSONL from mcpp build --release --strict --message-format json')
+    args = parser.parse_args()
+    try:
+        run(args.report)
+    except subprocess.CalledProcessError as exc:
+        print(f'FAIL: {Path(exc.cmd[0]).name} exited with status {exc.returncode}', file=sys.stderr)
+        return 1
+    except subprocess.TimeoutExpired:
+        print('FAIL: pure C consumer exceeded the 15-second timeout', file=sys.stderr)
+        return 1
+    except (KeyError, OSError, ValueError) as exc:
+        print(f'FAIL: {exc}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

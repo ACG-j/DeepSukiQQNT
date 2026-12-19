@@ -7,6 +7,16 @@
 - 每完成一项就把 `[ ]` 改为 `[x]`，在该行或紧随其后的缩进段落记录**改了什么、如何验证、结果**，可引用 PR、CI 或测试路径。独立任务分行，部分通过只记进展。失败、跳过、未测分别写清；不得附账号、令牌或真实聊天数据。
 - 每批迁移检查：原行为测试通过；新增依赖无环且方向正确；公开接口不泄漏实现；新文件和迁移结果均不超过 600 行；两条构建路径使用同一实现。不要把特性优化、行为变更和机械迁移混在一个 PR 中。
 
+## 开发环境与 mcpp 主构建切换
+
+- [x] 真实 Neovim 工作区：`python3 scripts/prepare_mcpp.py --trantor` 补齐开发依赖。离线模型来源 `mcpp`，264 个自有 C++ 单元与 CMake 一致（53 个模块接口/分区）。`qqnt.cppm` 诊断 0，`std` BMI 构建成功，从 `rich_media_requests.cpp` 定义跳转到 `saturating_u32.cppm:10`。
+- [ ] 复核包管理能力并隔离两个 CLI 的构建输入。
+- [x] `scripts/test_mcpp_abi.py` 从同次 mcpp 构建的工具链契约编译纯 C17 消费者，在 Linux x64 实际链接静态库并运行通过，接入 Linux 两架构 CI。
+- [ ] 接入 Linux、Windows 双架构原生 mcpp CI，CMake 转兼容检查。Windows ARM64 暂保留原生 CTest。
+- [ ] 迁移 Docker 与发布构建，保持平台 ABI、归档和运行约束。
+- [ ] 复用工具链和构建缓存，优化 Windows 依赖缓存与并行度，减少日常 PR 重复构建。
+- [ ] 记录模块关键路径、高扇出接口和构建时间。
+
 ## 协议模块与原生回归
 
 - [x] Windows ARM64 原生检查扩展到完整离线 CTest。[首轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50475123447/job/155744699089) 发现 203 个 Catch2 用例和 3 个集成入口，205 通过、外部签名 1 跳过。Catch2 只在测试时启用，默认发布清单不安装。

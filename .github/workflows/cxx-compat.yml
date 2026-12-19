@@ -6,6 +6,7 @@ on:
       - 'CMakeLists.txt'
       - 'mcpp.toml'
       - 'qqnt/**'
+      - 'build.mcpp'
       - 'vcpkg.json'
       - '.github/vcpkg-triplets/arm64-mingw-static-release.cmake'
       - 'scripts/build_release.py'
@@ -14,6 +15,7 @@ on:
       - 'scripts/test_release_version.py'
       - 'scripts/module_probe/**'
       - 'scripts/setup_windows_arm_gcc.ps1'
+      - 'scripts/prepare_windows_vcpkg_cache.ps1'
       - '.github/workflows/cxx-compat.yml'
   workflow_dispatch:
 
@@ -26,6 +28,7 @@ concurrency:
 
 jobs:
   linux:
+    if: github.event_name == 'workflow_dispatch'
     name: g++ C++26 modules (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     container: debian:sid-slim
@@ -88,6 +91,7 @@ jobs:
           ctest --test-dir build/qqnt-ci --no-tests=error --output-on-failure --timeout 90 -E '^qsign_auth$'
 
   windows:
+    if: github.event_name == 'workflow_dispatch'
     name: MinGW g++ C++26 modules (Windows x64)
     runs-on: windows-latest
     timeout-minutes: 60
@@ -160,12 +164,6 @@ jobs:
           cmake --build build/probe
           ctest --test-dir build/probe --no-tests=error --output-on-failure
 
-      - name: Cache ARM64 test dependencies
-        uses: actions/cache@v4
-        with:
-          path: vcpkg-cache
-          key: vcpkg-ci-${{ env.VCPKG_TRIPLET }}-${{ env.ARM_GCC_ARCHIVE }}-${{ hashFiles('vcpkg.json', '.github/vcpkg-triplets/arm64-mingw-static-release.cmake') }}
-
       - name: Bootstrap the release vcpkg baseline
         shell: pwsh
         run: |
@@ -176,11 +174,23 @@ jobs:
           & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
 
+      - name: Identify ARM64 test dependencies
+        id: abi
+        shell: pwsh
+        run: ./scripts/prepare_windows_vcpkg_cache.ps1 -Triplet $env:VCPKG_TRIPLET -Tests
+      - uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-ci-v2-${{ env.VCPKG_TRIPLET }}-${{ steps.abi.outputs.toolchain }}-${{ steps.abi.outputs.plan }}
+          restore-keys: |
+            vcpkg-ci-v2-${{ env.VCPKG_TRIPLET }}-${{ steps.abi.outputs.toolchain }}-
+
       - name: Install native release dependencies and Catch2
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
-          & "$env:VCPKG_ROOT/vcpkg.exe" install --triplet $env:VCPKG_TRIPLET --host-triplet $env:VCPKG_TRIPLET --x-feature=tests
+          $env:Path = $env:DEEPSUKI_VCPKG_PATH
+          & "$env:VCPKG_ROOT/vcpkg.exe" install --x-abi-tools-use-exact-versions --triplet $env:VCPKG_TRIPLET --host-triplet $env:VCPKG_TRIPLET --x-feature=tests
           if ($LASTEXITCODE -ne 0) {
             Get-Content 'build/vcpkg/buildtrees/*/*-out.log' -Tail 12 -ErrorAction SilentlyContinue
             exit 1

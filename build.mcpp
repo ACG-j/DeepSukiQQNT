@@ -61,6 +61,13 @@ int main() {
         paths.remove_prefix(split + 1);
     }
     if (native && os == "linux" && abi == "gnu") {
+        // Native workspace bootstrap only; explicit and cross prefixes stay isolated.
+        if (!prefixes || !*prefixes) {
+            const auto local = std::filesystem::path(mcpp::manifest_dir()) / "build/mcpp-deps";
+            const auto archive = (local / "lib/libtrantor.a").generic_string();
+            mcpp::rerun_if_changed(archive.c_str());
+            if (std::filesystem::is_regular_file(archive)) add_prefix(local, false, library_dirs);
+        }
         add_linux_system_paths();
     }
 

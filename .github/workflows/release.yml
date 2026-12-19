@@ -101,7 +101,8 @@ jobs:
           cmake --build build/probe
           ctest --test-dir build/probe --output-on-failure
 
-      - name: Cache vcpkg
+      - name: Cache vcpkg (Linux)
+        if: runner.os == 'Linux'
         uses: actions/cache@v4
         with:
           path: vcpkg-cache
@@ -128,12 +129,29 @@ jobs:
           mkdir -p vcpkg-cache
           echo "VCPKG_ROOT=${GITHUB_WORKSPACE}/build/vcpkg" >> "$GITHUB_ENV"
 
+      - name: Resolve Windows vcpkg package ABIs
+        if: runner.os == 'Windows'
+        id: windows-vcpkg
+        shell: pwsh
+        run: ./scripts/prepare_windows_vcpkg_cache.ps1 -Triplet '${{ matrix.triplet }}'
+
+      - name: Cache vcpkg (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          # An updated ABI plan gets a new immutable key; vcpkg validates fallback archives.
+          key: vcpkg-release-v2-${{ matrix.triplet }}-${{ steps.windows-vcpkg.outputs.toolchain }}-${{ steps.windows-vcpkg.outputs.plan }}
+          restore-keys: |
+            vcpkg-release-v2-${{ matrix.triplet }}-${{ steps.windows-vcpkg.outputs.toolchain }}-
+
       - name: Install C/C++ dependencies (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $env:Path = $env:DEEPSUKI_VCPKG_PATH
           $triplet = '${{ matrix.triplet }}'
-          .\build\vcpkg\vcpkg.exe install --triplet $triplet --host-triplet $triplet
+          .\build\vcpkg\vcpkg.exe install --triplet $triplet --host-triplet $triplet --x-abi-tools-use-exact-versions
           if ($LASTEXITCODE -ne 0) {
             Get-Content 'build/vcpkg/buildtrees/*/*-out.log' -Tail 12 -ErrorAction SilentlyContinue
             exit 1
