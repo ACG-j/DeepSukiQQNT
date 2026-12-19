@@ -27,10 +27,10 @@ $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
 $env:DEEPSUKI_MINGW_ABI = $fingerprint
 
 # PATH stays ABI-tracked. Exclude setup-msys2's per-run wrapper directory and unrelated runner tools.
-$gcc = (Get-Command gcc.exe -CommandType Application).Source
+$gcc = (Get-Command gcc.exe -CommandType Application | Select-Object -First 1).Source
 $compilerBin = Split-Path $gcc
 if ((& $gcc -dumpmachine) -ne $target) { throw "Expected GCC targeting $target" }
-$gitBin = Split-Path (Get-Command git.exe -CommandType Application).Source
+$gitBin = Split-Path (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
 $env:Path = @($compilerBin, $gitBin, $PSHOME, "$env:SystemRoot\System32", $env:SystemRoot) -join ';'
 
 # The dry-run emits vcpkg's actual package ABI hashes without building dependencies.

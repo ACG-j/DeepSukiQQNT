@@ -99,5 +99,12 @@ int main() {
     } else if (os == "linux") {
         mcpp::cxxflag("-pthread");
         mcpp::link_flag("-pthread");
+        // mcpp links the package objects into each CLI. Discard the other CLI's code.
+        mcpp::link_flag("-Wl,--gc-sections");
+        mcpp::rerun_if_env_changed("DEEPSUKI_MCPP_DISTRIBUTE");
+        if (std::getenv("DEEPSUKI_MCPP_DISTRIBUTE")) {
+            mcpp::link_flag("-static-libstdc++");
+            mcpp::link_flag("-static-libgcc");
+        }
     }
 }

@@ -61,10 +61,10 @@ jobs:
           key: mcpp-v1-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'qqnt/**') }}
           restore-keys: |
             mcpp-v1-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-
-      - name: Prepare native Trantor and editor dependencies
+      - name: Prepare native Trantor
         run: |
           python3 scripts/qqnt_version.py check
-          python3 scripts/prepare_mcpp.py --trantor
+          PYTHONPATH=scripts python3 -c 'from prepare_mcpp import install_trantor; install_trantor()'
       - name: Build QQNT once and verify the C ABI and CLI integrations
         run: |
           report="$RUNNER_TEMP/build.jsonl"
@@ -174,7 +174,7 @@ jobs:
           $env:PYTHONUTF8 = '1'
           $report = Join-Path $env:RUNNER_TEMP 'mcpp-windows-build.jsonl'
           $PSNativeCommandUseErrorActionPreference = $false
-          mcpp build --target x86_64-windows-gnu --release --strict -j auto --message-format json > $report
+          mcpp build --release --strict -j auto --message-format json > $report
           if ($LASTEXITCODE -ne 0) { Get-Content $report; exit 1 }
           $PSNativeCommandUseErrorActionPreference = $true
           @'

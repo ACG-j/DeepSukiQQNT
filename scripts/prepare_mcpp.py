@@ -31,7 +31,6 @@ if __name__ == '__main__':
         if not sys.platform.startswith('linux') or os.getenv('DEEPSUKI_MCPP_PREFIX'):
             parser.error('--trantor requires native Linux with no explicit dependency prefix')
         install_trantor()
-    # Unlike an ordinary build, the editor plan resolves dev-dependencies too.
-    output = ROOT / 'target/compile_commands.json'
-    output.parent.mkdir(exist_ok=True)
-    run('mcpp', 'emit', 'build-database', '--strict', '--spec', 'compile-commands', '-o', output)
+    # Unlike emit, build also initializes a pristine mcpp home. Configure-only
+    # includes dev-dependencies, tests and the CLI entry points in the database.
+    run('mcpp', 'build', '--strict', '--configure-only')
