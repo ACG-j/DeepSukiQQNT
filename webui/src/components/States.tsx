@@ -1,6 +1,6 @@
-import { SukiButton } from "./SukiGlass";
 import type { ReactNode } from "react";
 import { AlertTriangle, Inbox, RefreshCw } from "lucide-react";
+import { Button } from "./Controls";
 
 export function EmptyState({
   icon,
@@ -25,11 +25,17 @@ export function EmptyState({
   );
 }
 
-export function SkeletonRows({ rows = 3, height = "2.75rem" }: { rows?: number; height?: string }) {
+export function SkeletonRows({
+  rows = 3,
+  size = "md",
+}: {
+  rows?: number;
+  size?: "sm" | "md" | "lg";
+}) {
   return (
     <div className="stack" aria-hidden="true">
       {Array.from({ length: rows }).map((_, index) => (
-        <div key={index} className="skeleton" style={{ height }} />
+        <div key={index} className={`skeleton skeleton-${size}`} />
       ))}
     </div>
   );
@@ -61,10 +67,10 @@ export function ErrorState({
       <h3>无法完成请求</h3>
       <p>{message}</p>
       {onRetry && (
-        <SukiButton type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
+        <Button className="btn-secondary btn-sm" onClick={onRetry}>
           <RefreshCw size={14} aria-hidden="true" />
           {retryLabel}
-        </SukiButton>
+        </Button>
       )}
     </div>
   );

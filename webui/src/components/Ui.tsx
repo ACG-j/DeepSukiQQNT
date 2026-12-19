@@ -1,4 +1,3 @@
-import { SukiSurface, SukiCapsule } from "./SukiGlass";
 import type { ReactNode } from "react";
 import { Check, CircleAlert, Info, TriangleAlert } from "lucide-react";
 
@@ -13,8 +12,20 @@ export function Pill({ tone = "unknown", children }: { tone?: Tone; children: Re
   );
 }
 
-export function Tag({ children, mono = false }: { children: ReactNode; mono?: boolean }) {
-  return <span className={mono ? "tag tag-mono" : "tag"}>{children}</span>;
+export function Tag({
+  children,
+  mono = false,
+  variant,
+}: {
+  children: ReactNode;
+  mono?: boolean;
+  variant?: "group" | "private";
+}) {
+  const classes = ["tag"];
+  if (mono) classes.push("tag-mono");
+  if (variant === "group") classes.push("tag-group");
+  if (variant === "private") classes.push("tag-private");
+  return <span className={classes.join(" ")}>{children}</span>;
 }
 
 export function Panel({
@@ -33,11 +44,11 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <SukiSurface className="panel">
+    <section className="panel">
       {(title || actions) && (
         <header className="panel-head">
-          <div>
-            {title && <h2><SukiCapsule>{title}</SukiCapsule></h2>}
+          <div className="panel-head-title">
+            {title && <h2>{title}</h2>}
             {description && <p>{description}</p>}
           </div>
           {actions && <div className="inline-actions">{actions}</div>}
@@ -45,7 +56,7 @@ export function Panel({
       )}
       <div className={bodyClassName ? `panel-body ${bodyClassName}` : "panel-body"}>{children}</div>
       {footer && <footer className="panel-foot">{footer}</footer>}
-    </SukiSurface>
+    </section>
   );
 }
 
@@ -65,7 +76,7 @@ export function Banner({
   return (
     <div className={`notice notice--${tone}`}>
       <div className="notice-copy" role={tone === "danger" ? "alert" : "status"}>
-        <strong className="notice-capsule">
+        <strong className="notice-title">
           <Icon size={15} aria-hidden="true" />
           <span>{title ?? children}</span>
         </strong>

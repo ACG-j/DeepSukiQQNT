@@ -1,11 +1,10 @@
-import { SukiInput } from "../components/SukiControls";
-import { SukiButton } from "../components/SukiGlass";
 import { useMemo, useState } from "react";
 import { MessageSquare, RefreshCw, Users } from "lucide-react";
 import { api } from "../api/endpoints";
 import { describeError } from "../api/client";
 import type { Contact, ConversationTarget } from "../api/types";
 import { Avatar } from "../components/Avatar";
+import { Button, Input } from "../components/Controls";
 import { EmptyState, ErrorState, SkeletonRows } from "../components/States";
 import { Panel, Tag } from "../components/Ui";
 import { useResource } from "../hooks/useResource";
@@ -33,8 +32,8 @@ export function ContactsPage({
 
   const friends = contacts.data?.friends ?? [];
   const groups = contacts.data?.groups ?? [];
-
   const keyword = query.trim().toLowerCase();
+
   const filteredFriends = useMemo(
     () =>
       friends.filter(
@@ -61,23 +60,21 @@ export function ContactsPage({
       <Panel
         title="联系人"
         actions={
-          <SukiButton type="button" className="btn btn-secondary btn-sm" onClick={contacts.reload} disabled={contacts.loading}>
+          <Button className="btn-secondary btn-sm" onClick={contacts.reload} disabled={contacts.loading}>
             <RefreshCw size={14} aria-hidden="true" />
             刷新
-          </SukiButton>
+          </Button>
         }
       >
-        <div className="form-grid">
-          <label className="field span-2">
-            <span className="field-label">搜索</span>
-            <SukiInput
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="按名称或号码过滤已加载的联系人"
-            />
-          </label>
-        </div>
+        <label className="field">
+          <span className="field-label">搜索</span>
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="按名称或号码过滤已加载的联系人"
+          />
+        </label>
       </Panel>
 
       {contacts.loading && !contacts.data ? (
@@ -110,20 +107,19 @@ export function ContactsPage({
                     <li className="contact-row" key={peer}>
                       <Avatar kind="user" id={peer} label={name} />
                       <span className="list-row-main">
-                        <span className="list-row-title">{name}</span>
+                        <span className="list-row-title truncate">{name}</span>
                         <span className="list-row-sub">
                           QQ {peer}
                           {item.nickname && item.remark ? ` · ${item.nickname}` : ""}
                         </span>
                       </span>
-                      <SukiButton
-                        type="button"
-                        className="btn btn-secondary btn-sm"
+                      <Button
+                        className="btn-secondary btn-sm"
                         onClick={() => onOpenConversation({ kind: "private", peer, name })}
                       >
                         <MessageSquare size={14} aria-hidden="true" />
                         发消息
-                      </SukiButton>
+                      </Button>
                     </li>
                   );
                 })}
@@ -151,20 +147,19 @@ export function ContactsPage({
                     <li className="contact-row" key={peer}>
                       <Avatar kind="group" id={peer} label={name} />
                       <span className="list-row-main">
-                        <span className="list-row-title">{name}</span>
+                        <span className="list-row-title truncate">{name}</span>
                         <span className="list-row-sub">
                           群 {peer}
                           {typeof item.member_count === "number" ? ` · ${item.member_count} 人` : ""}
                         </span>
                       </span>
-                      <SukiButton
-                        type="button"
-                        className="btn btn-secondary btn-sm"
+                      <Button
+                        className="btn-secondary btn-sm"
                         onClick={() => onOpenConversation({ kind: "group", peer, name })}
                       >
                         <MessageSquare size={14} aria-hidden="true" />
                         发消息
-                      </SukiButton>
+                      </Button>
                     </li>
                   );
                 })}
@@ -177,9 +172,9 @@ export function ContactsPage({
       <Panel title="说明">
         <div className="inline-actions">
           <Tag>本服务可见的数据</Tag>
-          <SukiButton type="button" className="btn btn-link" onClick={() => onNavigate("messages")}>
+          <Button className="btn-link" onClick={() => onNavigate("messages")}>
             前往消息中心
-          </SukiButton>
+          </Button>
         </div>
       </Panel>
     </>

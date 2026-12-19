@@ -1,7 +1,6 @@
-import { SukiInput } from "./SukiControls";
-import { SukiButton } from "./SukiGlass";
 import { useId, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { Button, Input } from "./Controls";
 
 /**
  * `undefined` keeps the stored secret, `""` clears it and any other string replaces it.
@@ -30,12 +29,12 @@ export function SecretField({
   else if (clearing) state = isSet ? "保存后将清除已有值" : "未设置";
 
   return (
-    <div className="field secret-field" data-glass-skip="">
+    <div className="field">
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
-      <div className="inline-actions">
-        <SukiInput
+      <div className="secret-field-row">
+        <Input
           id={id}
           type={visible ? "text" : "password"}
           autoComplete="new-password"
@@ -44,22 +43,21 @@ export function SecretField({
           placeholder={isSet ? "留空表示保留原值" : "留空表示不设置"}
           onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}
         />
-        <SukiButton
-          type="button"
-          className="btn btn-ghost btn-icon"
+        <Button
+          className="btn-ghost btn-icon"
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? "隐藏输入内容" : "显示输入内容"}
         >
           {visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
-        </SukiButton>
+        </Button>
       </div>
       {(replacing || clearing || !isSet) && (
         <div className="secret-state">
           <span>{state}</span>
           {(clearing || replacing) && (
-            <SukiButton type="button" className="btn btn-link" onClick={() => onChange(undefined)}>
+            <Button className="btn-link" onClick={() => onChange(undefined)}>
               {isSet ? "恢复为保留原值" : "恢复为未设置"}
-            </SukiButton>
+            </Button>
           )}
         </div>
       )}

@@ -1,10 +1,9 @@
-import { useSukiGlass, SukiButton } from "./SukiGlass";
-import { GlassDialog, GlassDialogContent, GlassDialogTitle, GlassDialogDescription, GlassDialogFooter } from "./liquid-glass/glass-dialog";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Button } from "./Controls";
 
 /**
- * Native <dialog> keeps focus trapping, Escape handling and the top layer for
- * free, so confirmations stay keyboard accessible without extra dependencies.
+ * Native <dialog> handles focus trapping, Escape dismissal and top-layer
+ * stacking with zero JS physics overhead.
  */
 export function Modal({
   open,
@@ -22,10 +21,13 @@ export function Modal({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    else if (!open && dialog.open) dialog.close();
   }, [open]);
 
   if (!open) return null;
@@ -34,18 +36,21 @@ export function Modal({
     <dialog
       ref={ref}
       className="modal"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <header className="modal-head">
-        <h2 id="modal-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         {description && <p>{description}</p>}
       </header>
       {children && <div className="modal-body">{children}</div>}
-      <footer className="modal-foot">{footer}</footer>
+      {footer && <footer className="modal-foot">{footer}</footer>}
     </dialog>
   );
 }
@@ -73,46 +78,33 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onClose: () => void;
 }) {
-  const glass = useSukiGlass();
-  if (glass) {
-    return (
-      <GlassDialog alert open={open} onOpenChange={next => { if (!next && !busy) onClose(); }}>
-        <GlassDialogContent className="suki-confirm">
-          <GlassDialogTitle>{title}</GlassDialogTitle>
-          {description && <GlassDialogDescription>{description}</GlassDialogDescription>}
-          {children && <div className="suki-confirm-body">{children}</div>}
-          <GlassDialogFooter>
-            <SukiButton type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{cancelLabel}</SukiButton>
-            <SukiButton type="button" className={tone === "danger" ? "btn btn-danger" : "btn btn-primary"}
-              disabled={busy} onClick={onConfirm}>
-              {busy && <span className="spinner" aria-hidden="true" />}{confirmLabel}
-            </SukiButton>
-          </GlassDialogFooter>
-        </GlassDialogContent>
-      </GlassDialog>
-    );
-  }
   return (
     <Modal
       open={open}
       title={title}
       description={description}
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       footer={
         <>
-          <SukiButton type="button" className="btn btn-secondary" onClick={onClose} disabled={busy} autoFocus={tone === "danger"}>
+          <Button
+            className="btn-secondary"
+            onClick={onClose}
+            disabled={busy}
+            autoFocus={tone === "danger"}
+          >
             {cancelLabel}
-          </SukiButton>
-          <SukiButton
-            type="button"
-            className={tone === "danger" ? "btn btn-danger" : "btn btn-primary"}
+          </Button>
+          <Button
+            className={tone === "danger" ? "btn-danger" : "btn-primary"}
             onClick={onConfirm}
             disabled={busy}
             autoFocus={tone !== "danger"}
           >
             {busy && <span className="spinner" aria-hidden="true" />}
             {confirmLabel}
-          </SukiButton>
+          </Button>
         </>
       }
     >

@@ -1,20 +1,19 @@
-import { SukiInput } from "../components/SukiControls";
-import { SukiButton } from "../components/SukiGlass";
 import { useEffect, useMemo, useState } from "react";
 import { Download, ExternalLink, RefreshCw, Save } from "lucide-react";
 import { api } from "../api/endpoints";
 import { ApiError, describeError } from "../api/client";
 import type { QsignSettings } from "../api/types";
-import { ErrorState, SkeletonRows } from "../components/States";
-import { Banner, Panel, Pill, type Tone } from "../components/Ui";
+import { Button, Input } from "../components/Controls";
 import { ConfirmDialog } from "../components/Modal";
+import { QSignConnection } from "../components/QSignConnection";
+import { ErrorState, SkeletonRows } from "../components/States";
 import { useToast } from "../components/Toast";
+import { Banner, Panel, Pill, type Tone } from "../components/Ui";
 import { useResource } from "../hooks/useResource";
 import { useVisibleInterval } from "../hooks/useVisibleInterval";
 import { useStatus } from "../app/StatusContext";
-import { QSignConnection } from "../components/QSignConnection";
-import { formatBytes } from "../utils/format";
 import { parseBoundedInt } from "../utils/endpoints";
+import { formatBytes } from "../utils/format";
 
 const POLL_MS = 15_000;
 
@@ -25,9 +24,12 @@ export function QSignPage() {
   const health = useResource((signal) => api.qsignStatus(signal), []);
   const capabilities = useResource((signal) => api.qsignCapabilities(signal), []);
   const installation = useResource((signal) => api.qsignInstall(signal), []);
+
   const [installBusy, setInstallBusy] = useState(false);
-  const installActive = installation.data != null && ["downloading", "installing", "starting"].includes(installation.data.state);
+  const installActive =
+    installation.data != null && ["downloading", "installing", "starting"].includes(installation.data.state);
   useVisibleInterval(installation.reload, installActive ? 2000 : null);
+
   useEffect(() => {
     if (installation.data?.state === "ready") {
       reloadStatus();
@@ -35,6 +37,7 @@ export function QSignPage() {
       config.reload();
       capabilities.reload();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [installation.data?.state]);
 
   const install = async () => {
@@ -45,7 +48,9 @@ export function QSignPage() {
     } catch (error) {
       toast({ tone: "danger", title: "无法开始部署", detail: describeError(error) });
       installation.reload();
-    } finally { setInstallBusy(false); }
+    } finally {
+      setInstallBusy(false);
+    }
   };
 
   const [workersText, setWorkersText] = useState("");
@@ -57,9 +62,7 @@ export function QSignPage() {
   const [saved, setSaved] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  useVisibleInterval(() => {
-    health.reload();
-  }, POLL_MS);
+  useVisibleInterval(() => health.reload(), POLL_MS);
 
   useEffect(() => {
     if (!config.data) return;
@@ -85,10 +88,9 @@ export function QSignPage() {
 
   const dirty = useMemo(() => {
     if (!config.data || !parsed.settings) return false;
-    const current = config.data.settings;
     return (
-      current.max_workers !== parsed.settings.max_workers ||
-      current.worker_idle_seconds !== parsed.settings.worker_idle_seconds
+      config.data.settings.max_workers !== parsed.settings.max_workers ||
+      config.data.settings.worker_idle_seconds !== parsed.settings.worker_idle_seconds
     );
   }, [config.data, parsed.settings]);
 
@@ -114,8 +116,7 @@ export function QSignPage() {
   };
 
   const requestSave = async () => {
-    const ok = await runValidate();
-    if (ok) setConfirmOpen(true);
+    if (await runValidate()) setConfirmOpen(true);
   };
 
   const save = async () => {
@@ -140,58 +141,77 @@ export function QSignPage() {
   const healthTone: Tone =
     status === null ? "unknown" : status.qsign === "healthy" ? "ok" : status.qsign === "unhealthy" ? "warn" : "danger";
   const healthLabel =
-    status === null
-      ? "未知"
-      : status.qsign === "healthy"
-        ? "健康"
-        : status.qsign === "unhealthy"
-          ? "响应异常"
-          : "不可达";
+    status === null ? "未知" : status.qsign === "healthy" ? "健康" : status.qsign === "unhealthy" ? "响应异常" : "不可达";
 
   return (
     <>
       <Panel title="部署签名服务" description="DeepSuki-QSign · 原生 Windows 与 Linux 签名服务">
-        {installation.loading && !installation.data ? <SkeletonRows rows={1} /> : installation.error && !installation.data ? (
+        {installation.loading && !installation.data ? (
+          <SkeletonRows rows={1} />
+        ) : installation.error && !installation.data ? (
           <ErrorState message={describeError(installation.error)} onRetry={installation.reload} />
-        ) : installation.data && (
-          <div className="stack">
-            <div className="theme-row">
-              <div>
-                <strong>{installation.data.supported ? "本机自动部署" : "查看适合当前环境的部署方式"}</strong>
-                <p className="field-hint">{installation.data.reason}</p>
-              </div>
-              {installation.data.supported ? (
-                <SukiButton type="button" className="btn btn-primary" onClick={() => void install()}
-                  disabled={installBusy || installActive || status?.qsign === "healthy"}>
-                  <Download size={15} aria-hidden="true" />
-                  {installActive ? "部署中…" : status?.qsign === "healthy" ? "服务已运行" : "一键下载并启动"}
-                </SukiButton>
-              ) : (
-                <a className="btn btn-secondary" href="https://github.com/xiaojiang233/DeepSuki-QSign#readme" target="_blank" rel="noreferrer">
-                  <ExternalLink size={15} aria-hidden="true" />部署指南
-                </a>
-              )}
-            </div>
-            {installation.data.message && <p className="field-hint" role="status">{installation.data.message}</p>}
-            {installActive && (
-              <div className="install-progress">
-                {installation.data.total_bytes ? (
-                  <>
-                    <progress aria-label="下载进度" max={installation.data.total_bytes} value={installation.data.downloaded_bytes ?? 0} />
-                    <span className="field-hint">
-                      {formatBytes(installation.data.downloaded_bytes ?? 0)} / {formatBytes(installation.data.total_bytes)}
-                      {` · ${Math.min(100, Math.floor(100 * (installation.data.downloaded_bytes ?? 0) / installation.data.total_bytes))}%`}
-                      {installation.data.source ? ` · ${installation.data.source}` : ""}
-                    </span>
-                  </>
+        ) : (
+          installation.data && (
+            <div className="stack">
+              <div className="theme-row">
+                <div>
+                  <strong>{installation.data.supported ? "本机自动部署" : "查看适合当前环境的部署方式"}</strong>
+                  <p className="field-hint">{installation.data.reason}</p>
+                </div>
+                {installation.data.supported ? (
+                  <Button
+                    className="btn-primary"
+                    onClick={() => void install()}
+                    disabled={installBusy || installActive || status?.qsign === "healthy"}
+                  >
+                    <Download size={15} aria-hidden="true" />
+                    {installActive ? "部署中…" : status?.qsign === "healthy" ? "服务已运行" : "一键下载并启动"}
+                  </Button>
                 ) : (
-                  <span className="field-hint"><span className="spinner" aria-hidden="true" /> 正在处理，请稍候</span>
+                  <a
+                    className="btn btn-secondary"
+                    href="https://github.com/xiaojiang233/DeepSuki-QSign#readme"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink size={15} aria-hidden="true" />
+                    部署指南
+                  </a>
                 )}
               </div>
-            )}
-            <p className="field-hint">QSign 下载会测速 GitHub 和第三方镜像并校验文件；首次启动还会下载官方 QQ 运行时，约 319 MiB。签名请求包含 QQ 号、设备标识和协议内容，使用他人服务时这些数据会到达对方机器。</p>
-            <p className="field-hint">Windows 本机默认地址为 http://127.0.0.1:18080/sign。请在下方核对 QQNT 的签名地址和平台；现有启动参数可能覆盖配置。</p>
-          </div>
+              {installation.data.message && (
+                <p className="field-hint" role="status">
+                  {installation.data.message}
+                </p>
+              )}
+              {installActive && (
+                <div className="install-progress">
+                  {installation.data.total_bytes ? (
+                    <>
+                      <progress
+                        aria-label="下载进度"
+                        max={installation.data.total_bytes}
+                        value={installation.data.downloaded_bytes ?? 0}
+                      />
+                      <span className="field-hint">
+                        {formatBytes(installation.data.downloaded_bytes ?? 0)} /{" "}
+                        {formatBytes(installation.data.total_bytes)}
+                        {` · ${Math.min(100, Math.floor((100 * (installation.data.downloaded_bytes ?? 0)) / installation.data.total_bytes))}%`}
+                        {installation.data.source ? ` · ${installation.data.source}` : ""}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="field-hint">
+                      <span className="spinner" aria-hidden="true" /> 正在处理，请稍候
+                    </span>
+                  )}
+                </div>
+              )}
+              <p className="field-hint">
+                QSign 下载会测速 GitHub 和第三方镜像并校验文件；首次启动还会下载官方 QQ 运行时，约 319 MiB。签名请求包含 QQ 号、设备标识和协议内容，使用他人服务时这些数据会到达对方机器。
+              </p>
+            </div>
+          )
         )}
       </Panel>
 
@@ -233,9 +253,8 @@ export function QSignPage() {
       <Panel
         title="可配置参数"
         actions={
-          <SukiButton
-            type="button"
-            className="btn btn-secondary btn-sm"
+          <Button
+            className="btn-secondary btn-sm"
             onClick={() => {
               config.reload();
               health.reload();
@@ -245,7 +264,7 @@ export function QSignPage() {
           >
             <RefreshCw size={14} aria-hidden="true" />
             重新加载
-          </SukiButton>
+          </Button>
         }
       >
         {config.loading && !config.data ? (
@@ -269,9 +288,9 @@ export function QSignPage() {
                 tone="danger"
                 title="配置已被其他操作修改"
                 action={
-                  <SukiButton type="button" className="btn btn-secondary btn-sm" onClick={config.reload}>
+                  <Button className="btn-secondary btn-sm" onClick={config.reload}>
                     重新加载
-                  </SukiButton>
+                  </Button>
                 }
               >
                 重新加载后再保存，避免覆盖别人的修改。
@@ -295,7 +314,7 @@ export function QSignPage() {
             <div className="form-grid">
               <label className="field">
                 <span className="field-label">worker 数量上限</span>
-                <SukiInput
+                <Input
                   value={workersText}
                   inputMode="numeric"
                   onChange={(event) => {
@@ -307,7 +326,7 @@ export function QSignPage() {
               </label>
               <label className="field">
                 <span className="field-label">空闲回收时间（秒）</span>
-                <SukiInput
+                <Input
                   value={idleText}
                   inputMode="numeric"
                   onChange={(event) => {
@@ -320,18 +339,13 @@ export function QSignPage() {
             </div>
 
             <div className="inline-actions">
-              <SukiButton type="button" className="btn btn-secondary" onClick={() => void runValidate()} disabled={busy}>
+              <Button className="btn-secondary" onClick={() => void runValidate()} disabled={busy}>
                 校验
-              </SukiButton>
-              <SukiButton
-                type="button"
-                className="btn btn-primary"
-                onClick={() => void requestSave()}
-                disabled={busy || !dirty}
-              >
+              </Button>
+              <Button className="btn-primary" onClick={() => void requestSave()} disabled={busy || !dirty}>
                 <Save size={14} aria-hidden="true" />
                 保存配置
-              </SukiButton>
+              </Button>
               {dirty && <span className="faint">有未保存的修改</span>}
             </div>
           </div>
