@@ -1,7 +1,5 @@
 #include "management_listener.hpp"
 #include "options.hpp"
-#include "deepsuki/qqnt/logging/console_logger.hpp"
-#include "deepsuki/qqnt/logging/event_log.hpp"
 #include "deepsuki/qqnt/management/config.hpp"
 #include "deepsuki/qqnt/net/http_ws_util.hpp"
 
@@ -12,6 +10,8 @@
 #include <iterator>
 #include <stdexcept>
 #include "deepsuki/qqnt/version.hpp"
+#include "deepsuki/qqnt/logging/console_logger.hpp"
+#include "deepsuki/qqnt/logging/event_log.hpp"
 
 namespace deepsuki::qqnt::cli::onebot {
 

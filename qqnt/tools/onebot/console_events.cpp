@@ -2,15 +2,15 @@
 #include "qr_output.hpp"
 #include "options.hpp"
 #include "process_stop.hpp"
-#include "deepsuki/qqnt/logging/console_logger.hpp"
-#include "deepsuki/qqnt/logging/event_log.hpp"
 #include "deepsuki/qqnt/onebot11/cq_codec.hpp"
-#include "deepsuki/qqnt/util/qr_code.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <optional>
 #include <utility>
+#include "deepsuki/qqnt/logging/console_logger.hpp"
+#include "deepsuki/qqnt/logging/event_log.hpp"
+#include "deepsuki/qqnt/util/qr_code.hpp"
 
 namespace deepsuki::qqnt::cli::onebot {
 

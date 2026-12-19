@@ -1,10 +1,15 @@
-#include "qr_encoding.hpp"
+#ifdef DEEPSUKI_QQNT_MODULES
+module deepsuki.qqnt.util.qr_code;
+import std;
+#else
+#include "deepsuki/qqnt/util/qr_code.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <limits>
 #include <utility>
+#endif
 
 namespace deepsuki::qqnt::util::qr_detail {
 namespace {

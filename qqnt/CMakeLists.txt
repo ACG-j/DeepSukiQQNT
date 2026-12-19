@@ -96,6 +96,7 @@ add_library(deepsuki_qqnt STATIC
     src/protocol/rich_media_requests.cpp
     src/protocol/rich_media_responses.cpp
     src/management/config.cpp
+    src/logging/event_log.cpp
     src/logging/console_logger.cpp
     src/runtime/bot_client.cpp
     src/runtime/client_events.cpp
@@ -147,6 +148,12 @@ if(DEEPSUKI_QQNT_MODULES)
     target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
         BASE_DIRS src include
         FILES src/qqnt.cppm
+              include/deepsuki/qqnt/device_identity.cppm
+              include/deepsuki/qqnt/platform/profile.cppm
+              include/deepsuki/qqnt/logging/event_log.cppm
+              include/deepsuki/qqnt/logging/console_logger.cppm
+              include/deepsuki/qqnt/util/qr_code.cppm
+              src/util/saturating_u32.cppm
               include/deepsuki/qqnt/codec/mini_proto.cppm
               include/deepsuki/qqnt/codec/tlv.cppm
               include/deepsuki/qqnt/codec/wire.cppm)

@@ -1,5 +1,3 @@
-#include "deepsuki/qqnt/util/qr_code.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 #include <zlib.h>
 
@@ -11,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "deepsuki/qqnt/util/qr_code.hpp"
 
 namespace {
 

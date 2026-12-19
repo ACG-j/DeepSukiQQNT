@@ -70,6 +70,10 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 按需导入 `deepsuki.qqnt.codec.wire`、`deepsuki.qqnt.codec.mini_proto` 或 `deepsuki.qqnt.codec.tlv`，不通过根模块转发。`tlv` 只在实现单元导入 `wire`。声明只在 [codec 的 `.cppm` 接口](../qqnt/include/deepsuki/qqnt/codec/)，实现只在[对应的 `.cpp`](../qqnt/src/codec/)。旧翻译单元使用同名 `.hpp` 过渡：mcpp 和 CMake 模块构建时它只导入模块，非模块 CMake 构建时引入同一份声明。混合迁移期间先写所有传统头，再导入模块（包括这种过渡头），避免 GCC 在 `import std` 后重新声明标准库类型。
 
+基础设施也按职责导入：`deepsuki.qqnt.device_identity`、`deepsuki.qqnt.platform.profile`、`deepsuki.qqnt.logging.event_log`、`deepsuki.qqnt.logging.console_logger`、`deepsuki.qqnt.util.qr_code` 和 `deepsuki.qqnt.util.saturating_u32`。控制台不重导出事件日志；使用 `snapshot()` 的消费者需先包含 `<nlohmann/json.hpp>`。二维码的编码、布阵与渲染细节不导出。
+
+部分接口被传统头传递使用。它们在全局模块片段放置所需的库头，相应 `.hpp` 在导入前先包含这些头，避免混合构建时 GCC 重复声明标准库类型。实现单元用 `import std;`，平台宏和第三方 C 头留在全局模块片段。新模块消费者直接 `import`，不要再叠加同名兼容头。见 [独立消费者测试](../qqnt/tests/test_modules.cpp)。
+
 准备好 mcpp 本机工具链后，可在仓库根目录运行：
 
 ```sh

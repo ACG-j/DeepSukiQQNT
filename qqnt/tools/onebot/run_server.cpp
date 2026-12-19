@@ -5,9 +5,9 @@
 #include "console_events.hpp"
 #include "process_stop.hpp"
 #include "server_lifecycle.hpp"
-#include "deepsuki/qqnt/logging/event_log.hpp"
 
 #include <trantor/net/EventLoopThread.h>
+#include "deepsuki/qqnt/logging/event_log.hpp"
 
 namespace deepsuki::qqnt::cli::onebot {
 

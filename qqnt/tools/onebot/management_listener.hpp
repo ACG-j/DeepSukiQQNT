@@ -2,12 +2,12 @@
 
 #include <expected>
 #include <memory>
+#include "deepsuki/qqnt/logging/event_log.hpp"
 
 namespace trantor { class EventLoop; }
 namespace deepsuki::qqnt {
 namespace session { class BotSession; }
 namespace runtime { class BotClient; }
-namespace logging { class EventLog; }
 namespace onebot11 { class OneBot11Server; }
 }
 

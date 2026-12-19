@@ -1,11 +1,15 @@
+#ifdef DEEPSUKI_QQNT_MODULES
+module;
+#else
 #include "deepsuki/qqnt/logging/console_logger.hpp"
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <ctime>
 #include <iostream>
 #include <sstream>
+#endif
+#include <ctime>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -18,6 +22,12 @@
 #include <windows.h>
 #else
 #include <unistd.h>
+#endif
+
+#ifdef DEEPSUKI_QQNT_MODULES
+module deepsuki.qqnt.logging.console_logger;
+import std;
+import deepsuki.qqnt.logging.event_log;
 #endif
 
 namespace deepsuki::qqnt::logging {

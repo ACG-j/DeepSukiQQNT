@@ -6,7 +6,6 @@
 #include "deepsuki/qqnt/native/qqnt_api.h"
 #include "deepsuki/qqnt/protocol/group_operations.hpp"
 #include "deepsuki/qqnt/protocol/system_services.hpp"
-#include "deepsuki/qqnt/util/qr_code.hpp"
 #include "deepsuki/qqnt/wtlogin/nt_login.hpp"
 
 #include <nlohmann/json.hpp>
@@ -23,6 +22,7 @@
 #include <vector>
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
+#include "deepsuki/qqnt/util/qr_code.hpp"
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

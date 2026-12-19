@@ -32,7 +32,7 @@ ctest --test-dir build/cxx26 --output-on-failure --no-tests=error -E '^qsign_aut
 
 ## 首个实际应用：保留原有的整数饱和语义
 
-[媒体文件大小](https://github.com/xiaojiang233/DeepSukiQQNT/blob/e5079c2d795ae120e0748dede9fe161a6342ba71/qqnt/src/protocol/rich_media.cpp#L111-L113) 和 [分页页号](https://github.com/xiaojiang233/DeepSukiQQNT/blob/e5079c2d795ae120e0748dede9fe161a6342ba71/qqnt/src/onebot11/server.cpp#L1737) 以前都先截到无符号 32 位最大值再转换。现在共用 [saturatingU32](../qqnt/src/util/saturating_u32.hpp)，按标准库特性宏而非编译器版本选择：
+[媒体文件大小](https://github.com/xiaojiang233/DeepSukiQQNT/blob/e5079c2d795ae120e0748dede9fe161a6342ba71/qqnt/src/protocol/rich_media.cpp#L111-L113) 和 [分页页号](https://github.com/xiaojiang233/DeepSukiQQNT/blob/e5079c2d795ae120e0748dede9fe161a6342ba71/qqnt/src/onebot11/server.cpp#L1737) 以前都先截到无符号 32 位最大值再转换。现在共用 [saturatingU32](../qqnt/src/util/saturating_u32.cppm)，按标准库特性宏而非编译器版本选择：
 
 | `__cpp_lib_saturation_arithmetic` | 实现 |
 | --- | --- |

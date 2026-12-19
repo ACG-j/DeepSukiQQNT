@@ -1,11 +1,10 @@
 #pragma once
 
-#include "deepsuki/qqnt/util/qr_code.hpp"
-
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
+#include "deepsuki/qqnt/util/qr_code.hpp"
 
 namespace deepsuki::qqnt::cli::onebot {
 

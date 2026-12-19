@@ -1,9 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/logging/console_logger.hpp"
+#include <nlohmann/json.hpp>
 
 #include <sstream>
 #include <string>
+#include "deepsuki/qqnt/logging/event_log.hpp"
+#include "deepsuki/qqnt/logging/console_logger.hpp"
 
 using namespace deepsuki::qqnt::logging;
 
