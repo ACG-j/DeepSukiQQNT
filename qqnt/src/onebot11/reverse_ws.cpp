@@ -1,6 +1,7 @@
 #include "reverse_ws.hpp"
 
 #include "ws_actions.hpp"
+#include "deepsuki/qqnt/net/http.hpp"
 #include "deepsuki/qqnt/onebot11/server.hpp"
 
 #include <openssl/rand.h>

@@ -24,6 +24,8 @@
 - [x] [mcpp PR 检查](../.github/workflows/mcpp.yml) 覆盖清单、构建脚本和模块变更。[Linux x86-64 干净环境实测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50319476515)：Release 构建成功，probe / config / management 分别 7 / 2 / 9 通过，Catch2 108 通过、1 外部服务跳过，模块探针 11 → 21 → 22。
 - [x] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
   - [六库评估](mcpp.md#mcpp-原生依赖评估)：mcpp 默认清单接管 JSON 及测试专用 Catch2，其余四库保留显式供应。Linux x86-64/glibc 在 `6dde28f` 副本从空 `target/` 离线构建，Catch2 123 通过、1 外部服务跳过，Python 19 通过，模块探针 11 → 21 → 22。[干净 Debian CI](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50338853369) 未预装系统 JSON 和 Catch2，在线解析并编译 3.12.0 / 3.15.2，结果相同。此项验收限 Linux x86-64/glibc，不含额外的 bubblewrap 隔离。
+- [ ] 验收真实业务模块的 mcppls 诊断和跳转，不能用上面的独立探针代替。Linux x86-64 运行 `mcppls check --root . qqnt/src/net/async_http.cpp` 识别到 mcpp tier 1，但将 `http.cppm` 和实现 `http.cpp` 同时报为提供者，clangd 报 `pp_cond_span_module_decl`，不接受条件编译内的模块声明；旧 `qqnt/src/codec/tlv.cpp` 同样复现。后续隔离验证无条件模块声明和 C++23 同源方案，不屏蔽诊断。
+  - 隔离对照：从 `ae80fab` 导出副本，仅展开 `DEEPSUKI_QQNT_MODULES` 的 89 个条件分支为模块路径，mcpp 严格离线 Release 构建通过。`mcppls check` 对 `tlv.cpp` 和 `async_http.cpp` 返回 0；stdio 从 TLV 跳到 `wire.cppm` 的 `Reader`，悬停、补全、错误诊断及撤销清除通过。但 `test_modules.cpp` 检查仍非零，副本未保留 C++23 分支，不能直接替换生产源码。
 - [ ] 隔离 mcpp 的两个 CLI 辅助实现。实测 `--strict` 拒绝 `[targets.*].sources` 和 `[targets.*.build].sources`；当前使用包级源文件。Linux `nm -C` 在两个 mcpp 产物均能看到两组 `cli::` 符号，CMake 已分别链接。后续比较工作区分包与目标级源码支持，保留现有运行和测试命令。
 - [ ] 在其他目标复核 mcpp 依赖的 ABI 和头文件来源，分别记录交叉编译和原生测试，特别检查 Windows 静态依赖与 CRT。
 - [x] `version.hpp` 的 `kFrameworkVersion` 是版本来源，`mcpp.toml` 仅保留受检副本。PR 和发布入口共用 `check_version()`。`python3 scripts/test_release_version.py` 5 项通过；本地模拟 `v0.3.0` 通过，`v0.2.76` 和清单不符均在构建前拒绝，未发布。
@@ -46,7 +48,9 @@
   - 原实现配 `a4db3bf` 测试与迁移后两套 CMake 均通过基础行为 12 例、380 断言。C++23 合成差分（二维码输入长度 0–600、2048 组消息与联系人数据）19,078,519 字节一致。Linux x86-64 mcpp C++26 Catch2 194 通过、Python 22 通过、模块探针 11 → 21 → 22；CMake C++26 模块及 C++23 非模块各 CTest 198 通过，均跳过外部签名 1 项。197 项注册一致（2 隐藏仅列出），359 个文件无依赖违规。
 - [x] `crypto.hash`、`crypto.tea`、`crypto.secp192k1` 与 `codec.sso`、`codec.service_frame` 独立导入，OpenSSL、zlib 留在实现边界。相对 `e643b39` 五组命名空间内声明和实现逐字一致，未改算法、帧格式和错误返回。
   - 迁移前后 `[codec],[crypto]` 均 28 例、1249 断言通过，覆盖现有参考向量、P12/P13、SSO 字段与压缩边界。Linux x86-64 mcpp C++26 Catch2 194 通过、Python 22 通过、模块探针 11 → 21 → 22；CMake C++26 模块和 C++23 非模块各 CTest 198 通过，均跳过外部签名 1 项。197 项注册一致（2 隐藏仅列出），364 个文件无依赖违规。
-- [ ] 迁移 DNS、HTTP、WebSocket 和资源加载，第三方库与平台宏限定在边界，回归超时、取消、断连和退出。
+- [x] 迁移 [7 个网络模块](mcpp.md#验证命名模块)。`http_ws_util.cpp`（460 行）拆为 `http`、`http_server`、`websocket`，原 15 个函数逐字保留。`http_response_reader`、`async_http`、`backup_dns`、`resource_loader` 实现主体未改。调用方拥有事件循环，请求完成后撤销计时器并释放回调。网络层最长 230 行。
+  - `21e00d0` 在旧实现补端点、请求消费和帧长边界。迁移前后网络 17 例、1505 断言，含回环 DNS、断连、超时、事件循环退出；C++26 模块连续 10 轮通过。另以本机回环同时发出即时和静默请求，原 C++23 与新 C++26 均在 15 秒超时后确认各回调仅一次。
+  - Linux x86-64 mcpp C++26 Catch2 197 通过、Python 22 通过、模块探针 11 → 21 → 22；CMake C++26 模块、C++23 非模块、C++23 ASan/UBSan 各 CTest 201 通过，均跳过外部签名 1 项。200 项注册一致（2 隐藏仅列出），378 个文件无依赖违规。真实工程的编辑器缺口见第 1 节。
 - [ ] 迁移传输、上传、签名客户端与登录模块，保留资源上限、错误返回和异步生命周期，使用本地模拟验证。
 - [ ] 迁移领域模型与协议服务，验证消息、联系人、群组和媒体的既有输入输出。
 - [ ] 迁移会话与运行时，验证重连、队列满载、取消和销毁；明确每份可变状态的唯一拥有者。

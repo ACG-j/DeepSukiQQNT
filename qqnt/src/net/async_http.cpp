@@ -1,17 +1,25 @@
+#ifdef DEEPSUKI_QQNT_MODULES
+module;
+#else
 #include "deepsuki/qqnt/net/async_http.hpp"
+#include "deepsuki/qqnt/net/http.hpp"
 #include "http_response_reader.hpp"
-
-#include "deepsuki/qqnt/net/http_ws_util.hpp"
-
+#include <memory>
+#include <sstream>
+#include <utility>
+#endif
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/InetAddress.h>
 #include <trantor/net/Resolver.h>
 #include <trantor/net/TcpClient.h>
 #include <trantor/net/TLSPolicy.h>
 
-#include <memory>
-#include <sstream>
-#include <utility>
+#ifdef DEEPSUKI_QQNT_MODULES
+module deepsuki.qqnt.net.async_http;
+import std;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_response_reader;
+#endif
 
 namespace deepsuki::qqnt::net {
 namespace {

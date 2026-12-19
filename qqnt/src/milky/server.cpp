@@ -3,7 +3,9 @@
 
 #include "deepsuki/qqnt/milky/server.hpp"
 
-#include "deepsuki/qqnt/net/http_ws_util.hpp"
+#include "deepsuki/qqnt/net/http.hpp"
+#include "deepsuki/qqnt/net/http_server.hpp"
+#include "deepsuki/qqnt/net/websocket.hpp"
 
 #include <nlohmann/json.hpp>
 #include <trantor/net/EventLoop.h>

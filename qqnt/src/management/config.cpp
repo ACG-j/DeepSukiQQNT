@@ -1,7 +1,7 @@
 #include "deepsuki/qqnt/management/config.hpp"
 
 #include "deepsuki/qqnt/onebot11/config.hpp"
-#include "deepsuki/qqnt/net/http_ws_util.hpp"
+#include "deepsuki/qqnt/net/http.hpp"
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 

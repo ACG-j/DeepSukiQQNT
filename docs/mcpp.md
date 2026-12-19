@@ -74,6 +74,8 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 基础设施也按职责导入：`deepsuki.qqnt.device_identity`、`deepsuki.qqnt.platform.profile`、`deepsuki.qqnt.logging.event_log`、`deepsuki.qqnt.logging.console_logger`、`deepsuki.qqnt.util.qr_code` 和 `deepsuki.qqnt.util.saturating_u32`。控制台不重导出事件日志；使用 `snapshot()` 的消费者需先包含 `<nlohmann/json.hpp>`。二维码的编码、布阵与渲染细节不导出。
 
+网络组件在 `deepsuki.qqnt.net.` 下分别导入。只需要 URL、表单解析和 `AsyncHttpResponse` 时用 `http`，该接口不依赖 Trantor。服务端请求与 WebSocket 帧分别用 `http_server`、`websocket`。`async_http` 和内部的 `http_response_reader` 共用 `http` 的值类型，读取器不依赖请求生命周期。`resource_loader` 只在实现中导入 `async_http`；备用 DNS 使用内部的 `backup_dns`。旧的 `http_ws_util.hpp` 只为原有调用方保留。
+
 部分接口被传统头传递使用。它们在全局模块片段放置所需的库头，相应 `.hpp` 在导入前先包含这些头，避免混合构建时 GCC 重复声明标准库类型。实现单元用 `import std;`，平台宏和第三方 C 头留在全局模块片段。新模块消费者直接 `import`，不要再叠加同名兼容头。见 [独立消费者测试](../qqnt/tests/test_modules.cpp)。
 
 准备好 mcpp 本机工具链后，可在仓库根目录运行：

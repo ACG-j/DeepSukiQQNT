@@ -1,5 +1,5 @@
 #include "deepsuki/qqnt/onebot11/config.hpp"
-#include "deepsuki/qqnt/net/http_ws_util.hpp"
+#include "deepsuki/qqnt/net/http.hpp"
 
 #include <trantor/net/InetAddress.h>
 

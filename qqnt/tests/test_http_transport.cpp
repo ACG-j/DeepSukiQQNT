@@ -1,3 +1,4 @@
+#include "deepsuki/qqnt/net/async_http.hpp"
 #include "../src/net/http_response_reader.hpp"
 #include "../src/highway/upload_budget.hpp"
 

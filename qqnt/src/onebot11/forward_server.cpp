@@ -2,6 +2,8 @@
 
 #include "action_response.hpp"
 #include "action_router.hpp"
+#include "deepsuki/qqnt/net/http.hpp"
+#include "deepsuki/qqnt/net/http_server.hpp"
 #include "deepsuki/qqnt/onebot11/server.hpp"
 
 #include <openssl/crypto.h>

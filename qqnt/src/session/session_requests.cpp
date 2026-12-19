@@ -2,7 +2,7 @@
 
 #include "deepsuki/qqnt/highway/frame.hpp"
 #include "deepsuki/qqnt/highway/uploader.hpp"
-#include "deepsuki/qqnt/net/http_ws_util.hpp"
+#include "deepsuki/qqnt/net/http.hpp"
 #include "deepsuki/qqnt/protocol/group_operations.hpp"
 
 #include "session_secret.hpp"
