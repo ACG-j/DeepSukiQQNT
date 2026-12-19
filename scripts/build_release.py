@@ -7,7 +7,6 @@ import argparse
 import hashlib
 import os
 import platform
-import re
 import shutil
 import stat
 import struct
@@ -18,11 +17,16 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+if __package__:
+    from . import qqnt_version
+else:
+    import qqnt_version
+
 TRANTOR_TAG = "v1.5.28"
 TRANTOR_URL = f"https://github.com/an-tao/trantor/archive/refs/tags/{TRANTOR_TAG}.tar.gz"
 TRANTOR_SHA256 = "8e3e493427a1704ee0d8cacb65e61b544d4b3a7159f5a4e55517272e1fb25c8f"
 ROOT = Path(__file__).resolve().parents[1]
-VERSION_HEADER = "qqnt/include/deepsuki/qqnt/version.hpp"
+VERSION_HEADER = qqnt_version.VERSION_HEADER
 
 WINDOWS_BANNED = (
     "ssl",
@@ -78,40 +82,8 @@ def fetch_trantor() -> Path:
     return source
 
 
-def read_mcpp_version() -> str:
-    # Read the manifest's simple [package] entry without requiring Python 3.11's tomllib.
-    in_package = False
-    for line in (ROOT / "mcpp.toml").read_text(encoding="utf-8").splitlines():
-        line = line.partition("#")[0].strip()
-        if line.startswith("["):
-            in_package = line == "[package]"
-        elif in_package:
-            version = re.fullmatch(r'version\s*=\s*"([^"]+)"', line)
-            if version:
-                return version[1]
-    raise SystemExit("mcpp.toml: missing [package] version string")
-
-
 def check_version() -> str:
-    header = (ROOT / VERSION_HEADER).read_text(encoding="utf-8")
-    version = re.search(
-        r'^[ \t]*inline constexpr std::string_view kFrameworkVersion\s*=\s*"([^"\n]+)"\s*;',
-        header, re.MULTILINE,
-    )
-    if not version:
-        raise SystemExit(f"{VERSION_HEADER}: kFrameworkVersion was not found")
-    actual = version[1]
-    manifest = read_mcpp_version()
-    if manifest != actual:
-        raise SystemExit(f"mcpp.toml package.version {manifest} does not match kFrameworkVersion {actual}")
-
-    ref = os.environ.get("GITHUB_REF", "")
-    if ref.startswith("refs/tags/v") and ref != f"refs/tags/v{actual}":
-        raise SystemExit(
-            f"tag {ref.removeprefix('refs/tags/')} does not match kFrameworkVersion {actual}; "
-            f"update {VERSION_HEADER} before tagging"
-        )
-    return actual
+    return qqnt_version.check_version(ROOT)
 
 
 def cmake_configure(source: Path, build: Path, prefix: Path, toolchain: Path, triplet: str, extra: list[str]) -> None:

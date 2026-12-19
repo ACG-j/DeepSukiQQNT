@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' }}
 
 jobs:
   build:
@@ -160,6 +160,33 @@ jobs:
           python scripts/package_windows_all.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Record native build inputs and archive checksum
+        shell: bash
+        env:
+          ARTIFACT: ${{ matrix.artifact }}
+          TRIPLET: ${{ matrix.triplet }}
+        run: |
+          {
+            echo "source=$GITHUB_REPOSITORY@$GITHUB_SHA"
+            echo "ref=$GITHUB_REF"
+            echo "run=$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+            echo "triplet=$TRIPLET"
+            python -c 'from scripts.build_release import check_version, TRANTOR_TAG, TRANTOR_SHA256; print("framework=" + check_version()); print("trantor=" + TRANTOR_TAG, TRANTOR_SHA256)'
+            "$CXX" --version
+            "$CXX" -dumpmachine
+            cmake --version
+            git -C build/vcpkg rev-parse HEAD
+            ./build/vcpkg/vcpkg list
+            if [[ "$ARTIFACT" == windows-x64 ]]; then
+              node --version
+              sha256sum webui/package-lock.json
+            fi
+            (cd dist && sha256sum "qqnt_onebot-$ARTIFACT".*)
+            if [[ "$ARTIFACT" == windows-x64 ]]; then
+              (cd dist && sha256sum DeepSukiQQNT-Windows-x64.zip)
+            fi
+          } > "dist/build-$ARTIFACT.txt"
+
       - uses: actions/upload-artifact@v4
         if: matrix.artifact == 'windows-x64'
         with:
@@ -170,7 +197,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: qqnt_onebot-${{ matrix.artifact }}
-          path: dist/qqnt_onebot-${{ matrix.artifact }}.*
+          path: |
+            dist/qqnt_onebot-${{ matrix.artifact }}.*
+            dist/build-${{ matrix.artifact }}.txt
           if-no-files-found: error
 
   publish:
@@ -178,7 +207,8 @@ jobs:
       contents: write
     name: Publish GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
+    concurrency: qqnt-release-publish
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -190,9 +220,9 @@ jobs:
       - name: Checksums
         run: |
           mkdir -p release
-          find dist -type f \( -name '*.zip' -o -name '*.tar.gz' \) -exec cp -t release {} +
-          cd release
-          sha256sum -- *.zip *.tar.gz > SHA256SUMS.txt
+          find dist -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name 'build-*.txt' \) -exec cp -t release {} +
+          cd release || exit
+          sha256sum -- *.zip *.tar.gz build-*.txt > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Publish
@@ -201,12 +231,13 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME}"
           notes="$(mktemp)"
-          release_flags=()
-          if [ -f ".github/release-notes/${tag}.prerelease" ]; then
-            release_flags+=(--prerelease)
-          else
-            release_flags+=(--prerelease=false --latest)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to replace its assets" >&2
+            exit 1
           fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > stable-tags.txt
+          channel=$(python3 scripts/qqnt_version.py release-flag < stable-tags.txt)
           {
             if [ -f ".github/release-notes/${tag}.md" ]; then
               cat ".github/release-notes/${tag}.md"
@@ -223,9 +254,4 @@ jobs:
             cat release/SHA256SUMS.txt
             echo '```'
           } > "$notes"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" release/* --clobber
-            gh release edit "$tag" --notes-file "$notes" "${release_flags[@]}"
-          else
-            gh release create "$tag" release/* --verify-tag --title "DeepSuki QQNT ${tag}" --notes-file "$notes" "${release_flags[@]}"
-          fi
+          gh release create "$tag" release/* --verify-tag --title "DeepSuki QQNT ${tag}" --notes-file "$notes" "$channel"

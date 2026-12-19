@@ -7,6 +7,7 @@ on:
       - 'build.mcpp'
       - 'qqnt/**'
       - 'scripts/build_release.py'
+      - 'scripts/qqnt_version.py'
       - 'scripts/check_mcpp_modules.py'
       - 'scripts/module_probe/**'
       - 'scripts/test_mcpp_integration.py'
