@@ -27,6 +27,7 @@
 - [ ] 验收真实业务模块的 mcppls 诊断和跳转，不能用上面的独立探针代替。Linux x86-64 运行 `mcppls check --root . qqnt/src/net/async_http.cpp` 识别到 mcpp tier 1，但将 `http.cppm` 和实现 `http.cpp` 同时报为提供者，clangd 报 `pp_cond_span_module_decl`，不接受条件编译内的模块声明；旧 `qqnt/src/codec/tlv.cpp` 同样复现。后续隔离验证无条件模块声明和 C++23 同源方案，不屏蔽诊断。
   - 隔离对照：从 `ae80fab` 导出副本，仅展开 `DEEPSUKI_QQNT_MODULES` 的 89 个条件分支为模块路径，mcpp 严格离线 Release 构建通过。`mcppls check` 对 `tlv.cpp` 和 `async_http.cpp` 返回 0；stdio 从 TLV 跳到 `wire.cppm` 的 `Reader`，悬停、补全、错误诊断及撤销清除通过。但 `test_modules.cpp` 检查仍非零，副本未保留 C++23 分支，不能直接替换生产源码。
 - [ ] 隔离 mcpp 的两个 CLI 辅助实现。实测 `--strict` 拒绝 `[targets.*].sources` 和 `[targets.*.build].sources`；当前使用包级源文件。Linux `nm -C` 在两个 mcpp 产物均能看到两组 `cli::` 符号，CMake 已分别链接。后续比较工作区分包与目标级源码支持，保留现有运行和测试命令。
+- [x] Windows 控制台：MinGW x86-64 在 `39ad1d0` 的 C++26 模块路径缺少 `_fileno`、`stdout` 和 `stderr`，将 `<cstdio>` 放到 Windows 边界。交叉复查 19 个模块接口、10 个实现单元通过；C++23 同一批实现通过，日志消费者两种模式均链接为 x86-64 PE。未覆盖依赖 Trantor 的 3 个模块接口，不是完整 Windows 构建或原生运行。Linux x86-64 mcpp 197 通过、Python 22 通过、CMake 两条路径各 CTest 201 通过，各跳过外部签名 1 项。
 - [ ] 在其他目标复核 mcpp 依赖的 ABI 和头文件来源，分别记录交叉编译和原生测试，特别检查 Windows 静态依赖与 CRT。
 - [x] `version.hpp` 的 `kFrameworkVersion` 是版本来源，`mcpp.toml` 仅保留受检副本。PR 和发布入口共用 `check_version()`。`python3 scripts/test_release_version.py` 5 项通过；本地模拟 `v0.3.0` 通过，`v0.2.76` 和清单不符均在构建前拒绝，未发布。
 

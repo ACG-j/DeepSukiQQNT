@@ -4,7 +4,6 @@ module;
 #include "deepsuki/qqnt/logging/console_logger.hpp"
 
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <sstream>
@@ -18,6 +17,7 @@ module;
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#include <cstdio> // stdout/stderr macros and _fileno are not provided by import std.
 #include <io.h>
 #include <windows.h>
 #else
