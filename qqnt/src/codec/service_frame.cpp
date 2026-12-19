@@ -1,16 +1,7 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module deepsuki.qqnt.codec.service_frame;
 import std;
 import deepsuki.qqnt.crypto.tea;
 import deepsuki.qqnt.codec.wire;
-#else
-#include "deepsuki/qqnt/codec/service_frame.hpp"
-
-#include "deepsuki/qqnt/crypto/tea.hpp"
-
-#include <array>
-#include "deepsuki/qqnt/codec/wire.hpp"
-#endif
 
 namespace deepsuki::qqnt::codec {
 namespace {

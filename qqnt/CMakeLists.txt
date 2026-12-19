@@ -10,15 +10,6 @@ find_package(c-ares CONFIG REQUIRED)
 option(DEEPSUKI_QQNT_BUILD_TESTS "Build qqnt unit tests" ${DEEPSUKI_BUILD_TESTS})
 option(DEEPSUKI_QQNT_BUILD_TOOLS "Build qqnt command line tools" ON)
 
-option(DEEPSUKI_QQNT_MODULES "Build the same named modules as mcpp" OFF)
-if(DEEPSUKI_QQNT_MODULES)
-    if(NOT CMAKE_CXX_STDLIB_MODULES_JSON)
-        message(FATAL_ERROR "QQNT modules need import std support (CMake 4.5+, Ninja and standard library module metadata).")
-    endif()
-    # Scan ordinary consumers and implementation units as well as interfaces.
-    set(CMAKE_CXX_SCAN_FOR_MODULES ON)
-endif()
-
 add_library(deepsuki_qqnt STATIC
     src/device_identity.cpp
     src/crypto/hash.cpp
@@ -146,35 +137,32 @@ add_library(deepsuki_qqnt STATIC
 )
 add_library(DeepSuki::QQNT ALIAS deepsuki_qqnt)
 
-if(DEEPSUKI_QQNT_MODULES)
-    target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
-        BASE_DIRS src include
-        FILES src/qqnt.cppm
-              include/deepsuki/qqnt/net/http.cppm
-              include/deepsuki/qqnt/net/http_server.cppm
-              include/deepsuki/qqnt/net/websocket.cppm
-              src/net/http_response_reader.cppm
-              include/deepsuki/qqnt/net/async_http.cppm
-              src/net/backup_dns.cppm
-              include/deepsuki/qqnt/net/resource_loader.cppm
-              include/deepsuki/qqnt/crypto/hash.cppm
-              include/deepsuki/qqnt/crypto/tea.cppm
-              include/deepsuki/qqnt/crypto/secp192k1.cppm
-              include/deepsuki/qqnt/codec/service_frame.cppm
-              include/deepsuki/qqnt/codec/sso.cppm
-              include/deepsuki/qqnt/device_identity.cppm
-              include/deepsuki/qqnt/platform/profile.cppm
-              include/deepsuki/qqnt/logging/event_log.cppm
-              include/deepsuki/qqnt/logging/console_logger.cppm
-              include/deepsuki/qqnt/util/qr_code.cppm
-              src/util/saturating_u32.cppm
-              include/deepsuki/qqnt/codec/mini_proto.cppm
-              include/deepsuki/qqnt/codec/tlv.cppm
-              include/deepsuki/qqnt/codec/wire.cppm)
-    target_compile_definitions(deepsuki_qqnt PUBLIC DEEPSUKI_QQNT_MODULES)
-endif()
+target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
+    BASE_DIRS src include
+    FILES src/qqnt.cppm
+          include/deepsuki/qqnt/net/http.cppm
+          include/deepsuki/qqnt/net/http_server.cppm
+          include/deepsuki/qqnt/net/websocket.cppm
+          src/net/http_response_reader.cppm
+          include/deepsuki/qqnt/net/async_http.cppm
+          src/net/backup_dns.cppm
+          include/deepsuki/qqnt/net/resource_loader.cppm
+          include/deepsuki/qqnt/crypto/hash.cppm
+          include/deepsuki/qqnt/crypto/tea.cppm
+          include/deepsuki/qqnt/crypto/secp192k1.cppm
+          include/deepsuki/qqnt/codec/service_frame.cppm
+          include/deepsuki/qqnt/codec/sso.cppm
+          include/deepsuki/qqnt/device_identity.cppm
+          include/deepsuki/qqnt/platform/profile.cppm
+          include/deepsuki/qqnt/logging/event_log.cppm
+          include/deepsuki/qqnt/logging/console_logger.cppm
+          include/deepsuki/qqnt/util/qr_code.cppm
+          src/util/saturating_u32.cppm
+          include/deepsuki/qqnt/codec/mini_proto.cppm
+          include/deepsuki/qqnt/codec/tlv.cppm
+          include/deepsuki/qqnt/codec/wire.cppm)
 
-target_compile_features(deepsuki_qqnt PUBLIC cxx_std_${CMAKE_CXX_STANDARD})
+target_compile_features(deepsuki_qqnt PUBLIC cxx_std_26)
 target_include_directories(deepsuki_qqnt PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
@@ -324,10 +312,8 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
         tests/test_highway.cpp
         tests/test_qzone.cpp
         tests/test_social_ops.cpp
+        tests/test_modules.cpp
     )
-    if(DEEPSUKI_QQNT_MODULES)
-        target_sources(deepsuki_qqnt_tests PRIVATE tests/test_modules.cpp)
-    endif()
     target_link_libraries(deepsuki_qqnt_tests PRIVATE DeepSuki::QQNT Catch2::Catch2WithMain)
     target_include_directories(deepsuki_qqnt_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     deepsuki_qqnt_copy_runtime_dlls(deepsuki_qqnt_tests)

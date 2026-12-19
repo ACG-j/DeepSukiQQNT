@@ -1,8 +1,4 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#else
-#include "deepsuki/qqnt/net/http.hpp"
-#endif
 #include <algorithm>
 #include <charconv>
 #include <expected>
@@ -11,13 +7,10 @@ module;
 #include <string_view>
 #include <utility>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.net.http_response_reader;
 import deepsuki.qqnt.net.http;
 
-export
-#endif
-namespace deepsuki::qqnt::net::detail {
+export namespace deepsuki::qqnt::net::detail {
 
 // One HTTP/1.x response, no pooling or pipelining. Keep metadata separate
 // from binary payloads; limit both before appending. RFC 9112 sections 6–8.

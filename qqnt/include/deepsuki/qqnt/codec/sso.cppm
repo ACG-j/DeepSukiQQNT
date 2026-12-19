@@ -1,6 +1,4 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -8,12 +6,9 @@ module;
 #include <string_view>
 #include <vector>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.codec.sso;
 
-export
-#endif
-namespace deepsuki::qqnt::codec {
+export namespace deepsuki::qqnt::codec {
 
 // SsoSecureInfo protobuf (fields 1/2/3), carried in reserved field 24.
 struct SecInfo {

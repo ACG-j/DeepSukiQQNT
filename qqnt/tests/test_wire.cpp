@@ -6,11 +6,7 @@
 #include <string>
 #include <vector>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 import deepsuki.qqnt.codec.wire;
-#else
-#include "deepsuki/qqnt/codec/wire.hpp"
-#endif
 
 using namespace deepsuki::qqnt::codec;
 

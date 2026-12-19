@@ -1,4 +1,3 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
 #define OPENSSL_SUPPRESS_DEPRECATED
 #include <openssl/bn.h>
@@ -8,18 +7,6 @@ module;
 module deepsuki.qqnt.crypto.secp192k1;
 import std;
 import deepsuki.qqnt.crypto.hash;
-#else
-#include "deepsuki/qqnt/crypto/secp192k1.hpp"
-
-#include "deepsuki/qqnt/crypto/hash.hpp"
-
-#define OPENSSL_SUPPRESS_DEPRECATED
-#include <openssl/bn.h>
-#include <openssl/ec.h>
-#include <openssl/obj_mac.h>
-
-#include <memory>
-#endif
 
 namespace deepsuki::qqnt::crypto {
 namespace {

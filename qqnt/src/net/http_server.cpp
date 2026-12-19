@@ -1,17 +1,9 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#else
-#include "deepsuki/qqnt/net/http_server.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
-#include <charconv>
-#endif
 #include <trantor/net/TcpConnection.h>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 module deepsuki.qqnt.net.http_server;
 import std;
 import deepsuki.qqnt.net.http;
-#endif
 
 namespace deepsuki::qqnt::net {
 namespace {

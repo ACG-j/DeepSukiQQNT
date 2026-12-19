@@ -1,16 +1,7 @@
-#ifndef DEEPSUKI_QQNT_MODULES
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <vector>
-#else
 export module deepsuki.qqnt.codec.tlv;
 import std;
 
-export
-#endif
-namespace deepsuki::qqnt::codec {
+export namespace deepsuki::qqnt::codec {
 
 enum class TlvError { Truncated, TooManyEntries, TooLarge };
 

@@ -20,27 +20,24 @@ concurrency:
 
 jobs:
   linux:
-    name: ${{ matrix.cxx }} C++${{ matrix.standard }}${{ matrix.modules && ' modules' || '' }}
-    runs-on: ubuntu-24.04
-    container: ${{ matrix.image || 'debian:trixie-slim' }}
-    timeout-minutes: 35
+    name: g++ C++26 modules (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    container: debian:sid-slim
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {cc: gcc-14, cxx: g++-14, standard: 23}
-          - {cc: gcc-14, cxx: g++-14, standard: 26}
-          - {cc: clang-19, cxx: clang++-19, standard: 26}
-          - {cc: gcc, cxx: g++, standard: 26, modules: true, image: 'debian:sid-slim'}
+          - {arch: x64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
     steps:
       - name: Install dependencies
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates cmake ninja-build \
-            git build-essential ${{ matrix.modules && 'python3-venv' || 'clang-19' }} python3 libssl-dev zlib1g-dev nlohmann-json3-dev \
+            git build-essential python3-venv python3 libssl-dev zlib1g-dev nlohmann-json3-dev \
             libc-ares-dev libcatch2-dev
       - name: Install CMake with import std support
-        if: matrix.modules
         run: |
           python3 -m venv "$RUNNER_TEMP/cmake"
           "$RUNNER_TEMP/cmake/bin/pip" install --only-binary=:all: cmake
@@ -61,19 +58,17 @@ jobs:
           cmake --install build/trantor-ci
       - name: Configure, build and test QQNT
         env:
-          CC: ${{ matrix.cc }}
-          CXX: ${{ matrix.cxx }}
-          DIALECT: ${{ matrix.standard }}
-          MODULES: ${{ matrix.modules && 'ON' || 'OFF' }}
+          CC: gcc
+          CXX: g++
         run: |
           "$CXX" --version
           cmake -S . -B build/qqnt-ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_STANDARD="$DIALECT" -DDEEPSUKI_QQNT_MODULES="$MODULES" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DDEEPSUKI_QQNT_BUILD_TESTS=ON -DDEEPSUKI_QQNT_BUILD_TOOLS=ON
           python3 - <<'PY'
-          import json, os, pathlib, shlex
+          import json, pathlib, shlex
           db = json.loads(pathlib.Path("build/qqnt-ci/compile_commands.json").read_text())
-          expected = "-std=c++" + os.environ["DIALECT"]
+          expected = "-std=c++26"
           entries = [row for row in db if row["file"].endswith((".cpp", ".cppm"))]
           if not entries:
               raise SystemExit("Empty C++ compilation database")
@@ -86,30 +81,73 @@ jobs:
           cmake --build build/qqnt-ci -j2
           ctest --test-dir build/qqnt-ci --no-tests=error --output-on-failure --timeout 90 -E '^qsign_auth$'
 
-  windows-smoke:
-    name: MSVC latest (header smoke only)
+  windows:
+    name: MinGW g++ C++26 modules (Windows x64)
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: ilammy/msvc-dev-cmd@v1
-      - name: Check the portable conversion and baseline headers
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-c-ares
+            mingw-w64-ucrt-x86_64-nlohmann-json
+            mingw-w64-ucrt-x86_64-catch
+      - name: Build and test with the UCRT64 dependency set
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $prefix = msys2 -c 'cygpath -m /ucrt64'
+          $env:PATH = "$prefix/bin;$env:PATH"
+          $env:CC = 'gcc'
+          $env:CXX = 'g++'
+          g++ --version
+          python -m pip install --upgrade cmake
+          python -c 'from scripts.build_release import fetch_trantor; fetch_trantor()'
+          cmake -S build/trantor-1.5.28 -B build/trantor-ci -G Ninja `
+            "-DCMAKE_PREFIX_PATH=$prefix" "-DCMAKE_INSTALL_PREFIX=$prefix" `
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF
+          cmake --build build/trantor-ci -j3
+          cmake --install build/trantor-ci
+          cmake -S . -B build/qqnt-ci -G Ninja "-DCMAKE_PREFIX_PATH=$prefix" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/qqnt-ci -j3
+          ctest --test-dir build/qqnt-ci --no-tests=error --output-on-failure --timeout 90 -E '^qsign_auth$'
+
+  msvc-probe:
+    name: Check MSVC STL capabilities
+    runs-on: windows-latest
+    steps:
+      - uses: ilammy/msvc-dev-cmd@v1
+      - shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           @'
-          #include "qqnt/src/util/saturating_u32.hpp"
-          #include <expected>
-          #include <span>
-          using deepsuki::qqnt::detail::saturatingU32;
-          static_assert(saturatingU32(0) == 0);
-          static_assert(saturatingU32(0x100000000ULL) == 0xffffffffU);
+          #include <version>
+          import std;
+          template<class S> constexpr bool has_at = requires(S s) { s.at(0); };
           int main() {
               std::expected<std::span<const int>, int> result;
+              std::cout << "MSVC " << _MSC_FULL_VER << " STL " << _MSVC_STL_UPDATE
+                        << " span=" << __cpp_lib_span << " has_at=" << has_at<std::span<int>>
+                        << " to_chars=" << __cpp_lib_to_chars << " saturation="
+          #ifdef __cpp_lib_saturation_arithmetic
+                        << __cpp_lib_saturation_arithmetic
+          #else
+                        << "absent"
+          #endif
+                        << '\n';
               return result->empty() ? 0 : 1;
           }
           '@ | Set-Content -Encoding ascii smoke.cpp
-          cl /nologo /EHsc /std:c++latest /Zc:__cplusplus smoke.cpp
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cl /EHsc /std:c++latest /Zc:__cplusplus /c "$env:VCToolsInstallDir\modules\std.ixx"
+          cl /EHsc /std:c++latest /Zc:__cplusplus /reference std=std.ifc smoke.cpp std.obj
           .\smoke.exe

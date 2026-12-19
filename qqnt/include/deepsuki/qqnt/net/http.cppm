@@ -1,6 +1,4 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -8,12 +6,9 @@ module;
 #include <string_view>
 #include <unordered_map>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.net.http;
 
-export
-#endif
-namespace deepsuki::qqnt::net {
+export namespace deepsuki::qqnt::net {
 
 struct AsyncHttpResponse {
     int status{0};

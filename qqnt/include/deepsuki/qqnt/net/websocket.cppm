@@ -1,6 +1,4 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <trantor/net/TcpConnection.h>
 #include <cstdint>
 #include <functional>
@@ -9,12 +7,9 @@ module;
 #include <string_view>
 #include <vector>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.net.websocket;
 
-export
-#endif
-namespace deepsuki::qqnt::net {
+export namespace deepsuki::qqnt::net {
 
 [[nodiscard]] std::string computeWsAcceptKey(std::string_view clientKey);
 [[nodiscard]] std::vector<uint8_t> encodeWsFrame(

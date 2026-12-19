@@ -1,18 +1,8 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
 #include <openssl/rand.h>
 
 module deepsuki.qqnt.crypto.tea;
 import std;
-#else
-#include "deepsuki/qqnt/crypto/tea.hpp"
-
-#include <openssl/rand.h>
-
-#include <algorithm>
-#include <cstring>
-#include <stdexcept>
-#endif
 
 namespace deepsuki::qqnt::crypto {
 namespace {

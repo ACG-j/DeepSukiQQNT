@@ -1,6 +1,4 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -9,12 +7,9 @@ module;
 #include <string_view>
 #include <vector>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.codec.service_frame;
 
-export
-#endif
-namespace deepsuki::qqnt::codec {
+export namespace deepsuki::qqnt::codec {
 
 enum class ServiceProtocol : std::int32_t { Protocol12 = 12, Protocol13 = 13 };
 enum class EncryptType : std::uint8_t { None = 0, D2Key = 1, Empty = 2 };

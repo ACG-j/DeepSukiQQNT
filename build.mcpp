@@ -50,7 +50,6 @@ int main() {
     const bool windows = os == "windows";
     const bool native = std::string_view(mcpp::host()) == mcpp::target();
 
-    mcpp::define("DEEPSUKI_QQNT_MODULES");
     mcpp::rerun_if_env_changed("DEEPSUKI_MCPP_PREFIX");
     const auto* prefixes = std::getenv("DEEPSUKI_MCPP_PREFIX");
     std::vector<std::filesystem::path> library_dirs;
@@ -66,12 +65,9 @@ int main() {
     }
 
     mcpp::link_lib("trantor");
-    mcpp::link_lib(windows && abi == "msvc" ? "libssl" : "ssl");
-    mcpp::link_lib(windows && abi == "msvc" ? "libcrypto" : "crypto");
-    if (windows && abi == "msvc") {
-        link_windows_archive(library_dirs, {"cares_static.lib", "cares.lib"}, "cares");
-        link_windows_archive(library_dirs, {"zlibstatic.lib", "zlib.lib"}, "zlib");
-    } else if (windows) {
+    mcpp::link_lib("ssl");
+    mcpp::link_lib("crypto");
+    if (windows) {
         link_windows_archive(library_dirs, {"libcares_static.a", "libcares.a"}, "cares");
         link_windows_archive(library_dirs, {"libzs.a", "libz.a"}, "z");
     } else {
@@ -84,7 +80,6 @@ int main() {
         for (const auto* define : {"NOMINMAX", "WIN32_LEAN_AND_MEAN", "_WIN32_WINNT=0x0A00", "CARES_STATICLIB"}) {
             mcpp::define(define);
         }
-        if (abi == "msvc") mcpp::cxxflag("/utf-8");
         for (const auto* library : {"ws2_32", "iphlpapi", "rpcrt4", "crypt32", "secur32", "bcrypt", "advapi32"}) {
             mcpp::link_lib(library);
         }

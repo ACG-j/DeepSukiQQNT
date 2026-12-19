@@ -1,13 +1,8 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
 #include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.logging.event_log;
 import std;
-#else
-#include "deepsuki/qqnt/logging/event_log.hpp"
-#include <chrono>
-#endif
 
 namespace deepsuki::qqnt::logging {
 

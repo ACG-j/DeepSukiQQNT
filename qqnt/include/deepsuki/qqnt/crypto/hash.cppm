@@ -1,14 +1,7 @@
-#ifndef DEEPSUKI_QQNT_MODULES
-#include <array>
-#include <cstdint>
-#include <span>
-#else
 export module deepsuki.qqnt.crypto.hash;
 import std;
 
-export
-#endif
-namespace deepsuki::qqnt::crypto {
+export namespace deepsuki::qqnt::crypto {
 
 std::array<std::uint8_t, 16> md5(std::span<const std::uint8_t> data);
 std::array<std::uint8_t, 20> sha1(std::span<const std::uint8_t> data);

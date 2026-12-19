@@ -5,11 +5,7 @@
 #include <span>
 #include <vector>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 import deepsuki.qqnt.codec.tlv;
-#else
-#include "deepsuki/qqnt/codec/tlv.hpp"
-#endif
 
 using namespace deepsuki::qqnt::codec;
 

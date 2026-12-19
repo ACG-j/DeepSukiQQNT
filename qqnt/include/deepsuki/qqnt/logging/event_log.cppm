@@ -1,18 +1,13 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <nlohmann/json.hpp>
 #include <cstdint>
 #include <deque>
 #include <mutex>
 #include <string_view>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.logging.event_log;
 
-export
-#endif
-namespace deepsuki::qqnt::logging {
+export namespace deepsuki::qqnt::logging {
 
 // In-memory, bounded event history. Callers must supply sanitized messages.
 class EventLog {

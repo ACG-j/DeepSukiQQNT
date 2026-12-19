@@ -4,11 +4,7 @@
 #include <cstdint>
 #include <vector>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 import deepsuki.qqnt.codec.mini_proto;
-#else
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#endif
 
 using namespace deepsuki::qqnt::codec;
 

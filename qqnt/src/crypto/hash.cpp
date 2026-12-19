@@ -1,4 +1,3 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
 // Include before OpenSSL can pull in stdlib.h under C linkage.
 #include <cstdlib>
@@ -6,14 +5,6 @@ module;
 
 module deepsuki.qqnt.crypto.hash;
 import std;
-#else
-#include "deepsuki/qqnt/crypto/hash.hpp"
-
-#include <openssl/evp.h>
-
-#include <cstring>
-#include <vector>
-#endif
 
 namespace deepsuki::qqnt::crypto {
 namespace {

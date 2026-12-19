@@ -1,12 +1,5 @@
-#ifdef DEEPSUKI_QQNT_MODULES
-module;
-#include <version> // Feature-test macros are not exported by import std.
-
 module deepsuki.qqnt.codec.mini_proto;
 import std;
-#else
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#endif
 
 namespace deepsuki::qqnt::codec {
 
@@ -109,13 +102,8 @@ bool ProtoReader::readVarint(std::uint64_t& value) {
     auto cursor = pos_;
     std::uint64_t decoded = 0;
     for (unsigned shift = 0; shift <= 63 && cursor < data_.size(); shift += 7) {
-#if defined(__cpp_lib_span) && __cpp_lib_span >= 202311L
-        // Keep the loop's length check in both dialects; malformed input
-        // returns false, never an exception. at() reinforces the invariant.
+        // Truncation returns false rather than throwing from at().
         const auto byte = data_.at(cursor++);
-#else
-        const auto byte = data_[cursor++];
-#endif
         // The tenth octet has room for only one value bit and no continuation.
         if (shift == 63 && byte > 1) return reject();
         decoded |= static_cast<std::uint64_t>(byte & 0x7F) << shift;
