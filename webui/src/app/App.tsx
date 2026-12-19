@@ -1,23 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import qqntIcon from "../assets/qqnt-icon.png";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/endpoints";
-import { describeError, onUnauthorized, setCsrfToken } from "../api/client";
+import { onUnauthorized, setCsrfToken } from "../api/client";
 import type { ConversationTarget } from "../api/types";
+import { SakuraPetals } from "../components/SakuraPetals";
 import { ToastProvider } from "../components/Toast";
-import { SukiInput } from "../components/SukiControls";
-import { SukiGlassProvider, SukiButton } from "../components/SukiGlass";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePreference } from "../hooks/usePreference";
+import { AuthScreen } from "./AuthScreen";
+import { CommandPalette } from "./CommandPalette";
 import { pageVisibleOffline, parseHash, type PageId } from "./nav";
 import { StatusProvider, useStatus } from "./StatusContext";
 import { Topbar, WorkspaceNavigation } from "./WorkspaceChrome";
-import { OverviewPage } from "../pages/OverviewPage";
+import { OverviewPage } from "../pages/overview/OverviewPage";
 import { LoginPage } from "../pages/LoginPage";
-import { MessagesPage } from "../pages/MessagesPage";
+import { MessagesPage } from "../pages/messages/MessagesPage";
 import { ContactsPage } from "../pages/ContactsPage";
-import { NetworkPage } from "../pages/NetworkPage";
+import { NetworkPage } from "../pages/network/NetworkPage";
 import { QSignPage } from "../pages/QSignPage";
-import { QZonePage } from "../pages/QZonePage";
+import { QZonePage } from "../pages/qzone/QZonePage";
 import { LogsPage } from "../pages/LogsPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { AboutPage } from "../pages/AboutPage";
@@ -51,66 +51,6 @@ function useAppearance() {
   return { theme, setTheme, motion, setMotion };
 }
 
-function AuthScreen({ onAuthenticated }: { onAuthenticated: () => void }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api.login(password);
-      setCsrfToken(result.csrf);
-      setPassword("");
-      onAuthenticated();
-    } catch (caught) {
-      setError(describeError(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <main className="auth">
-      <section className="auth-card glass" data-glass-skip="">
-        <div className="brand-mark" aria-hidden="true">
-          <img src={qqntIcon} alt="" />
-        </div>
-        <div>
-          <h1>DeepSuki QQNT 控制台</h1>
-          <p>使用管理员密码登录（单管理员）。密码只保存在 WebUI 服务的运行环境里。</p>
-        </div>
-        <form className="stack" onSubmit={submit}>
-          <label className="field">
-            <span className="field-label">管理员密码</span>
-            <SukiInput
-              type="password"
-              name="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="请输入管理员密码"
-            />
-          </label>
-          {error && (
-            <p className="field-error" role="alert">
-              {error}
-            </p>
-          )}
-          <SukiButton type="submit" className="btn btn-primary btn-block" disabled={busy || !password}>
-            {busy && <span className="spinner" aria-hidden="true" />}
-            进入控制台
-          </SukiButton>
-        </form>
-        <p className="auth-foot">单管理员 · 默认只监听本机回环</p>
-      </section>
-    </main>
-  );
-}
-
 function Shell({
   theme,
   onToggleTheme,
@@ -128,8 +68,9 @@ function Shell({
   const online = status?.qq === "online";
   const [page, navigate] = useHashPage();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [pendingConversation, setPendingConversation] = useState<ConversationTarget | null>(null);
-  const compact = useMediaQuery("(max-width: 760px)");
+  const compact = useMediaQuery("(max-width: 900px)");
 
   const pageRef = useRef<HTMLElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -142,11 +83,21 @@ function Shell({
     if (status && !online && !pageVisibleOffline(page)) navigate("login");
   }, [status, online, page, navigate]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const go = useCallback(
     (next: PageId) => {
       navigate(next);
       setMenuOpen(false);
-      // Route content replaces the control that opened it on narrow screens.
       if (compact) requestAnimationFrame(() => pageRef.current?.focus({ preventScroll: true }));
     },
     [compact, navigate],
@@ -162,6 +113,12 @@ function Shell({
 
   const clearPendingConversation = useCallback(() => setPendingConversation(null), []);
 
+  const activePage = !online && !pageVisibleOffline(page) ? "login" : page;
+
+  useEffect(() => {
+    if (pageRef.current) pageRef.current.scrollTop = 0;
+  }, [activePage]);
+
   const content = useMemo(() => {
     switch (page) {
       case "overview":
@@ -169,13 +126,11 @@ function Shell({
       case "login":
         return <LoginPage onOpenQSign={() => go("qsign")} />;
       case "messages":
-        return (
-          <MessagesPage pending={pendingConversation} onPendingConsumed={clearPendingConversation} />
-        );
+        return <MessagesPage pending={pendingConversation} onPendingConsumed={clearPendingConversation} />;
       case "contacts":
         return <ContactsPage onNavigate={go} onOpenConversation={openConversation} />;
       case "network":
-        return <NetworkPage theme={theme} />;
+        return <NetworkPage />;
       case "qsign":
         return <QSignPage />;
       case "qzone":
@@ -196,54 +151,71 @@ function Shell({
       default:
         return <OverviewPage onNavigate={go} onOpenConversation={openConversation} />;
     }
-  }, [
-    page,
-    go,
-    openConversation,
-    pendingConversation,
-    clearPendingConversation,
-    theme,
-    onThemeChange,
-    motion,
-    onMotionChange,
-  ]);
-
-  const activePage = !online && !pageVisibleOffline(page) ? "login" : page;
-
-  useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [activePage]);
+  }, [page, go, openConversation, pendingConversation, clearPendingConversation, theme, onThemeChange, motion, onMotionChange]);
 
   return (
-    <div className="app workspace">
-      <a className="skip-link" href="#main" onClick={(event) => {
-        event.preventDefault();
-        pageRef.current?.focus();
-      }}>跳到主要内容</a>
-      {!compact && <WorkspaceNavigation page={activePage} compact={compact} open={menuOpen}
-        onOpen={() => setMenuOpen(true)} onDismiss={closeMenu} onNavigate={go} onLogout={() => void logout()} />}
+    <div className="workspace">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          pageRef.current?.focus();
+        }}
+      >
+        跳到主要内容
+      </a>
+      {!compact && (
+        <WorkspaceNavigation
+          page={activePage}
+          compact={compact}
+          open={menuOpen}
+          onOpen={() => setMenuOpen(true)}
+          onDismiss={closeMenu}
+          onNavigate={go}
+          onLogout={() => void logout()}
+        />
+      )}
       <div className="main">
         <Topbar
           page={activePage}
           theme={theme}
           onToggleTheme={onToggleTheme}
+          onOpenPalette={() => setPaletteOpen(true)}
         />
         <main id="main" ref={pageRef} className="page" tabIndex={-1}>
           <div key={activePage} className={`page-content page-content--${activePage}`}>
-          {!online && !pageVisibleOffline(page) ? (
-            status === null ? (
-              <p className="muted" role="status">
-                正在确认登录状态…
-              </p>
+            {!online && !pageVisibleOffline(page) ? (
+              status === null ? (
+                <p className="muted" role="status">
+                  正在确认登录状态…
+                </p>
+              ) : (
+                <LoginPage onOpenQSign={() => go("qsign")} />
+              )
             ) : (
-              <LoginPage onOpenQSign={() => go("qsign")} />
-            )
-          ) : (
-            content
-          )}
+              content
+            )}
           </div>
         </main>
       </div>
-      {compact && <WorkspaceNavigation page={activePage} compact={compact} open={menuOpen}
-        onOpen={() => setMenuOpen(true)} onDismiss={closeMenu} onNavigate={go} onLogout={() => void logout()} />}
+      {compact && (
+        <WorkspaceNavigation
+          page={activePage}
+          compact={compact}
+          open={menuOpen}
+          onOpen={() => setMenuOpen(true)}
+          onDismiss={closeMenu}
+          onNavigate={go}
+          onLogout={() => void logout()}
+        />
+      )}
+      <CommandPalette
+        open={paletteOpen}
+        online={online}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={go}
+      />
     </div>
   );
 }
@@ -252,7 +224,7 @@ async function logout(): Promise<void> {
   try {
     await api.logout();
   } catch {
-    /* the local session is dropped either way */
+    /* local session is dropped either way */
   }
   setCsrfToken("");
   window.location.reload();
@@ -297,8 +269,8 @@ export function App() {
   }
 
   return (
-    <SukiGlassProvider reduced={motion === "reduce"}>
-      <ToastProvider theme={theme}>
+    <ToastProvider>
+      <SakuraPetals />
       {authenticated ? (
         <StatusProvider>
           <Shell
@@ -312,7 +284,6 @@ export function App() {
       ) : (
         <AuthScreen onAuthenticated={() => setAuthenticated(true)} />
       )}
-      </ToastProvider>
-    </SukiGlassProvider>
+    </ToastProvider>
   );
 }

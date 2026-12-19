@@ -1,0 +1,190 @@
+/**
+ * DeepSuki QQNT — Sakura Day (樱昼) & Starlight Night (星夜)
+ * Single source of truth for all colors, typography, spacing, radii and motion.
+ */
+
+:root {
+  --font-sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC",
+    "Microsoft YaHei UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-pill: 9999px;
+
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+
+  --dur-fast: 130ms;
+  --dur-base: 210ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --sidebar-width: 248px;
+  --topbar-height: 70px;
+  --content-max: 1520px;
+
+  --sakura: #f4a6c8;
+  --sakura-deep: #db6ea2;
+  --lavender: #bba8f2;
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #fdf5fa;
+  --bg-accent-1: rgba(247, 178, 212, 0.34);
+  --bg-accent-2: rgba(199, 178, 248, 0.30);
+  --bg-dot: rgba(190, 128, 168, 0.14);
+
+  --surface: rgba(255, 255, 255, 0.88);
+  --surface-solid: #ffffff;
+  --surface-muted: #faf0f6;
+  --surface-sunken: #f3e6f0;
+  --surface-glass: rgba(255, 250, 254, 0.78);
+  --surface-dock: rgba(255, 252, 254, 0.86);
+
+  --text: #2e1c35;
+  --text-secondary: #5d4766;
+  --text-tertiary: #735c7e;
+
+  --border: rgba(220, 168, 200, 0.48);
+  --border-strong: rgba(204, 134, 176, 0.68);
+  --hairline: rgba(224, 180, 208, 0.32);
+  --tick-color: rgba(214, 144, 188, 0.42);
+  --inner-shine: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+
+  --accent: #e06da4;
+  --accent-strong: #b63673;
+  --accent-strong-hover: #9f2c63;
+  --accent-soft: rgba(244, 166, 200, 0.28);
+  --accent-soft-strong: rgba(244, 166, 200, 0.42);
+  --accent-soft-text: #8c2658;
+  --accent-on: #ffffff;
+
+  --lavender-soft: rgba(187, 168, 242, 0.26);
+  --lavender-text: #563b9c;
+
+  --ok: #22c55e;
+  --ok-text: #15803d;
+  --ok-soft: rgba(34, 197, 94, 0.14);
+  --warn: #f59e0b;
+  --warn-text: #925208;
+  --warn-soft: rgba(245, 158, 11, 0.16);
+  --danger: #ef4444;
+  --danger-text: #b42318;
+  --danger-soft: rgba(239, 68, 68, 0.13);
+  --danger-strong: #b42318;
+  --info: #8b5cf6;
+  --info-text: #5b34c7;
+  --info-soft: rgba(139, 92, 246, 0.14);
+  --unknown: #988ca6;
+  --unknown-text: #685b78;
+  --unknown-soft: rgba(152, 140, 166, 0.16);
+
+  --field-bg: rgba(255, 255, 255, 0.96);
+  --field-border: rgba(212, 156, 190, 0.65);
+  --field-placeholder: #9783a2;
+  --focus-ring: #b63673;
+
+  --hero-bg: linear-gradient(112deg, #fffbfe 4%, #fdeaf4 52%, #ece2ff 100%);
+  --hero-ring: rgba(226, 142, 186, 0.45);
+
+  --shadow-xs: 0 1px 2px rgba(74, 42, 82, 0.04);
+  --shadow-sm: 0 4px 16px -4px rgba(96, 52, 102, 0.08), 0 1px 3px rgba(244, 166, 200, 0.18);
+  --shadow-md: 0 12px 32px -10px rgba(92, 48, 98, 0.12), 0 4px 12px -4px rgba(187, 168, 242, 0.22);
+  --shadow-lg: 0 24px 56px -16px rgba(68, 34, 78, 0.18), 0 8px 20px -6px rgba(244, 166, 200, 0.26);
+
+  --bubble-in: #ffffff;
+  --bubble-out: linear-gradient(135deg, #fde2f0, #f5d8f5);
+  --bubble-out-text: #34213b;
+}
+
+[data-theme="night"] {
+  color-scheme: dark;
+
+  --bg: #130f1e;
+  --bg-accent-1: rgba(130, 56, 114, 0.28);
+  --bg-accent-2: rgba(82, 58, 146, 0.32);
+  --bg-dot: rgba(240, 178, 214, 0.08);
+
+  --surface: rgba(34, 25, 48, 0.88);
+  --surface-solid: #221930;
+  --surface-muted: #2c203c;
+  --surface-sunken: #181224;
+  --surface-glass: rgba(28, 20, 42, 0.80);
+  --surface-dock: rgba(30, 22, 44, 0.88);
+
+  --text: #f9eff7;
+  --text-secondary: #d5c4e0;
+  --text-tertiary: #b6a3c4;
+
+  --border: rgba(243, 166, 200, 0.22);
+  --border-strong: rgba(243, 166, 200, 0.42);
+  --hairline: rgba(243, 166, 200, 0.12);
+  --tick-color: rgba(243, 166, 200, 0.28);
+  --inner-shine: inset 0 1px 0 rgba(255, 226, 244, 0.08);
+
+  --accent: #f3a6c8;
+  --accent-strong: #f08cb9;
+  --accent-strong-hover: #f7b0cf;
+  --accent-soft: rgba(243, 166, 200, 0.18);
+  --accent-soft-strong: rgba(243, 166, 200, 0.28);
+  --accent-soft-text: #ffd6ea;
+  --accent-on: #231126;
+
+  --lavender-soft: rgba(167, 139, 250, 0.20);
+  --lavender-text: #ddd1ff;
+
+  --ok: #4ade80;
+  --ok-text: #86efac;
+  --ok-soft: rgba(74, 222, 128, 0.16);
+  --warn: #fbbf24;
+  --warn-text: #fde08a;
+  --warn-soft: rgba(251, 191, 36, 0.16);
+  --danger: #f87171;
+  --danger-text: #fca5a5;
+  --danger-soft: rgba(248, 113, 113, 0.18);
+  --danger-strong: #f87171;
+  --info: #a78bfa;
+  --info-text: #d0c3ff;
+  --info-soft: rgba(167, 139, 250, 0.18);
+  --unknown: #9e90b3;
+  --unknown-text: #c2b4d6;
+  --unknown-soft: rgba(158, 144, 179, 0.20);
+
+  --field-bg: #191326;
+  --field-border: rgba(243, 166, 200, 0.28);
+  --field-placeholder: #8a769b;
+  --focus-ring: #f3a6c8;
+
+  --hero-bg: linear-gradient(112deg, #271b37 4%, #352142 52%, #3d2e62 100%);
+  --hero-ring: rgba(243, 166, 200, 0.24);
+
+  --shadow-xs: 0 1px 2px rgba(6, 3, 12, 0.35);
+  --shadow-sm: 0 6px 18px -6px rgba(6, 3, 12, 0.55);
+  --shadow-md: 0 14px 36px -12px rgba(4, 2, 10, 0.68);
+  --shadow-lg: 0 26px 60px -14px rgba(2, 1, 8, 0.80);
+
+  --bubble-in: #2b203a;
+  --bubble-out: linear-gradient(135deg, #592e4c, #4b2d5a);
+  --bubble-out-text: #fdf2fa;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-theme="light"],
+  [data-theme="night"] {
+    --surface: var(--surface-solid);
+    --surface-glass: var(--surface-solid);
+    --surface-dock: var(--surface-solid);
+  }
+}

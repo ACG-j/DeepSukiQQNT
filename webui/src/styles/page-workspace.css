@@ -1,0 +1,188 @@
+/* ══════════════════════════════════════════════════════════════════════════
+ * Contacts, Login, Network, QZone, QSign, Logs, Settings, About
+ * ══════════════════════════════════════════════════════════════════════════ */
+.contacts-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .contacts-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.contact-row {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  padding: 0.62rem 1.1rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.contact-row:last-child {
+  border-bottom: 0;
+}
+
+/* Login Page */
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.account-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.account-card-text strong {
+  font-size: 1.1rem;
+}
+
+.account-card-text span {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.qr-frame {
+  display: inline-grid;
+  place-items: center;
+  padding: 0.9rem;
+  border-radius: var(--radius-lg);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.qr-frame img {
+  border-radius: var(--radius-sm);
+}
+
+.qr-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 240px;
+  height: 240px;
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1.5px dashed var(--border-strong);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: 0.84rem;
+}
+
+/* Network Page */
+.network-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.endpoint-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.72rem 1.05rem;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.endpoint-row:hover {
+  background: var(--accent-soft);
+}
+
+.endpoint-row[aria-current="true"] {
+  background: var(--accent-soft-strong);
+  box-shadow: inset 3px 0 0 var(--accent-strong);
+}
+
+.endpoint-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+}
+
+.endpoint-row-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.endpoint-row-sub {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--hairline);
+}
+
+.editor-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.editor-section-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--accent-soft-text);
+}
+
+.editor-back {
+  display: none;
+}
+
+.change-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  font-size: 0.83rem;
+}
+
+.change-summary ul {
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+@media (max-width: 860px) {
+  .network-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .network-layout[data-view="list"] .network-editor-col,
+  .network-layout[data-view="editor"] .network-list-col {
+    display: none;
+  }
+
+  .editor-back {
+    display: inline-flex;
+  }
+}

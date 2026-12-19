@@ -1,9 +1,9 @@
-import { SukiButton } from "../components/SukiGlass";
 import { useCallback, useEffect, useState } from "react";
 import { QrCode, RefreshCw } from "lucide-react";
 import { api, QR_IMAGE_PATH } from "../api/endpoints";
 import { describeError } from "../api/client";
 import { Avatar } from "../components/Avatar";
+import { Button } from "../components/Controls";
 import { Banner, Panel, Pill, type Tone } from "../components/Ui";
 import { ConfirmDialog } from "../components/Modal";
 import { useToast } from "../components/Toast";
@@ -52,22 +52,16 @@ const PHASE_TONE: Record<Phase, Tone> = {
 function toPhase(state: string | undefined): Phase {
   switch (state) {
     case "idle":
-      return "idle";
     case "waiting_for_scan":
-      return "waiting_for_scan";
     case "waiting_for_confirmation":
-      return "waiting_for_confirmation";
+    case "online":
+    case "expired":
+    case "cancelled":
+    case "failed":
+      return state;
     case "confirmed":
     case "authenticated":
       return "authenticating";
-    case "online":
-      return "online";
-    case "expired":
-      return "expired";
-    case "cancelled":
-      return "cancelled";
-    case "failed":
-      return "failed";
     default:
       return "unknown";
   }
@@ -106,17 +100,20 @@ export function LoginPage({ onOpenQSign }: { onOpenQSign: () => void }) {
   const managementUnavailable = management.error !== null;
   const signPending = !status;
   const signBlocked = status?.login_sign === "unavailable" || status?.login_sign === "unhealthy";
-  const signUnconfirmed = managementUnavailable && status?.login_sign === "unknown" && status.qsign === "unavailable";
+  const signUnconfirmed =
+    managementUnavailable && status?.login_sign === "unknown" && status.qsign === "unavailable";
   const phase: Phase = managementUnavailable
     ? "management_unavailable"
     : management.data
       ? toPhase(management.data.state)
       : "unknown";
 
-  const showAccount =
-    !leaving && (phase === "online" || (managementUnavailable && status?.qq === "online"));
+  const showAccount = !leaving && (phase === "online" || (managementUnavailable && status?.qq === "online"));
   const showQr =
-    !showAccount && !signPending && !signBlocked && !signUnconfirmed &&
+    !showAccount &&
+    !signPending &&
+    !signBlocked &&
+    !signUnconfirmed &&
     (phase === "waiting_for_scan" ||
       phase === "waiting_for_confirmation" ||
       leaving ||
@@ -144,8 +141,6 @@ export function LoginPage({ onOpenQSign }: { onOpenQSign: () => void }) {
       management.reload();
       setFeedback({ tone: "ok", text: "已请求开始扫码登录，二维码生成后显示在这里。" });
       toast({ tone: "ok", title: "已请求开始登录" });
-      // Keep the button disabled briefly so a double click cannot start a
-      // second SSO connect while the first one is still in flight.
       await new Promise((resolve) => window.setTimeout(resolve, 1500));
     } catch (caught) {
       const message = describeError(caught);
@@ -168,8 +163,7 @@ export function LoginPage({ onOpenQSign }: { onOpenQSign: () => void }) {
       toast({ tone: "ok", title: "已退出登录" });
     } catch (caught) {
       setLeaving(false);
-      const message = describeError(caught);
-      toast({ tone: "danger", title: "无法退出登录", detail: message });
+      toast({ tone: "danger", title: "无法退出登录", detail: describeError(caught) });
     }
   }, [management, reloadStatus, toast, signBlocked]);
 
@@ -201,10 +195,10 @@ export function LoginPage({ onOpenQSign }: { onOpenQSign: () => void }) {
               <span>{account?.user_id ? `QQ ${account.user_id}` : "未获取号码"}</span>
             </div>
           </div>
-          <div className="inline-actions" style={{ marginTop: "var(--sp-4)" }}>
-            <SukiButton type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmLogout(true)} disabled={leaving}>
+          <div className="inline-actions mt-4">
+            <Button className="btn-danger btn-sm" onClick={() => setConfirmLogout(true)} disabled={leaving}>
               退出登录
-            </SukiButton>
+            </Button>
           </div>
         </Panel>
       ) : (
@@ -215,13 +209,17 @@ export function LoginPage({ onOpenQSign }: { onOpenQSign: () => void }) {
           {signBlocked && (
             <Banner tone="warn" title="无法连接 QQNT 使用的签名服务">
               <p>请先前往签名服务页面设置地址或部署服务，然后刷新状态。</p>
-              <SukiButton type="button" className="btn btn-secondary btn-sm" onClick={onOpenQSign}>前往签名服务</SukiButton>
+              <Button className="btn-secondary btn-sm" onClick={onOpenQSign}>
+                前往签名服务
+              </Button>
             </Banner>
           )}
           {signUnconfirmed && (
             <Banner tone="warn" title="无法确认签名服务状态">
               <p>WebUI 无法连接签名服务，也无法读取 QQNT 管理状态。请先检查签名服务配置。</p>
-              <SukiButton type="button" className="btn btn-secondary btn-sm" onClick={onOpenQSign}>前往签名服务</SukiButton>
+              <Button className="btn-secondary btn-sm" onClick={onOpenQSign}>
+                前往签名服务
+              </Button>
             </Banner>
           )}
           {!signBlocked && !signUnconfirmed && !signPending && status?.login_sign === "unknown" && (
@@ -247,28 +245,36 @@ export function LoginPage({ onOpenQSign }: { onOpenQSign: () => void }) {
           ) : (
             <div className="qr-placeholder">
               <QrCode size={28} aria-hidden="true" />
-              <span>{signPending ? "正在检查签名服务…" : signBlocked || signUnconfirmed ? "暂不请求二维码，请先检查签名服务。" : leaving ? "正在退出，随后显示二维码。" : qrHint(phase)}</span>
+              <span>
+                {signPending
+                  ? "正在检查签名服务…"
+                  : signBlocked || signUnconfirmed
+                    ? "暂不请求二维码，请先检查签名服务。"
+                    : leaving
+                      ? "正在退出，随后显示二维码。"
+                      : qrHint(phase)}
+              </span>
             </div>
           )}
-          <div className="inline-actions" style={{ marginTop: "var(--sp-3)" }}>
+          <div className="inline-actions mt-3">
             {showQr && !leaving && (
-              <SukiButton type="button" className="btn btn-secondary btn-sm" onClick={() => setQrToken(Date.now())}>
+              <Button className="btn-secondary btn-sm" onClick={() => setQrToken(Date.now())}>
                 <RefreshCw size={14} aria-hidden="true" />
                 刷新二维码
-              </SukiButton>
+              </Button>
             )}
             {canStart && (
-              <SukiButton type="button" className="btn btn-primary btn-sm" onClick={() => void startLogin()} disabled={starting || signPending || signBlocked}>
+              <Button
+                className="btn-primary btn-sm"
+                onClick={() => void startLogin()}
+                disabled={starting || signPending || signBlocked}
+              >
                 {starting && <span className="spinner" aria-hidden="true" />}
                 {starting ? "正在连接" : "开始登录"}
-              </SukiButton>
+              </Button>
             )}
           </div>
-          {showQr && !leaving && (
-            <p className="field-hint" style={{ marginTop: "var(--sp-3)" }}>
-              {qrHint(phase)}
-            </p>
-          )}
+          {showQr && !leaving && <p className="field-hint mt-3">{qrHint(phase)}</p>}
         </Panel>
       )}
 
