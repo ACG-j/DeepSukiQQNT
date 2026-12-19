@@ -1,0 +1,92 @@
+#include "deepsuki/qqnt/protocol/message_codec.hpp"
+#include "deepsuki/qqnt/protocol/system_services.hpp"
+#include "message_fields.hpp"
+
+namespace deepsuki::qqnt::protocol {
+
+using namespace message_detail;
+
+std::vector<uint8_t> buildGroupRecallMsgRequest(
+    uint64_t groupUin,
+    uint64_t sequence,
+    uint32_t random) {
+    ProtoWriter req;
+    req.varintField(1, 1);
+    req.varintField(2, groupUin);
+    req.nestedField(
+        3,
+        [&](ProtoWriter& f3) {
+            f3.varintField(1, sequence);
+            if (random != 0) {
+                f3.varintField(2, random);
+            }
+            f3.varintField(3, 0);
+        },
+        true);
+    req.nestedField(
+        4,
+        [](ProtoWriter& f4) {
+            f4.varintField(1, 0);
+        },
+        true);
+    return req.take();
+}
+
+std::vector<uint8_t> buildC2CRecallMsgRequest(
+    std::string_view targetUid,
+    uint64_t sequence,
+    uint32_t random,
+    uint32_t timestamp,
+    uint64_t clientSequence) {
+    ProtoWriter req;
+    req.varintField(1, 1);
+    req.stringField(3, targetUid);
+    req.nestedField(
+        4,
+        [&](ProtoWriter& info) {
+            info.varintField(1, sequence);
+            info.varintField(2, random);
+            info.varintField(3, (0x01000000ULL << 32) | static_cast<uint64_t>(random));
+            info.varintField(4, timestamp);
+            info.varintField(5, 0);
+            info.varintField(6, clientSequence);
+        },
+        true);
+    req.nestedField(
+        5,
+        [](ProtoWriter& settings) {
+            settings.boolField(1, false);
+            settings.boolField(2, false);
+        },
+        true);
+    req.boolField(6, false);
+    return req.take();
+}
+
+std::vector<uint8_t> buildSetEssenceOidb(
+    uint64_t groupUin,
+    uint64_t sequence,
+    uint32_t random,
+    bool enable) {
+    constexpr uint32_t kCmdEssence = 0xeac;
+    ProtoWriter body;
+    body.varintField(1, groupUin);
+    body.varintField(2, sequence);
+    body.varintField(3, random);
+    return encodeOidb(kCmdEssence, enable ? 1U : 2U, body.data());
+}
+
+std::expected<void, std::string> parseSetEssenceOidb(std::span<const uint8_t> oidbPayload) {
+    auto oidb = decodeOidb(oidbPayload);
+    if (!oidb.has_value()) {
+        return std::unexpected(oidb.error());
+    }
+    if (oidb->result != 0) {
+        return std::unexpected(
+            "OidbSvcTrpcTcp.0xeac failed with result " + std::to_string(oidb->result) +
+            (oidb->message.empty() ? "" : ": " + oidb->message));
+    }
+    return {};
+}
+
+}  // namespace deepsuki::qqnt::protocol

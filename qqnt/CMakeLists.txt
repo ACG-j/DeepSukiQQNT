@@ -58,6 +58,27 @@ add_library(deepsuki_qqnt STATIC
     src/protocol/group_fs.cpp
     src/protocol/long_msg.cpp
     src/protocol/qzone.cpp
+    src/protocol/contact_friend_requests.cpp
+    src/protocol/contact_group_directory.cpp
+    src/protocol/contact_group_notifications.cpp
+    src/protocol/contact_group_roster.cpp
+    src/protocol/contact_stranger_profile.cpp
+    src/protocol/file_highway_upload_ext.cpp
+    src/protocol/group_at_all_quota.cpp
+    src/protocol/group_fs_file_transfer.cpp
+    src/protocol/group_fs_inventory.cpp
+    src/protocol/offline_file_transfer.cpp
+    src/protocol/message_actions.cpp
+    src/protocol/message_common_elem.cpp
+    src/protocol/message_elements.cpp
+    src/protocol/message_group_notice.cpp
+    src/protocol/message_history.cpp
+    src/protocol/message_legacy_media.cpp
+    src/protocol/message_push.cpp
+    src/protocol/message_send.cpp
+    src/protocol/rich_media_delivery.cpp
+    src/protocol/rich_media_requests.cpp
+    src/protocol/rich_media_responses.cpp
     src/management/config.cpp
     src/logging/console_logger.cpp
     src/runtime/bot_client.cpp
