@@ -2,7 +2,7 @@
 
 #include "deepsuki/qqnt/protocol/entities.hpp"
 
-#include "deepsuki/qqnt/json.hpp"
+#include <nlohmann/json.hpp>
 
 #include <expected>
 #include <string>

@@ -1,6 +1,6 @@
 #include "action_params.hpp"
 
-#include "deepsuki/qqnt/json.hpp"
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cctype>

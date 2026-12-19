@@ -6,7 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
-#include "deepsuki/qqnt/json.hpp"
+#include <nlohmann/json.hpp>
 
 namespace trantor {
 class TcpClient;

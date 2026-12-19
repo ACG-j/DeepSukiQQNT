@@ -1,6 +1,6 @@
 #pragma once
 
-#include "deepsuki/qqnt/json.hpp"
+#include <nlohmann/json.hpp>
 
 #include <cstdint>
 #include <expected>

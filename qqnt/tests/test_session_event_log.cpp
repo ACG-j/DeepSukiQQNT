@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "deepsuki/qqnt/json.hpp"
+#include <nlohmann/json.hpp>
 #include "deepsuki/qqnt/logging/event_log.hpp"
 
 using namespace deepsuki::qqnt;

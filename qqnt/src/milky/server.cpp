@@ -7,7 +7,7 @@
 #include "deepsuki/qqnt/net/http_server.hpp"
 #include "deepsuki/qqnt/net/websocket.hpp"
 
-#include "deepsuki/qqnt/json.hpp"
+#include <nlohmann/json.hpp>
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/TcpConnection.h>
 #include <trantor/net/TcpServer.h>

@@ -1,5 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
-#include "deepsuki/qqnt/json.hpp"
+#include <nlohmann/json.hpp>
 #include <trantor/net/EventLoopThread.h>
 
 #include <chrono>
