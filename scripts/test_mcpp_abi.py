@@ -47,13 +47,18 @@ def run(report: Path) -> None:
     cc = contract['compile']['c']
     linker = contract['link']
 
-    # Custom dependency prefixes are emitted as runtime directories for the
-    # matching CLI. The rest mirrors the native Linux dependencies in build.mcpp.
+    # With the system loader the launch environment can be empty. Mirror the
+    # explicit prefixes or native Trantor installation selected by build.mcpp.
     launch_env = artifacts['qqnt_onebot']['launch']['env']
-    prefix_dirs = launch_env.get('LD_LIBRARY_PATH', '').split(os.pathsep)
+    prefixes = os.getenv('DEEPSUKI_MCPP_PREFIX') or str(ROOT / 'build/mcpp-deps')
+    prefix_dirs = [str(Path(p) / lib) for p in prefixes.split(';') if p for lib in ('lib', 'lib64')]
+    prefix_dirs.extend(launch_env.get('LD_LIBRARY_PATH', '').split(os.pathsep))
     system_dirs = ['/usr/local/lib', f'/usr/lib/{triple}', '/usr/lib64', '/usr/lib']
     search_dirs = dict.fromkeys(path for path in prefix_dirs + system_dirs if path)
     libraries = ['-ltrantor', '-lssl', '-lcrypto', '-lcares', '-lz', '-pthread']
+
+    if os.getenv('DEEPSUKI_MCPP_DISTRIBUTE'):
+        libraries.extend(['-static-libstdc++', '-static-libgcc'])
 
     with tempfile.TemporaryDirectory(prefix='qqnt-mcpp-abi-') as tmp:
         work = Path(tmp)

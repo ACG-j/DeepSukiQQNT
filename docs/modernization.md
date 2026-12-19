@@ -13,12 +13,13 @@
 - [x] 复核 `mcpplibs` 索引 `b10888eb`：JSON/Catch2 继续用 mcpp 管理；未收录 Trantor，OpenSSL、zlib 和 c-ares 保持与 Trantor 同源，避免混用 OpenSSL 3/4。两个 CLI 的隔离进度见第 1 节。
 - [x] `scripts/test_mcpp_abi.py` 从同次 mcpp 构建的工具链契约编译纯 C17 消费者，在 Linux x64 实际链接静态库并运行通过，接入 Linux 两架构 CI。
 - [x] [Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486155877/job/155778537463) 和 [Windows x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486155877/job/155778537047) 原生 mcpp 通过。Windows 用同一套 UCRT64 GCC 构建 Trantor 和主程序，`dialect_cxxflags` 使 `std` BMI 也使用基线 ISA；两个 CLI 的 PE 导入检查通过，22 例通过、2 项 POSIX 跳过。
-- [ ] Linux ARM64 使用原生 GCC 与系统 glibc，确认构建程序和目标都能定位内核头。Windows ARM64 缺官方原生 mcpp 宿主，暂保留原生 GCC + CTest。
+- [ ] [Linux ARM64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487350576/job/155782180689) 使用系统 GCC 和 glibc，已解决宿主和目标内核头问题。链接时和加载时的 libstdc++ 不同，改用分发版的静态 C++ 运行时，待原生验收。Windows ARM64 缺官方原生 mcpp 宿主，暂保留原生 GCC + CTest。
 - [x] Linux x64 Docker 由 mcpp 编译 QQNT，使用系统 glibc、静态 C++ 运行时，移除构建 RPATH。`docker build -f deploy/qqnt/Dockerfile` 成功，最终镜像断网执行 `--help`、临时配置初始化及检查通过；未部署或登录。
 - [ ] Linux ARM64 Docker 构建和运行；手动候选切换 mcpp（Windows ARM64 例外），待原生包验收后再改标签发布。
 - [x] 普通 PR 取消 Linux 和 Windows x64 上的重复 CMake 构建，mcpp 使用 `-j auto`。[Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50484860459/job/155774574012) 主构建 2m32s、Catch2 编译 117.93s，实际用例执行 23.13s。
 - [x] [Windows x64 第二次构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486818770/job/155780551997) 命中 mcpp 主缓存键，主构建 3m12s，两个 CLI 导入检查与回环通过。
-- [ ] Linux 恢复 mcpp 缓存后显式刷新包索引，Windows vcpkg 按工具链和实际 ABI 计划分键，待验证跨运行复用。
+- [x] [Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487350576/job/155782180630) 经前缀键恢复缓存后显式刷新包索引，主构建 2m18s，C17、回环和 Catch2 通过（外部签名跳过）。
+- [ ] Windows vcpkg 按工具链和实际 ABI 计划分键，待验证跨运行复用。
 - [ ] Windows ARM64 普通 PR 只运行原生模块探针、纯 C 接口及四组 CLI 集成，手动保留完整 CTest。
 - [x] `scripts/report_mcpp_build.py` 复用同次构建报告、GCC 扫描结果与 Ninja 日志，无需再构建。Linux x64 实测 53 个接口/分区，最长导入链 3 层，`platform.profile` 有 72 个直接导入者。
 

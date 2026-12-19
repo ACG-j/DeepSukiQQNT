@@ -48,11 +48,14 @@ jobs:
           sh scripts/install_mcpp.sh "$RUNNER_TEMP/mcpp"
           echo "$RUNNER_TEMP/mcpp/bin" >> "$GITHUB_PATH"
           if [ "$(uname -m)" = aarch64 ]; then
-            echo "MCPP_TOOLCHAIN=path:$RUNNER_TEMP/mcpp/native" >> "$GITHUB_ENV"
-            echo "MCPP_SYSROOT=glibc@system" >> "$GITHUB_ENV"
+            echo "MCPP_TOOLCHAIN=path:$RUNNER_TEMP/mcpp/native"
+            echo "MCPP_SYSROOT=glibc@system"
+            # Use the same static GNU runtime as the distributed ARM64 CLI.
+            # sid's GCC linker library and system libstdc++.so.6 can differ.
+            echo "DEEPSUKI_MCPP_DISTRIBUTE=1"
           else
-            echo "MCPP_TOOLCHAIN=gcc@latest" >> "$GITHUB_ENV"
-          fi
+            echo "MCPP_TOOLCHAIN=gcc@latest"
+          fi >> "$GITHUB_ENV"
           echo "id=$( ("$RUNNER_TEMP/mcpp/bin/mcpp" --version; dpkg-query -W) | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       # Cache mcpp's content-checked units, not target/, local configuration or logs.
       - uses: actions/cache@v4
