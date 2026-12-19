@@ -61,6 +61,16 @@ add_library(deepsuki_qqnt STATIC
     src/management/config.cpp
     src/logging/console_logger.cpp
     src/runtime/bot_client.cpp
+    src/runtime/client_events.cpp
+    src/runtime/contact_cache.cpp
+    src/runtime/contact_directory.cpp
+    src/runtime/group_actions.cpp
+    src/runtime/media_access.cpp
+    src/runtime/message_enrichment.cpp
+    src/runtime/message_history.cpp
+    src/runtime/message_id_store.cpp
+    src/runtime/message_sender.cpp
+    src/runtime/social_actions.cpp
     src/runtime/media_pipeline.cpp
     src/runtime/media_upload.cpp
     src/onebot11/cq_codec.cpp

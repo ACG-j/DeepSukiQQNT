@@ -1,0 +1,271 @@
+#include "message_sender.hpp"
+#include "contact_directory.hpp"
+#include "sso_dispatch.hpp"
+#include "deepsuki/qqnt/runtime/media_pipeline.hpp"
+
+#include <ctime>
+#include <optional>
+#include <random>
+#include <utility>
+
+namespace deepsuki::qqnt::runtime::detail {
+namespace {
+
+uint32_t nextRandomU32() {
+    static thread_local std::mt19937 rng{std::random_device{}()};
+    return rng();
+}
+
+uint64_t peerUinOf(const protocol::OutboundMessageTarget& target) {
+    return target.chatType == protocol::ChatType::Group ? target.groupUin : target.peerUin;
+}
+
+} // namespace
+
+MessageSender::MessageSender(
+    std::shared_ptr<ContactDirectory> directory,
+    std::shared_ptr<MessageIdStore> messageStore,
+    std::stop_token stop)
+    : directory_(std::move(directory)), messageStore_(std::move(messageStore)), stop_(std::move(stop)) {}
+
+bool MessageSender::checkOnline(const Callback& callback) const {
+    if (directory_->session && directory_->session->isOnline()) {
+        return true;
+    }
+    if (callback) {
+        callback(std::unexpected(std::string("BotSession is not online")));
+    }
+    return false;
+}
+
+std::string MessageSender::resolveUid(uint64_t uin) const {
+    if (uin == directory_->session->uin() && !directory_->session->uid().empty()) {
+        return directory_->session->uid();
+    }
+    return directory_->contacts.resolveUid(uin);
+}
+
+bool MessageSender::fillGroupSegmentUids(uint64_t groupUin, Segments& segments) const {
+    bool anyMissing = false;
+    for (auto& seg : segments) {
+        if (seg.kind == protocol::SegmentKind::Mention && !seg.mentionAll && seg.targetUin != 0) {
+            if (seg.targetUid.empty()) {
+                seg.targetUid = resolveUid(seg.targetUin);
+            }
+            if (seg.text.empty()) {
+                if (auto member = directory_->contacts.findGroupMember(groupUin, seg.targetUin)) {
+                    const auto& name = member->card.empty() ? member->nickname : member->card;
+                    if (!name.empty()) seg.text = name.front() == '@' ? name : "@" + name;
+                }
+            }
+            if (seg.targetUid.empty() ||
+                (seg.text.empty() && !directory_->contacts.hasGroupMembers(groupUin))) {
+                anyMissing = true;
+            }
+        } else if (seg.kind == protocol::SegmentKind::Reply && seg.replySenderUin != 0 &&
+                   seg.replySenderUid.empty()) {
+            seg.replySenderUid = resolveUid(seg.replySenderUin);
+            if (seg.replySenderUid.empty()) {
+                anyMissing = true;
+            }
+        }
+    }
+    return anyMissing;
+}
+
+void MessageSender::sendGroupMessage(uint64_t groupUin, Segments segments, Callback callback) {
+    if (!checkOnline(callback)) return;
+
+    auto weak = weak_from_this();
+    Target target;
+    target.chatType = protocol::ChatType::Group;
+    target.groupUin = groupUin;
+    const bool missingUids = fillGroupSegmentUids(groupUin, segments);
+    if (missingUids && !directory_->contacts.hasGroupMembers(groupUin)) {
+        directory_->fetchGroupMembers(
+            groupUin,
+            false,
+            [weak, target, segments = std::move(segments), callback = std::move(callback)](
+                std::expected<std::vector<protocol::BotGroupMember>, std::string>) mutable {
+                if (auto sender = weak.lock()) {
+                    (void)sender->fillGroupSegmentUids(target.groupUin, segments);
+                    prepare(weak, std::move(target), std::move(segments), std::move(callback));
+                }
+            });
+        return;
+    }
+    prepare(weak, std::move(target), std::move(segments), std::move(callback));
+}
+
+void MessageSender::sendPrivateMessage(uint64_t userUin, Segments segments, Callback callback) {
+    if (!checkOnline(callback)) return;
+
+    auto weak = weak_from_this();
+    Target target;
+    target.chatType = protocol::ChatType::Private;
+    target.peerUin = userUin;
+    target.peerUid = resolveUid(userUin);
+    if (!target.peerUid.empty()) {
+        prepare(weak, std::move(target), std::move(segments), std::move(callback));
+        return;
+    }
+
+    directory_->fetchFriends(
+        false,
+        [weak, target = std::move(target), segments = std::move(segments), callback = std::move(callback)](
+            std::expected<std::vector<protocol::BotFriend>, std::string> friends) mutable {
+            auto sender = weak.lock();
+            if (!sender) return;
+            if (friends.has_value()) {
+                target.peerUid = sender->resolveUid(target.peerUin);
+            }
+            prepare(weak, std::move(target), std::move(segments), std::move(callback));
+        });
+}
+
+std::shared_ptr<MessageSender> MessageSender::lockForSend(
+    const std::weak_ptr<MessageSender>& weak, const Target& target, const Callback& callback) {
+    auto sender = weak.lock();
+    if (!sender || sender->stop_.stop_requested()) {
+        if (callback) {
+            callback(std::unexpected(std::string("BotSession is not online")));
+        }
+        return {};
+    }
+    if (!sender->checkOnline(callback)) return {};
+    if (target.chatType == protocol::ChatType::Private && target.peerUid.empty()) {
+        if (callback) {
+            callback(std::unexpected("Cannot resolve UID for user UIN " + std::to_string(target.peerUin)));
+        }
+        return {};
+    }
+    return sender;
+}
+
+void MessageSender::prepare(
+    std::weak_ptr<MessageSender> weak, Target target, Segments segments, Callback callback) {
+    auto sender = lockForSend(weak, target, callback);
+    if (!sender) return;
+
+    prepareOutboundSegments(
+        sender->directory_->session,
+        target.chatType,
+        peerUinOf(target),
+        target.peerUid,
+        std::move(segments),
+        // As in the original lookup, keep the sender (and its history) pinned
+        // for media preparation. The SSO reply itself only retains a weak lock.
+        [sender](std::int64_t id) -> std::optional<CachedOutboundMessage> {
+            auto rec = sender->messageStore_->findById(id);
+            if (!rec.has_value()) {
+                return std::nullopt;
+            }
+            CachedOutboundMessage cached;
+            cached.senderUin = rec->senderUin;
+            cached.senderUid = rec->senderUid;
+            cached.senderName = rec->senderName;
+            cached.time = rec->timestamp;
+            cached.segments = rec->segments;
+            return cached;
+        },
+        [weak, target, callback = std::move(callback)](
+            std::expected<PreparedOutbound, std::string> prepared) mutable {
+            // Preparation errors and upload-only success precede the second
+            // online/stop check, just as in the original send paths.
+            if (!prepared.has_value()) {
+                if (callback) {
+                    callback(std::unexpected(prepared.error()));
+                }
+                return;
+            }
+            if (prepared->alreadySent.has_value() && prepared->segments.empty()) {
+                if (callback) {
+                    SentMessageInfo info;
+                    info.protocolResult = *prepared->alreadySent;
+                    callback(std::move(info));
+                }
+                return;
+            }
+            sendPrepared(weak, std::move(target), std::move(prepared->segments), std::move(callback));
+        });
+}
+
+void MessageSender::sendPrepared(
+    std::weak_ptr<MessageSender> weak, Target target, Segments segments, Callback callback) {
+    auto sender = lockForSend(weak, target, callback);
+    if (!sender) return;
+
+    const uint64_t clientSeq = ++sender->clientSequence_;
+    const uint32_t random = nextRandomU32();
+    auto payload = protocol::buildSendMsgRequest(target, segments, clientSeq, random);
+    sender->directory_->session->sendSsoRequest(
+        makeDefaultSsoOptions("MessageSvc.PbSendMsg", std::move(payload)),
+        [weak, target = std::move(target), segments = std::move(segments), clientSeq, random,
+         callback = std::move(callback)](std::expected<codec::SsoResponse, msf::SsoError> resp) mutable {
+            if (!callback) return;
+            // Once dispatched, a live sender handles the reply even if stop
+            // has been requested; an expired sender drops it silently.
+            if (auto locked = weak.lock()) {
+                locked->handleResponse(target, std::move(segments), clientSeq, random, std::move(resp), callback);
+            }
+        });
+}
+
+void MessageSender::handleResponse(
+    const Target& target,
+    Segments segments,
+    uint64_t clientSeq,
+    uint32_t random,
+    std::expected<codec::SsoResponse, msf::SsoError> resp,
+    const Callback& callback) {
+    if (!resp.has_value()) {
+        callback(std::unexpected(resp.error().message));
+        return;
+    }
+    if (resp->retcode != 0) {
+        callback(std::unexpected("PbSendMsg failed with retcode " + std::to_string(resp->retcode)));
+        return;
+    }
+    auto parsed = protocol::parseSendMsgResponse(resp->payload);
+    if (!parsed.has_value()) {
+        callback(std::unexpected(parsed.error()));
+        return;
+    }
+    if (parsed->result != 0) {
+        callback(std::unexpected(
+            "PbSendMsg rejected with result " + std::to_string(parsed->result) +
+            (parsed->errorMessage.empty() ? "" : ": " + parsed->errorMessage)));
+        return;
+    }
+    parsed->random = random;
+    if (parsed->clientSequence == 0) {
+        parsed->clientSequence = clientSeq;
+    }
+    if (parsed->timestamp == 0) {
+        parsed->timestamp = static_cast<uint64_t>(std::time(nullptr));
+    }
+
+    protocol::BotMessage localMsg;
+    localMsg.chatType = target.chatType;
+    localMsg.peerUin = peerUinOf(target);
+    localMsg.senderUin = directory_->session->uin();
+    localMsg.senderUid = directory_->session->uid();
+    if (target.chatType == protocol::ChatType::Private) {
+        localMsg.peerUid = target.peerUid;
+        localMsg.receiverUin = target.peerUin;
+        localMsg.receiverUid = target.peerUid;
+    }
+    localMsg.sequence = parsed->sequence;
+    localMsg.clientSequence = parsed->clientSequence;
+    localMsg.random = random;
+    localMsg.timestamp = parsed->timestamp;
+    localMsg.isOutgoing = true;
+    localMsg.segments = std::move(segments);
+
+    SentMessageInfo out;
+    out.messageId = messageStore_->record(localMsg);
+    out.protocolResult = *parsed;
+    callback(std::move(out));
+}
+
+} // namespace deepsuki::qqnt::runtime::detail
