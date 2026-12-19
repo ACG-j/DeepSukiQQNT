@@ -4,7 +4,7 @@ import std;
 namespace deepsuki::qqnt::protocol::message_detail {
 
 inline std::string bytesToHexLower(std::span<const std::uint8_t> bytes) {
-    static constexpr char kHex[] = "0123456789abcdef";
+    constexpr std::string_view kHex = "0123456789abcdef";
     std::string out;
     out.reserve(bytes.size() * 2);
     for (std::uint8_t b : bytes) {
