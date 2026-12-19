@@ -1,8 +1,8 @@
+#ifdef DEEPSUKI_QQNT_MODULES
+module;
+#else
 #include "deepsuki/qqnt/net/resource_loader.hpp"
 #include "deepsuki/qqnt/net/async_http.hpp"
-
-#include <trantor/net/EventLoop.h>
-
 #include <array>
 #include <chrono>
 #include <condition_variable>
@@ -14,12 +14,20 @@
 #include <optional>
 #include <stop_token>
 #include <thread>
+#endif
+#include <trantor/net/EventLoop.h>
 
 #ifndef _WIN32
 #include <cerrno>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
+
+#ifdef DEEPSUKI_QQNT_MODULES
+module deepsuki.qqnt.net.resource_loader;
+import std;
+import deepsuki.qqnt.net.async_http;
 #endif
 
 namespace deepsuki::qqnt::net {

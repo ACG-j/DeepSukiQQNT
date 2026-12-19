@@ -1,7 +1,7 @@
 #include "deepsuki/qqnt/protocol/qzone.hpp"
 
 #include "deepsuki/qqnt/net/async_http.hpp"
-#include "deepsuki/qqnt/net/http_ws_util.hpp"
+#include "deepsuki/qqnt/net/http.hpp"
 
 #include <nlohmann/json.hpp>
 #include <memory>

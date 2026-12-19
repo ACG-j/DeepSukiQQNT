@@ -1,6 +1,13 @@
 // Compile outside the library to check that its public module is reachable.
 import std;
 import deepsuki.qqnt;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_server;
+import deepsuki.qqnt.net.websocket;
+import deepsuki.qqnt.net.async_http;
+import deepsuki.qqnt.net.http_response_reader;
+import deepsuki.qqnt.net.resource_loader;
+import deepsuki.qqnt.net.backup_dns;
 import deepsuki.qqnt.crypto.hash;
 import deepsuki.qqnt.crypto.tea;
 import deepsuki.qqnt.crypto.secp192k1;
@@ -31,3 +38,12 @@ static_assert(std::same_as<decltype(qq::crypto::Secp192K1::generate()),
                            std::expected<qq::crypto::Secp192K1::KeyPair, std::string>>);
 static_assert(std::same_as<decltype(qq::codec::parseServiceFrame({})), std::optional<qq::codec::ServiceFrame>>);
 static_assert(std::same_as<decltype(qq::codec::buildSso12Head({})), Bytes>);
+
+namespace net = qq::net;
+static_assert(std::same_as<decltype(net::parseSimpleUrl({})), std::optional<net::ParsedEndpointUrl>>);
+static_assert(std::default_initializable<net::HttpRequest>);
+static_assert(std::default_initializable<net::WsReaderState>);
+static_assert(std::constructible_from<net::detail::HttpResponseReader, std::size_t>);
+static_assert(std::is_function_v<decltype(net::asyncHttp)>);
+static_assert(std::is_function_v<decltype(net::resolveWithBackupDns)>);
+static_assert(std::same_as<decltype(net::decodeResourceBase64({})), net::ResourceResult>);

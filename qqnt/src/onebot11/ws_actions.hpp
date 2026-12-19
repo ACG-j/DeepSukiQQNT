@@ -1,6 +1,6 @@
 #pragma once
 
-#include "deepsuki/qqnt/net/http_ws_util.hpp"
+#include "deepsuki/qqnt/net/websocket.hpp"
 
 namespace deepsuki::qqnt::onebot11 {
 

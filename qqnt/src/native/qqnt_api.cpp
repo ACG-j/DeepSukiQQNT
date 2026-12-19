@@ -1,7 +1,7 @@
 #include "deepsuki/qqnt/native/qqnt_api.h"
 
 #include "deepsuki/qqnt/milky/server.hpp"
-#include "deepsuki/qqnt/net/http_ws_util.hpp"
+#include "deepsuki/qqnt/net/http.hpp"
 #include "deepsuki/qqnt/onebot11/server.hpp"
 #include "deepsuki/qqnt/platform/profile.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"

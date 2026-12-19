@@ -29,7 +29,9 @@ add_library(deepsuki_qqnt STATIC
     src/codec/mini_proto.cpp
     src/codec/service_frame.cpp
     src/codec/sso.cpp
-    src/net/http_ws_util.cpp
+    src/net/http.cpp
+    src/net/http_server.cpp
+    src/net/websocket.cpp
     src/net/async_http.cpp
     src/net/backup_dns.cpp
     src/net/resource_loader.cpp
@@ -148,6 +150,13 @@ if(DEEPSUKI_QQNT_MODULES)
     target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
         BASE_DIRS src include
         FILES src/qqnt.cppm
+              include/deepsuki/qqnt/net/http.cppm
+              include/deepsuki/qqnt/net/http_server.cppm
+              include/deepsuki/qqnt/net/websocket.cppm
+              src/net/http_response_reader.cppm
+              include/deepsuki/qqnt/net/async_http.cppm
+              src/net/backup_dns.cppm
+              include/deepsuki/qqnt/net/resource_loader.cppm
               include/deepsuki/qqnt/crypto/hash.cppm
               include/deepsuki/qqnt/crypto/tea.cppm
               include/deepsuki/qqnt/crypto/secp192k1.cppm

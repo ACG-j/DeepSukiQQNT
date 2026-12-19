@@ -1,5 +1,11 @@
+#ifdef DEEPSUKI_QQNT_MODULES
+module;
+#else
 #include "backup_dns.hpp"
-
+#include <map>
+#include <memory>
+#include <utility>
+#endif
 #ifdef _WIN32
 #include <winsock2.h>
 #else
@@ -7,10 +13,12 @@
 #endif
 #include <ares.h>
 #include <trantor/net/EventLoop.h>
+#include <trantor/net/InetAddress.h>
 
-#include <map>
-#include <memory>
-#include <utility>
+#ifdef DEEPSUKI_QQNT_MODULES
+module deepsuki.qqnt.net.backup_dns;
+import std;
+#endif
 
 namespace deepsuki::qqnt::net {
 namespace {

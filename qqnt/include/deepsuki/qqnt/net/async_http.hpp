@@ -1,31 +1,14 @@
 #pragma once
 
-#include <cstdint>
+#ifdef DEEPSUKI_QQNT_MODULES
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
+#include <cstddef>
 #include <expected>
 #include <functional>
 #include <string>
 #include <unordered_map>
-#include <vector>
-
-namespace trantor {
-class EventLoop;
-}
-
-namespace deepsuki::qqnt::net {
-
-struct AsyncHttpResponse {
-    int status{0};
-    std::string body;
-};
-
-// One-shot HTTP/1.1 exchange on the caller's EventLoop. Header values are not logged.
-void asyncHttp(
-    trantor::EventLoop* loop,
-    std::string method,
-    std::string url,
-    std::unordered_map<std::string, std::string> headers,
-    std::string body,
-    std::size_t maxBodyBytes,
-    std::function<void(std::expected<AsyncHttpResponse, std::string>)> callback);
-
-} // namespace deepsuki::qqnt::net
+#include "deepsuki/qqnt/net/http.hpp"
+import deepsuki.qqnt.net.async_http;
+#else
+#include "async_http.cppm"
+#endif

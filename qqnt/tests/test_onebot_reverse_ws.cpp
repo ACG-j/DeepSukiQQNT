@@ -2,7 +2,7 @@
 #include <trantor/net/EventLoopThread.h>
 #include <trantor/net/TcpServer.h>
 
-#include "deepsuki/qqnt/net/http_ws_util.hpp"
+#include "deepsuki/qqnt/net/websocket.hpp"
 #include "deepsuki/qqnt/onebot11/server.hpp"
 
 #include <array>
