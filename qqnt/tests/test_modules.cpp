@@ -44,6 +44,8 @@ static_assert(std::same_as<decltype(net::parseSimpleUrl({})), std::optional<net:
 static_assert(std::default_initializable<net::HttpRequest>);
 static_assert(std::default_initializable<net::WsReaderState>);
 static_assert(std::constructible_from<net::detail::HttpResponseReader, std::size_t>);
-static_assert(std::is_function_v<decltype(net::asyncHttp)>);
-static_assert(std::is_function_v<decltype(net::resolveWithBackupDns)>);
+static_assert(requires {
+    { net::asyncHttp(nullptr, {}, {}, {}, {}, 0, {}) } -> std::same_as<void>;
+    { net::resolveWithBackupDns(nullptr, {}, {}, {}) } -> std::same_as<void>;
+});
 static_assert(std::same_as<decltype(net::decodeResourceBase64({})), net::ResourceResult>);

@@ -1,4 +1,5 @@
 module;
+#include "../platform/mingw_intrinsics.hpp"
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/InetAddress.h>
 #include <trantor/net/Resolver.h>

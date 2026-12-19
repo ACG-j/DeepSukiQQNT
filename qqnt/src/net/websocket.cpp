@@ -1,4 +1,5 @@
 module;
+#include "../platform/mingw_intrinsics.hpp"
 #include <trantor/net/TcpConnection.h>
 #include <openssl/rand.h>
 #include <openssl/sha.h>

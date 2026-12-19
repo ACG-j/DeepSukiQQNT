@@ -1,4 +1,5 @@
 module;
+#include "../platform/mingw_intrinsics.hpp"
 #ifdef _WIN32
 #include <winsock2.h>
 #else

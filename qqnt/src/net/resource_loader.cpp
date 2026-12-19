@@ -1,4 +1,5 @@
 module;
+#include "../platform/mingw_intrinsics.hpp"
 #include <trantor/net/EventLoop.h>
 
 #ifndef _WIN32

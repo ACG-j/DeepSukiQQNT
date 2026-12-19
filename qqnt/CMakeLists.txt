@@ -176,6 +176,14 @@ target_link_libraries(deepsuki_qqnt PUBLIC
     ZLIB::ZLIB
 )
 
+if(MINGW)
+    # Trantor 1.5.28 exports a Windows 7 baseline; QQNT targets Windows 10.
+    get_target_property(trantor_defines Trantor::Trantor INTERFACE_COMPILE_DEFINITIONS)
+    if("_WIN32_WINNT=0x0601" IN_LIST trantor_defines)
+        list(REMOVE_ITEM trantor_defines "_WIN32_WINNT=0x0601")
+        set_property(TARGET Trantor::Trantor PROPERTY INTERFACE_COMPILE_DEFINITIONS "${trantor_defines}")
+    endif()
+endif()
 if(WIN32)
     target_link_libraries(deepsuki_qqnt PUBLIC ws2_32 PRIVATE advapi32)
     target_compile_definitions(deepsuki_qqnt PUBLIC
