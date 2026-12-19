@@ -6,7 +6,10 @@ on:
       - 'CMakeLists.txt'
       - 'mcpp.toml'
       - 'qqnt/**'
+      - 'vcpkg.json'
+      - '.github/vcpkg-triplets/arm64-mingw-static-release.cmake'
       - 'scripts/build_release.py'
+      - 'scripts/run_windows_arm64_ctest.py'
       - 'scripts/qqnt_version.py'
       - 'scripts/test_release_version.py'
       - 'scripts/module_probe/**'
@@ -126,9 +129,18 @@ jobs:
           ctest --test-dir build/qqnt-ci --no-tests=error --output-on-failure --timeout 90 -E '^qsign_auth$'
 
   windows-arm64:
-    name: MinGW g++ C++26 module probe (Windows ARM64)
+    name: MinGW g++ C++26 modules and CTest (Windows ARM64)
     runs-on: windows-11-arm
-    timeout-minutes: 15
+    timeout-minutes: 180
+    env:
+      CC: gcc
+      CXX: g++
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+      VCPKG_DISABLE_METRICS: '1'
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+      VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}/.github/vcpkg-triplets
+      VCPKG_ROOT: ${{ github.workspace }}/build/vcpkg
+      VCPKG_TRIPLET: arm64-mingw-static-release
     steps:
       - uses: actions/checkout@v4
         with:
@@ -138,14 +150,42 @@ jobs:
         run: ./scripts/setup_windows_arm_gcc.ps1
       - name: Check module linkage, bounds exceptions and threads
         shell: pwsh
-        env:
-          CC: gcc
-          CXX: g++
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:RUNNER_ARCH -ne 'ARM64') { throw 'Expected a native Windows ARM64 runner' }
           python -m pip install --upgrade --only-binary=:all: 'cmake>=4.5'
           if ((g++ -dumpmachine) -ne 'aarch64-w64-mingw32') { throw 'Wrong GCC target' }
           g++ --version
           cmake -S scripts/module_probe -B build/probe -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/probe
           ctest --test-dir build/probe --no-tests=error --output-on-failure
+
+      - name: Cache ARM64 test dependencies
+        uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-ci-${{ env.VCPKG_TRIPLET }}-${{ env.ARM_GCC_ARCHIVE }}-${{ hashFiles('vcpkg.json', '.github/vcpkg-triplets/arm64-mingw-static-release.cmake') }}
+
+      - name: Bootstrap the release vcpkg baseline
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git clone --depth 1 --branch 2026.01.16 https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+          $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          if ((git -C $env:VCPKG_ROOT rev-parse HEAD) -ne $baseline) { throw 'Wrong vcpkg baseline' }
+          & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+
+      - name: Install native release dependencies and Catch2
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          & "$env:VCPKG_ROOT/vcpkg.exe" install --triplet $env:VCPKG_TRIPLET --host-triplet $env:VCPKG_TRIPLET --x-feature=tests
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content 'build/vcpkg/buildtrees/*/*-out.log' -Tail 12 -ErrorAction SilentlyContinue
+            exit 1
+          }
+
+      - name: Build and run native QQNT CTest and loopback integration
+        shell: pwsh
+        run: python scripts/run_windows_arm64_ctest.py --triplet $env:VCPKG_TRIPLET --vcpkg-root $env:VCPKG_ROOT

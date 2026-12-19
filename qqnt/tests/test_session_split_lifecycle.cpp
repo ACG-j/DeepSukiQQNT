@@ -4,10 +4,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <trantor/net/EventLoop.h>
 #include <trantor/net/EventLoopThread.h>
+#include <trantor/net/TcpClient.h>
 
 #include <array>
 #include <chrono>
 #include <future>
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -95,6 +98,7 @@ TEST_CASE("BotSession cancels synchronously from the QR callback and can start a
     CHECK(states[1] == QrLoginState::Cancelled);
     CHECK(states[2] == QrLoginState::WaitingForScan);
     CHECK(states.back() == QrLoginState::Online);
+    server.stop();
 }
 
 TEST_CASE("BotSession publishes the cleared identity before logout observers and completion",
@@ -147,4 +151,30 @@ TEST_CASE("BotSession publishes the cleared identity before logout observers and
     CHECK(offlineTitle == "Logout");
     CHECK(events == std::vector<std::string>{"idle", "logout", "after"});
     CHECK(server.msf().unregisterCount() == 1);
+    server.stop();
+}
+
+TEST_CASE("session fixture reports a rejected frame on the test thread", "[session][integration]") {
+    trantor::EventLoopThread thread("session-frame-error");
+    thread.run();
+    auto* loop = thread.getLoop();
+    LoopbackMockServer server(loop);
+    server.start();
+
+    auto closed = std::make_shared<std::promise<void>>();
+    auto result = closed->get_future();
+    auto client = std::make_shared<trantor::TcpClient>(
+        loop, trantor::InetAddress("127.0.0.1", server.msf().port()), "invalid-frame");
+    loop->runInLoop([client, closed] {
+        client->setConnectionCallback([closed](const trantor::TcpConnectionPtr& conn) {
+            if (conn->connected()) {
+                conn->send("\0\0\0\4", 4);  // Length prefix without a service header.
+            } else {
+                closed->set_value();
+            }
+        });
+        client->connect();
+    });
+    REQUIRE(result.wait_for(5s) == std::future_status::ready);
+    REQUIRE_THROWS_AS(server.stop(), std::runtime_error);
 }

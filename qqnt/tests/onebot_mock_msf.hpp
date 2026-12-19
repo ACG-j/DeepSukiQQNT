@@ -1,6 +1,5 @@
 #pragma once
 
-#include <catch2/catch_test_macros.hpp>
 #include <trantor/net/TcpConnection.h>
 #include <trantor/net/TcpServer.h>
 
@@ -81,7 +80,9 @@ public:
                     }
                     std::vector<uint8_t> frame(msfBuf_.begin(), msfBuf_.begin() + total);
                     msfBuf_.erase(0, total);
-                    handleMsfFrame(conn, frame);
+                    if (const auto* error = handleMsfFrame(conn, frame)) {
+                        frameError_ = error;
+                    }
                 }
             });
         signServer_.setRecvMessageCallback(
@@ -96,6 +97,9 @@ public:
         msfServer_.start();
         signServer_.start();
     }
+
+    // Only the test thread asserts through Catch2. Record static labels, never frame data.
+    std::string_view frameError() const { return frameError_.load(); }
 
     uint16_t msfPort() const { return msfServer_.address().toPort(); }
     uint16_t signPort() const { return signServer_.address().toPort(); }
@@ -180,17 +184,17 @@ public:
     }
 
 private:
-    void handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<const uint8_t> frame) {
+    const char* handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<const uint8_t> frame) {
         auto parsed = codec::parseServiceFrame(frame);
-        REQUIRE(parsed.has_value());
+        if (!parsed.has_value()) return "Service frame";
         auto plain = codec::decryptServicePayload(*parsed, d2Key);
-        REQUIRE(plain.has_value());
+        if (!plain.has_value()) return "Service payload decryption";
 
         codec::Reader r(*plain);
         std::span<const uint8_t> headSpan;
         std::span<const uint8_t> bodySpan;
-        REQUIRE(r.pref32Incl(headSpan));
-        REQUIRE(r.pref32Incl(bodySpan));
+        if (!r.pref32Incl(headSpan)) return "SSO envelope header";
+        if (!r.pref32Incl(bodySpan)) return "SSO envelope body";
 
         if (parsed->protocol == codec::ServiceProtocol::Protocol13) {
             codec::Reader hr(headSpan);
@@ -200,7 +204,7 @@ private:
                     parsed->sequence, cmd, 0, "", bodySpan, d2Key);
                 conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
             }
-            return;
+            return nullptr;
         }
 
         codec::Reader hr(headSpan);
@@ -211,13 +215,13 @@ private:
         std::span<const uint8_t> zeros;
         std::string tgt;
         std::string cmd;
-        REQUIRE(hr.i32(seq));
-        REQUIRE(hr.i32(subApp));
-        REQUIRE(hr.i32(loc));
-        REQUIRE(hr.u8(b));
-        REQUIRE(hr.raw(11, zeros));
-        REQUIRE(hr.pref32Incl(tgt));
-        REQUIRE(hr.pref32Incl(cmd));
+        if (!hr.i32(seq)) return "P12 sequence";
+        if (!hr.i32(subApp)) return "P12 sub-app";
+        if (!hr.i32(loc)) return "P12 locale";
+        if (!hr.u8(b)) return "P12 flag byte";
+        if (!hr.raw(11, zeros)) return "P12 reserved bytes";
+        if (!hr.pref32Incl(tgt)) return "P12 ticket";
+        if (!hr.pref32Incl(cmd)) return "P12 command";
 
         if (cmd == "trpc.msg.register_proxy.RegisterProxy.SsoInfoSync") {
             ProtoWriter rsp;
@@ -242,7 +246,7 @@ private:
         } else if (cmd == "OidbSvcTrpcTcp.0x11c4_200") {
             ++imageDownloadCount;
             const auto request = protocol::decodeOidb(bodySpan);
-            REQUIRE(request.has_value());
+            if (!request.has_value()) return "0x11c4_200 OIDB request";
             const auto expectedBody = [](bool sticker) {
                 ProtoWriter body;
                 body.nestedField(1, [](ProtoWriter& head) {
@@ -289,12 +293,16 @@ private:
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
         } else if (cmd == "OidbSvcTrpcTcp.0xcd4_1") {
             auto request = protocol::decodeOidb(bodySpan);
-            REQUIRE(request.has_value());
-            CHECK(request->command == 0xcd4);
-            CHECK(request->service == 1);
+            if (!request.has_value()) return "0xcd4_1 OIDB request";
+            const bool validCommand = request->command == 0xcd4;
+            const bool validService = request->service == 1;
             auto oidb = protocol::encodeOidb(0xcd4, 1, {});
             auto rep = buildSsoReplyFrame(seq, cmd, 0, "", oidb, d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+            // These checks were non-fatal: send the same reply before reporting a mismatch.
+            if (!validCommand && !validService) return "0xcd4_1 OIDB command and service";
+            if (!validCommand) return "0xcd4_1 OIDB command";
+            if (!validService) return "0xcd4_1 OIDB service";
         } else if (cmd == "trpc.group.long_msg_interface.MsgService.SsoSendLongMsg") {
             ProtoWriter rsp;
             rsp.nestedField(2, [](ProtoWriter& result) { result.stringField(3, "mock-forward-resid"); });
@@ -318,8 +326,10 @@ private:
             auto rep = buildSsoReplyFrame(seq, cmd, 0, "", rsp.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
         }
+        return nullptr;
     }
 
+    std::atomic<const char*> frameError_{""};
     trantor::TcpServer msfServer_;
     trantor::TcpServer signServer_;
     std::mutex mutex_;

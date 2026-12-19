@@ -6,7 +6,7 @@
 
 namespace session_lifecycle_test {
 
-LoopbackMockServer::~LoopbackMockServer() { stop(); }
+LoopbackMockServer::~LoopbackMockServer() { shutdown(); }
 
 void LoopbackMockServer::start() {
     std::promise<void> started;
@@ -20,6 +20,11 @@ void LoopbackMockServer::start() {
 }
 
 void LoopbackMockServer::stop() {
+    shutdown();
+    msf_.checkFrames();
+}
+
+void LoopbackMockServer::shutdown() {
     if (stopped_.exchange(true)) return;
     std::promise<void> stopped;
     auto done = stopped.get_future();
