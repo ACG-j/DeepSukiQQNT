@@ -6,14 +6,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 186px;
-  margin-top: 0.65rem;
+  min-height: 152px;
   padding: 1.5rem 1.75rem;
   border-radius: var(--radius-xl);
   border: 1px solid var(--border);
   background: var(--hero-bg);
   box-shadow: var(--shadow-md), var(--inner-shine);
-  overflow: visible;
+  overflow: hidden;
 }
 
 .overview-hero-decor {
@@ -61,7 +60,7 @@
   display: flex;
   align-items: center;
   gap: 1.15rem;
-  max-width: min(100%, 36rem);
+  max-width: 100%;
   min-width: 0;
 }
 
@@ -129,40 +128,10 @@
   margin-top: 0.35rem;
 }
 
-.overview-hero-mascot {
-  position: absolute;
-  right: 1.85rem;
-  bottom: 0;
-  z-index: 3;
-  height: 222px;
-  width: auto;
-  object-fit: contain;
-  object-position: bottom center;
-  pointer-events: none;
-  filter: drop-shadow(0 10px 22px rgba(110, 48, 96, 0.18));
-  user-select: none;
-}
-
-@media (max-width: 960px) {
-  .overview-hero-mascot {
-    height: 178px;
-    right: 0.5rem;
-    opacity: 0.88;
-  }
-}
-
 @media (max-width: 680px) {
   .overview-hero {
-    margin-top: 0;
     padding: 1.15rem;
-    min-height: 150px;
-    overflow: hidden;
-  }
-
-  .overview-hero-mascot {
-    height: 150px;
-    right: -18px;
-    opacity: 0.32;
+    min-height: 132px;
   }
 
   .hero-avatar {

@@ -5,9 +5,15 @@
 }
 
 html {
-  font-size: 15px;
+  font-size: 16.5px;
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
+}
+
+@media (max-width: 680px) {
+  html {
+    font-size: 15.5px;
+  }
 }
 
 body {

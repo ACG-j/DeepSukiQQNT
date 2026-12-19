@@ -1,6 +1,5 @@
 import { KeyRound, MessageSquare, RefreshCw } from "lucide-react";
 import mascotAvatar from "../../assets/mascot-avatar.webp";
-import sakuraMascot from "../../assets/sakura-mascot.webp";
 import type { Status } from "../../api/types";
 import { Button } from "../../components/Controls";
 import { Pill } from "../../components/Ui";
@@ -83,8 +82,6 @@ export function OverviewHero({
           </div>
         </div>
       </div>
-
-      <img className="overview-hero-mascot" src={sakuraMascot} alt="" aria-hidden="true" />
     </section>
   );
 }
