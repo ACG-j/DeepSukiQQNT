@@ -140,6 +140,7 @@ jobs:
       CC: gcc
       CXX: g++
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
+      FULL_SUITE: ${{ github.event_name == 'workflow_dispatch' }}
       VCPKG_DISABLE_METRICS: '1'
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
       VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}/.github/vcpkg-triplets
@@ -177,7 +178,7 @@ jobs:
       - name: Identify ARM64 test dependencies
         id: abi
         shell: pwsh
-        run: ./scripts/prepare_windows_vcpkg_cache.ps1 -Triplet $env:VCPKG_TRIPLET -Tests
+        run: ./scripts/prepare_windows_vcpkg_cache.ps1 -Triplet $env:VCPKG_TRIPLET -Tests:($env:FULL_SUITE -eq 'true')
       - uses: actions/cache@v4
         with:
           path: vcpkg-cache
@@ -185,12 +186,14 @@ jobs:
           restore-keys: |
             vcpkg-ci-v2-${{ env.VCPKG_TRIPLET }}-${{ steps.abi.outputs.toolchain }}-
 
-      - name: Install native release dependencies and Catch2
+      - name: Install native dependencies
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
           $env:Path = $env:DEEPSUKI_VCPKG_PATH
-          & "$env:VCPKG_ROOT/vcpkg.exe" install --x-abi-tools-use-exact-versions --triplet $env:VCPKG_TRIPLET --host-triplet $env:VCPKG_TRIPLET --x-feature=tests
+          $features = @()
+          if ($env:FULL_SUITE -eq 'true') { $features += '--x-feature=tests' }
+          & "$env:VCPKG_ROOT/vcpkg.exe" install --x-abi-tools-use-exact-versions --triplet $env:VCPKG_TRIPLET --host-triplet $env:VCPKG_TRIPLET @features
           if ($LASTEXITCODE -ne 0) {
             Get-Content 'build/vcpkg/buildtrees/*/*-out.log' -Tail 12 -ErrorAction SilentlyContinue
             exit 1
@@ -198,4 +201,7 @@ jobs:
 
       - name: Build and run native QQNT CTest and loopback integration
         shell: pwsh
-        run: python scripts/run_windows_arm64_ctest.py --triplet $env:VCPKG_TRIPLET --vcpkg-root $env:VCPKG_ROOT
+        run: |
+          $suite = @()
+          if ($env:FULL_SUITE -ne 'true') { $suite += '--integration-only' }
+          python scripts/run_windows_arm64_ctest.py --triplet $env:VCPKG_TRIPLET --vcpkg-root $env:VCPKG_ROOT @suite

@@ -7,7 +7,8 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
 find_package(c-ares CONFIG REQUIRED)
 
-option(DEEPSUKI_QQNT_BUILD_TESTS "Build qqnt unit tests" ${DEEPSUKI_BUILD_TESTS})
+option(DEEPSUKI_QQNT_BUILD_TESTS "Build qqnt tests" ${DEEPSUKI_BUILD_TESTS})
+option(DEEPSUKI_QQNT_BUILD_CATCH2 "Also build the Catch2 suite" ON)
 option(DEEPSUKI_QQNT_BUILD_TOOLS "Build qqnt command line tools" ON)
 
 add_library(deepsuki_qqnt STATIC
@@ -303,6 +304,26 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
     add_test(NAME qqnt_c_consumer COMMAND qqnt_c_consumer)
     set_tests_properties(qqnt_c_consumer PROPERTIES TIMEOUT 15)
 
+    if(DEEPSUKI_QQNT_BUILD_TOOLS)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME qqnt_probe_integration
+                COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_probe_integration.py"
+                    "$<TARGET_FILE:qqnt_probe>")
+            set_tests_properties(qqnt_probe_integration PROPERTIES TIMEOUT 60)
+            foreach(suite IN ITEMS config onebot_message)
+                add_test(NAME qqnt_${suite}_integration
+                    COMMAND "${Python3_EXECUTABLE}"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}_integration.py"
+                        "$<TARGET_FILE:qqnt_onebot>")
+                set_tests_properties(qqnt_${suite}_integration PROPERTIES TIMEOUT 30)
+            endforeach()
+        endif()
+    endif()
+endif()
+
+if(DEEPSUKI_QQNT_BUILD_TESTS AND DEEPSUKI_QQNT_BUILD_CATCH2)
     find_package(Catch2 3 CONFIG REQUIRED)
     add_executable(deepsuki_qqnt_tests
         tests/test_crypto.cpp
@@ -379,22 +400,4 @@ if(DEEPSUKI_QQNT_BUILD_TESTS)
     # The hidden live cross-check consumes sensitive values through stdin and
     # is run only when explicitly selected, never by ordinary CTest discovery.
     catch_discover_tests(deepsuki_qqnt_tests TEST_SPEC "~[.]" PROPERTIES TIMEOUT 30)
-
-    if(DEEPSUKI_QQNT_BUILD_TOOLS)
-        find_package(Python3 COMPONENTS Interpreter QUIET)
-        if(Python3_Interpreter_FOUND)
-            add_test(NAME qqnt_probe_integration
-                COMMAND "${Python3_EXECUTABLE}"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_probe_integration.py"
-                    "$<TARGET_FILE:qqnt_probe>")
-            set_tests_properties(qqnt_probe_integration PROPERTIES TIMEOUT 60)
-            foreach(suite IN ITEMS config onebot_message)
-                add_test(NAME qqnt_${suite}_integration
-                    COMMAND "${Python3_EXECUTABLE}"
-                        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${suite}_integration.py"
-                        "$<TARGET_FILE:qqnt_onebot>")
-                set_tests_properties(qqnt_${suite}_integration PROPERTIES TIMEOUT 30)
-            endforeach()
-        endif()
-    endif()
 endif()

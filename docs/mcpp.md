@@ -38,7 +38,7 @@ mcpp test --profile release --timeout 90              # 运行原有 Catch2 套�
 
 `mcpp test` 从开发依赖构建 Catch2（含 `main`），并把现有 C++ 测试链接为一个 Catch2 程序。它不会运行 CTest 的 Python 集成测试。真实签名服务测试默认跳过，不要在普通开发测试中设置 `DEEPSUKI_TEST_QSIGN_URL`。这套开发产物使用所选工具链与依赖前缀，不当作正式 Release 包。
 
-[mcpp PR 检查](../.github/workflows/mcpp.yml) 在 Linux x64、ARM64 和 Windows x64 上构建两个 CLI，执行 probe、config、management、onebot_message 四组 Python 集成测试。最后一组仅用本地模拟签名和 MSF 对端。Linux 另用真正的 C17 消费者链接本次静态库；日常 Catch2 和模块增量探针只在 Linux x64 跑，手动运行可增加 ARM64 Catch2。Windows x64 检查 PE 架构和 DLL 导入。Windows ARM64 保留原生 GCC + CTest；完整 CMake 矩阵由 `QQNT C++ compatibility` 手动触发。
+[mcpp PR 检查](../.github/workflows/mcpp.yml) 在 Linux x64、ARM64 和 Windows x64 上构建两个 CLI，执行 probe、config、management、onebot_message 四组 Python 集成测试。最后一组仅用本地模拟签名和 MSF 对端。Linux 另用真正的 C17 消费者链接本次静态库；日常 Catch2 和模块增量探针只在 Linux x64 跑，手动运行可增加 ARM64 Catch2。Windows x64 检查 PE 架构和 DLL 导入。Windows ARM64 保留原生 GCC + CTest，普通 PR 只构建纯 C 消费者和两个 CLI，运行 C 接口和四组集成测试；含 Catch2 的完整 CMake 矩阵由 `QQNT C++ compatibility` 手动触发。
 
 用以下命令复现：
 

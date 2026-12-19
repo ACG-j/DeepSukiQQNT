@@ -15,12 +15,14 @@ INTEGRATION_TESTS = {
 }
 
 
-def check_test_registration(ctest: list[str]) -> None:
+def check_test_registration(ctest: list[str], integration_only: bool) -> None:
     listing = subprocess.check_output(ctest + ["--show-only=json-v1"], cwd=ROOT)
     tests = json.loads(listing)["tests"]
     missing = INTEGRATION_TESTS - {test["name"] for test in tests if test.get("command")}
     if missing:
         raise SystemExit("Missing CTest integration tests: " + ", ".join(sorted(missing)))
+    if integration_only:
+        return
     catch_tests = sum(
         Path(test["command"][0]).stem == "deepsuki_qqnt_tests"
         for test in tests if test.get("command")
@@ -34,6 +36,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--triplet", required=True)
     parser.add_argument("--vcpkg-root", required=True, type=Path)
+    parser.add_argument("--integration-only", action="store_true")
     args = parser.parse_args()
     check_version()
     toolchain = args.vcpkg_root.resolve() / "scripts" / "buildsystems" / "vcpkg.cmake"
@@ -46,13 +49,14 @@ def main() -> None:
     build_trantor(work / "trantor", prefix, toolchain, args.triplet, link)
     cmake_configure(ROOT, build, prefix, toolchain, args.triplet, link + [
         "-DDEEPSUKI_QQNT_BUILD_TESTS=ON",
+        f"-DDEEPSUKI_QQNT_BUILD_CATCH2={'OFF' if args.integration_only else 'ON'}",
         "-DDEEPSUKI_QQNT_BUILD_TOOLS=ON",
         f"-DPython3_EXECUTABLE={Path(sys.executable).as_posix()}",
     ])
     run(["cmake", "--build", str(build)])
     # Match the other compatibility jobs: no QSign service suite in QQNT CI.
     ctest = ["ctest", "--test-dir", str(build), "-E", "^qsign_auth$"]
-    check_test_registration(ctest)
+    check_test_registration(ctest, args.integration_only)
     run(ctest + ["--no-tests=error", "--output-on-failure", "--timeout", "90"])
 
 

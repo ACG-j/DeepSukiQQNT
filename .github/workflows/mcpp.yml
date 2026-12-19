@@ -67,8 +67,10 @@ jobs:
           key: mcpp-v2-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'qqnt/**') }}
           restore-keys: |
             mcpp-v2-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-
-      - name: Prepare native Trantor
+      - name: Prepare native Trantor and refresh the package index
         run: |
+          # Restored xlings state can mark a missing package index as fresh.
+          if [ -d "$RUNNER_TEMP/mcpp/registry/data/xpkgs" ]; then mcpp index update; fi
           python3 scripts/qqnt_version.py check
           PYTHONPATH=scripts python3 -c 'from prepare_mcpp import install_trantor; install_trantor()'
       - name: Build QQNT once and verify the C ABI and CLI integrations

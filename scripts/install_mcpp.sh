@@ -18,12 +18,16 @@ bin/mcpp self config --mirror GLOBAL
 if [ "$(uname -m)" = aarch64 ]; then
     # The build.mcpp host sub-build does not inherit the target sysroot flag.
     # Configure both in this isolated CI/image home, never in the user's home.
-    cat >> config.toml <<'CONFIG'
+    # Debian splits the kernel UAPI across two include roots. Expose only
+    # the kernel headers, never the distro libc ahead of the host sysroot.
+    mkdir -p native/uapi
+    ln -s /usr/include/linux /usr/include/asm-generic "/usr/include/$(${CXX:-g++} -print-multiarch)/asm" native/uapi/
+    cat >> config.toml <<CONFIG
 
 [target.aarch64-linux-gnu]
 sysroot = "glibc@system"
 [target.aarch64-linux-gnu.layers]
-kernel-abi = { path = "/usr/include" }
+kernel-abi = { path = "$PWD/native/uapi" }
 CONFIG
     mkdir -p native/bin native/lib64
     ln -s "$(command -v "${CXX:-g++}")" native/bin/g++
