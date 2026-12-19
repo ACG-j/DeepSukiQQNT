@@ -1,12 +1,13 @@
 #include "session_requests.hpp"
 
-#include "deepsuki/qqnt/highway/frame.hpp"
-#include "deepsuki/qqnt/highway/uploader.hpp"
 #include "deepsuki/qqnt/net/http.hpp"
-#include "deepsuki/qqnt/protocol/group_operations.hpp"
 
 #include "session_secret.hpp"
 #include <trantor/net/EventLoop.h>
+
+import deepsuki.qqnt.protocol.highway_session;
+import deepsuki.qqnt.highway.frame;
+import deepsuki.qqnt.highway.uploader;
 
 namespace deepsuki::qqnt::session::detail {
 

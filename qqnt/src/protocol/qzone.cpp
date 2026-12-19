@@ -1,10 +1,11 @@
-#include "deepsuki/qqnt/protocol/qzone.hpp"
-
-#include "deepsuki/qqnt/net/async_http.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
-
+module;
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 #include <nlohmann/json.hpp>
-#include <memory>
+
+module deepsuki.qqnt.protocol.qzone;
+import std;
+import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.async_http;
 
 namespace deepsuki::qqnt::protocol {
 namespace {

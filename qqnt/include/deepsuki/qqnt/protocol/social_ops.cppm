@@ -1,5 +1,4 @@
-#pragma once
-
+module;
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -7,7 +6,9 @@
 #include <string_view>
 #include <vector>
 
-namespace deepsuki::qqnt::protocol {
+export module deepsuki.qqnt.protocol.social_ops;
+
+export namespace deepsuki::qqnt::protocol {
 
 struct OcrPoint {
     std::int32_t x{0};
@@ -72,6 +73,35 @@ struct RecallNudgeRequest {
 // OidbSvcTrpcTcp.0xe07_0 — image OCR. The image URL is not copied into errors.
 [[nodiscard]] std::vector<std::uint8_t> buildImageOcrOidb(std::string_view imageUrl);
 [[nodiscard]] std::expected<OcrResult, std::string> parseImageOcrOidb(
+    std::span<const std::uint8_t> oidbPayload);
+
+// OidbSvcTrpcTcp.0x5d6_1 (group) / 0x5d6_18 (friend)
+[[nodiscard]] std::vector<std::uint8_t> buildPinGroupOidb(
+    std::uint64_t groupUin,
+    bool isPin,
+    std::int32_t timestampSec = 0);
+[[nodiscard]] std::vector<std::uint8_t> buildPinFriendOidb(
+    std::string_view friendUid,
+    bool isPin,
+    std::int32_t timestampSec = 0);
+[[nodiscard]] std::expected<void, std::string> parsePinOidb(
+    std::span<const std::uint8_t> oidbPayload);
+
+// OidbSvcTrpcTcp.0xed3_1
+[[nodiscard]] std::vector<std::uint8_t> buildNudgeOidb(
+    std::uint64_t peerUin,
+    std::uint64_t targetUin,
+    bool isGroup);
+[[nodiscard]] std::expected<void, std::string> parseNudgeOidb(
+    std::span<const std::uint8_t> oidbPayload);
+
+// OidbSvcTrpcTcp.0x9082_1 (add) / 0x9082_2 (reduce)
+[[nodiscard]] std::vector<std::uint8_t> buildGroupReactionOidb(
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
+    std::string_view code,
+    bool isAdd);
+[[nodiscard]] std::expected<void, std::string> parseGroupReactionOidb(
     std::span<const std::uint8_t> oidbPayload);
 
 }  // namespace deepsuki::qqnt::protocol

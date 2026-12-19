@@ -1,8 +1,6 @@
 #pragma once
 
 #include "deepsuki/qqnt/protocol/contact_services.hpp"
-#include "deepsuki/qqnt/protocol/social_ops.hpp"
-#include "deepsuki/qqnt/protocol/system_services.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -11,6 +9,9 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.protocol.social_ops;
 
 namespace deepsuki::qqnt::runtime::detail {
 

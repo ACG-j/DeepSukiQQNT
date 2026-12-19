@@ -2,7 +2,7 @@
 
 #include "deepsuki/qqnt/codec/service_frame.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
-#include "deepsuki/qqnt/msf/msf_client.hpp"
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 #include "deepsuki/qqnt/platform/profile.hpp"
 #include "deepsuki/qqnt/sign/qsign_client.hpp"
 
@@ -17,9 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace trantor {
-class EventLoop;
-}
+import deepsuki.qqnt.msf.msf_client;
 
 namespace deepsuki::qqnt::msf {
 

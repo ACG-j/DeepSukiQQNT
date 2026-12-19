@@ -1,9 +1,10 @@
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
-#include "deepsuki/qqnt/protocol/rich_media.hpp"
 #include "deepsuki/qqnt/codec/sso.hpp"
 
 #include <ctime>
 #include "message_fields.hpp"
+
+import deepsuki.qqnt.protocol.rich_media;
 
 namespace deepsuki::qqnt::protocol {
 

@@ -13,6 +13,16 @@ import deepsuki.qqnt.crypto.tea;
 import deepsuki.qqnt.crypto.secp192k1;
 import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.highway.frame;
+import deepsuki.qqnt.highway.uploader;
+import deepsuki.qqnt.msf.msf_client;
+import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.highway_session;
+import deepsuki.qqnt.protocol.group_operations;
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.qzone;
 
 import deepsuki.qqnt.device_identity;
 import deepsuki.qqnt.platform.profile;
@@ -49,3 +59,17 @@ static_assert(requires {
     { net::resolveWithBackupDns(nullptr, {}, {}, {}) } -> std::same_as<void>;
 });
 static_assert(std::same_as<decltype(net::decodeResourceBase64({})), net::ResourceResult>);
+
+namespace protocol = qq::protocol;
+static_assert(std::default_initializable<qq::msf::MsfOptions>);
+static_assert(requires {
+    { qq::highway::encodeHighwayFrame({}, {}) } -> std::same_as<Bytes>;
+    { qq::highway::uploadHighwayFrames(nullptr, {}, {}, {}) } -> std::same_as<void>;
+    { protocol::decodeOidb({}) } -> std::same_as<std::expected<protocol::OidbEnvelope, std::string>>;
+    { protocol::buildHighwaySessionReq({}) } -> std::same_as<Bytes>;
+    { protocol::buildGroupMuteGlobalOidb(1, true) } -> std::same_as<Bytes>;
+    { protocol::buildPinGroupOidb(1, false) } -> std::same_as<Bytes>;
+    { protocol::buildSsoHeartBeatRequest() } -> std::same_as<Bytes>;
+    { protocol::richHighwayCommandId(protocol::RichMediaKind::Image, false, false) } -> std::same_as<std::uint32_t>;
+    { protocol::qzoneGtk({}) } -> std::same_as<std::uint32_t>;
+});

@@ -7,13 +7,14 @@
 #include <span>
 
 #include "deepsuki/qqnt/crypto/secp192k1.hpp"
-#include "deepsuki/qqnt/protocol/system_services.hpp"
 #include "deepsuki/qqnt/session/session_store.hpp"
 
 #include "deepsuki/qqnt/wtlogin/login_reply.hpp"
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/tlv.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
+
+import deepsuki.qqnt.protocol.system_services;
 
 using namespace deepsuki::qqnt;
 

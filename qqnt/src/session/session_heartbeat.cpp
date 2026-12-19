@@ -1,9 +1,9 @@
 #include "session_heartbeat.hpp"
 #include "session_channel.hpp"
 
-#include "deepsuki/qqnt/protocol/system_services.hpp"
-
 #include <algorithm>
+
+import deepsuki.qqnt.protocol.system_services;
 
 namespace deepsuki::qqnt::session::detail {
 

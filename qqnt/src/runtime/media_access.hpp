@@ -1,12 +1,13 @@
 #pragma once
 
 #include "deepsuki/qqnt/protocol/entities.hpp"
-#include "deepsuki/qqnt/protocol/group_operations.hpp"
-#include "deepsuki/qqnt/protocol/rich_media.hpp"
-#include "deepsuki/qqnt/protocol/social_ops.hpp"
 #include "deepsuki/qqnt/session/bot_session.hpp"
 
 #include <mutex>
+
+import deepsuki.qqnt.protocol.social_ops;
+import deepsuki.qqnt.protocol.rich_media;
+import deepsuki.qqnt.protocol.highway_session;
 
 namespace deepsuki::qqnt::runtime::detail {
 

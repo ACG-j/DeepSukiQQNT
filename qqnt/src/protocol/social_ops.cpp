@@ -1,7 +1,8 @@
-#include "deepsuki/qqnt/protocol/social_ops.hpp"
-
-#include "deepsuki/qqnt/protocol/system_services.hpp"
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
+module deepsuki.qqnt.protocol.social_ops;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.oidb;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
@@ -9,29 +10,19 @@ namespace {
 using codec::ProtoReader;
 using codec::ProtoWriter;
 
-template <typename Fn>
-void eachField(std::span<const std::uint8_t> data, Fn&& fn) {
-    ProtoReader reader(data);
-    std::uint32_t field = 0;
-    std::uint32_t wt = 0;
-    while (!reader.done() && reader.nextField(field, wt)) {
-        fn(reader, field, wt);
-    }
-}
+using proto_fields::visitFields;
 
-std::expected<void, std::string> checkVoidOidb(
-    std::span<const std::uint8_t> oidbPayload,
-    std::string_view label) {
-    auto oidb = decodeOidb(oidbPayload);
-    if (!oidb.has_value()) {
-        return std::unexpected(oidb.error());
+std::vector<std::uint8_t> bigEndianTsBytes(std::int32_t ts) {
+    if (ts == 0) {
+        ts = static_cast<std::int32_t>(std::time(nullptr));
     }
-    if (oidb->result != 0) {
-        return std::unexpected(
-            std::string(label) + " failed with result " + std::to_string(oidb->result) +
-            (oidb->message.empty() ? "" : ": " + oidb->message));
-    }
-    return {};
+    const std::uint32_t u = static_cast<std::uint32_t>(ts);
+    return {
+        static_cast<std::uint8_t>((u >> 24) & 0xFFU),
+        static_cast<std::uint8_t>((u >> 16) & 0xFFU),
+        static_cast<std::uint8_t>((u >> 8) & 0xFFU),
+        static_cast<std::uint8_t>(u & 0xFFU),
+    };
 }
 
 }  // namespace
@@ -176,7 +167,7 @@ std::expected<OcrResult, std::string> parseImageOcrOidb(std::span<const std::uin
     OcrResult out;
     std::int32_t retCode = 0;
     std::string wording;
-    eachField(oidb->body, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
+    visitFields(oidb->body, [&](ProtoReader& reader, std::uint32_t field, std::uint32_t wt) {
         if (field == 1 && wt == 0) {
             std::uint32_t value = 0;
             if (reader.readU32(value)) {
@@ -189,7 +180,7 @@ std::expected<OcrResult, std::string> parseImageOcrOidb(std::span<const std::uin
             if (!reader.readBytes(rsp)) {
                 return;
             }
-            eachField(rsp, [&](ProtoReader& rr, std::uint32_t rf, std::uint32_t rwt) {
+            visitFields(rsp, [&](ProtoReader& rr, std::uint32_t rf, std::uint32_t rwt) {
                 if (rf == 2 && rwt == 2) {
                     (void)rr.readString(out.language);
                     return;
@@ -203,7 +194,7 @@ std::expected<OcrResult, std::string> parseImageOcrOidb(std::span<const std::uin
                     return;
                 }
                 OcrText text;
-                eachField(detection, [&](ProtoReader& tr, std::uint32_t tf, std::uint32_t twt) {
+                visitFields(detection, [&](ProtoReader& tr, std::uint32_t tf, std::uint32_t twt) {
                     if (tf == 1 && twt == 2) {
                         (void)tr.readString(text.text);
                     } else if (tf == 2 && twt == 0) {
@@ -216,7 +207,7 @@ std::expected<OcrResult, std::string> parseImageOcrOidb(std::span<const std::uin
                         if (!tr.readBytes(polygon)) {
                             return;
                         }
-                        eachField(polygon, [&](ProtoReader& pr, std::uint32_t pf, std::uint32_t pwt) {
+                        visitFields(polygon, [&](ProtoReader& pr, std::uint32_t pf, std::uint32_t pwt) {
                             if (pf != 1 || pwt != 2) {
                                 (void)pr.skipField(pwt);
                                 return;
@@ -226,7 +217,7 @@ std::expected<OcrResult, std::string> parseImageOcrOidb(std::span<const std::uin
                                 return;
                             }
                             OcrPoint xy;
-                            eachField(point, [&](ProtoReader& cr, std::uint32_t cf, std::uint32_t cwt) {
+                            visitFields(point, [&](ProtoReader& cr, std::uint32_t cf, std::uint32_t cwt) {
                                 std::uint32_t value = 0;
                                 if (cwt == 0 && cr.readU32(value)) {
                                     if (cf == 1) {
@@ -257,6 +248,87 @@ std::expected<OcrResult, std::string> parseImageOcrOidb(std::span<const std::uin
         return std::unexpected("image OCR rejected with code " + std::to_string(retCode));
     }
     return out;
+}
+
+std::vector<std::uint8_t> buildPinGroupOidb(std::uint64_t groupUin, bool isPin, std::int32_t timestampSec) {
+    const std::vector<std::uint8_t> tsBytes = isPin ? bigEndianTsBytes(timestampSec) : std::vector<std::uint8_t>{};
+    ProtoWriter body;
+    body.varintField(1, 0);
+    body.nestedField(
+        2,
+        [&](ProtoWriter& buf) {
+            buf.varintField(2, groupUin);
+            buf.nestedField(
+                400,
+                [&](ProtoWriter& item) {
+                    item.varintField(1, 13569);
+                    item.messageField(2, tsBytes);
+                },
+                true);
+        },
+        true);
+    body.varintField(3, 11);
+    return encodeOidb(0x5d6, 1, body.data());
+}
+
+std::vector<std::uint8_t> buildPinFriendOidb(
+    std::string_view friendUid,
+    bool isPin,
+    std::int32_t timestampSec) {
+    const std::vector<std::uint8_t> tsBytes = isPin ? bigEndianTsBytes(timestampSec) : std::vector<std::uint8_t>{};
+    ProtoWriter body;
+    body.varintField(1, 0);
+    body.nestedField(
+        2,
+        [&](ProtoWriter& buf) {
+            buf.stringField(1, friendUid);
+            buf.nestedField(
+                400,
+                [&](ProtoWriter& item) {
+                    item.varintField(1, 13578);
+                    item.messageField(2, tsBytes);
+                },
+                true);
+        },
+        true);
+    body.varintField(3, 1);
+    return encodeOidb(0x5d6, 18, body.data());
+}
+
+std::expected<void, std::string> parsePinOidb(std::span<const std::uint8_t> oidbPayload) {
+    return checkVoidOidb(oidbPayload, "OidbSvcTrpcTcp.0x5d6");
+}
+
+std::vector<std::uint8_t> buildNudgeOidb(std::uint64_t peerUin, std::uint64_t targetUin, bool isGroup) {
+    ProtoWriter body;
+    body.varintField(1, targetUin);
+    if (isGroup) {
+        body.varintField(2, peerUin);
+    } else {
+        body.varintField(5, peerUin);
+    }
+    return encodeOidb(0xed3, 1, body.data());
+}
+
+std::expected<void, std::string> parseNudgeOidb(std::span<const std::uint8_t> oidbPayload) {
+    return checkVoidOidb(oidbPayload, "OidbSvcTrpcTcp.0xed3_1");
+}
+
+std::vector<std::uint8_t> buildGroupReactionOidb(
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
+    std::string_view code,
+    bool isAdd) {
+    ProtoWriter body;
+    body.varintField(2, groupUin);
+    body.varintField(3, sequence);
+    body.stringField(4, code);
+    body.varintField(5, code.size() <= 3 ? 1ULL : 2ULL);
+    return encodeOidb(0x9082, isAdd ? 1U : 2U, body.data());
+}
+
+std::expected<void, std::string> parseGroupReactionOidb(std::span<const std::uint8_t> oidbPayload) {
+    return checkVoidOidb(oidbPayload, "OidbSvcTrpcTcp.0x9082");
 }
 
 }  // namespace deepsuki::qqnt::protocol

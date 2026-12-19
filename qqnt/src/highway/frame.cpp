@@ -1,9 +1,7 @@
-#include "deepsuki/qqnt/highway/frame.hpp"
-
-#include <algorithm>
-#include <cstring>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "deepsuki/qqnt/crypto/hash.hpp"
+module deepsuki.qqnt.highway.frame;
+import std;
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.crypto.hash;
 
 namespace deepsuki::qqnt::highway {
 namespace {

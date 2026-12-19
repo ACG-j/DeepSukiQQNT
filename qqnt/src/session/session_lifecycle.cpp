@@ -5,7 +5,7 @@
 #include "session_registration.hpp"
 #include "session_qr_login.hpp"
 
-#include "deepsuki/qqnt/protocol/system_services.hpp"
+import deepsuki.qqnt.protocol.system_services;
 
 namespace deepsuki::qqnt::session::detail {
 namespace {

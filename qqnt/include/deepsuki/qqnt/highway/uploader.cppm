@@ -1,22 +1,20 @@
-#pragma once
-
-#include "deepsuki/qqnt/net/http.hpp"
-
+module;
+#include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 #include <cstdint>
 #include <expected>
 #include <functional>
 #include <string>
 #include <vector>
 
-namespace trantor {
-class EventLoop;
-}
+export module deepsuki.qqnt.highway.uploader;
+import deepsuki.qqnt.net.http;
 
-namespace deepsuki::qqnt::highway {
+export namespace deepsuki::qqnt::highway {
 
 // Posts prebuilt Highway frames to one HTTP endpoint, in order, without
 // blocking the EventLoop. Frame bytes may contain a login signature; they are
-// not written to logs and are released after each response.
+// not written to logs and are released after each response. The caller owns
+// the running loop and must keep it alive until completion.
 void uploadHighwayFrames(
     trantor::EventLoop* loop,
     const net::ParsedEndpointUrl& endpoint,

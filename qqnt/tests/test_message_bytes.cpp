@@ -1,7 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "deepsuki/qqnt/protocol/message_codec.hpp"
-#include "deepsuki/qqnt/protocol/rich_media.hpp"
+
+import deepsuki.qqnt.protocol.rich_media;
 
 using namespace deepsuki::qqnt::protocol;
 

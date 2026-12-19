@@ -1,7 +1,5 @@
 #pragma once
 
-#include "deepsuki/qqnt/protocol/system_services.hpp"
-
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -9,7 +7,10 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-#include "proto_fields.hpp"
+
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.proto_fields;
+import deepsuki.qqnt.protocol.oidb;
 
 namespace deepsuki::qqnt::protocol::contact_fs_oidb_reply {
 
@@ -17,15 +18,9 @@ namespace deepsuki::qqnt::protocol::contact_fs_oidb_reply {
 [[nodiscard]] inline std::expected<std::vector<std::uint8_t>, std::string> readSuccessfulBody(
     std::span<const std::uint8_t> payload,
     std::string_view label) {
-    auto oidb = decodeOidb(payload);
-    if (!oidb.has_value()) {
-        return std::unexpected(oidb.error());
-    }
-    if (oidb->result != 0) {
-        return std::unexpected(std::string(label) + " failed with result " + std::to_string(oidb->result) +
-                               (oidb->message.empty() ? "" : ": " + oidb->message));
-    }
-    return std::move(oidb->body);
+    return checkSimpleOidb(payload, label).transform([](OidbEnvelope&& reply) {
+        return std::move(reply.body);
+    });
 }
 
 // The view borrows body. Like the original decoders, use the last matching field

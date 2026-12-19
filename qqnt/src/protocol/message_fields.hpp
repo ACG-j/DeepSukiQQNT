@@ -1,7 +1,11 @@
 #pragma once
 
 #include <string>
-#include "proto_fields.hpp"
+#include <cstdint>
+#include <span>
+
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol::message_detail {
 

@@ -1,8 +1,6 @@
 #include "action_account.hpp"
 
 #include "action_params.hpp"
-#include "deepsuki/qqnt/protocol/qzone.hpp"
-#include "deepsuki/qqnt/protocol/system_services.hpp"
 #include "deepsuki/qqnt/runtime/bot_client.hpp"
 
 #include <cstdint>
@@ -12,6 +10,9 @@
 #include <utility>
 
 #include "deepsuki/qqnt/version.hpp"
+
+import deepsuki.qqnt.protocol.system_services;
+import deepsuki.qqnt.protocol.qzone;
 
 namespace deepsuki::qqnt::onebot11 {
 

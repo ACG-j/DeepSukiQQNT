@@ -1,8 +1,6 @@
-#include "deepsuki/qqnt/protocol/rich_media.hpp"
-
-#include <algorithm>
-#include <utility>
-#include "deepsuki/qqnt/crypto/hash.hpp"
+module deepsuki.qqnt.protocol.rich_media;
+import std;
+import deepsuki.qqnt.crypto.hash;
 
 namespace deepsuki::qqnt::protocol {
 namespace {

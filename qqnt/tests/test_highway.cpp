@@ -1,14 +1,16 @@
-#include "deepsuki/qqnt/highway/frame.hpp"
-
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <expected>
 #include <span>
+#include <string>
 #include <vector>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "deepsuki/qqnt/crypto/hash.hpp"
+
+import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.crypto.hash;
+import deepsuki.qqnt.highway.frame;
 
 using namespace deepsuki::qqnt;
 

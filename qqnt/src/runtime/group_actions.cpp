@@ -2,10 +2,11 @@
 
 #include "contact_directory.hpp"
 #include "sso_dispatch.hpp"
-#include "deepsuki/qqnt/protocol/social_ops.hpp"
 
 #include <span>
 #include <utility>
+
+import deepsuki.qqnt.protocol.social_ops;
 
 namespace deepsuki::qqnt::runtime::detail {
 namespace {

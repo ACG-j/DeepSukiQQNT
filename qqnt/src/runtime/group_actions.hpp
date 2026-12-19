@@ -1,7 +1,6 @@
 #pragma once
 
 #include "deepsuki/qqnt/protocol/contact_services.hpp"
-#include "deepsuki/qqnt/protocol/group_operations.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -9,6 +8,8 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+import deepsuki.qqnt.protocol.group_operations;
 
 namespace deepsuki::qqnt::runtime::detail {
 

@@ -1,12 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "deepsuki/qqnt/device_identity.hpp"
-#include "deepsuki/qqnt/protocol/system_services.hpp"
 #include "deepsuki/qqnt/session/session_store.hpp"
 
 #include <cstdint>
 #include <span>
 #include <string>
+
+import deepsuki.qqnt.platform.profile;
+import deepsuki.qqnt.protocol.system_services;
 
 using namespace deepsuki::qqnt;
 
