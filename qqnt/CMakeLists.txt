@@ -38,17 +38,33 @@ add_library(deepsuki_qqnt STATIC
     src/wtlogin/trans_emp.cpp
     src/wtlogin/login_reply.cpp
     src/wtlogin/nt_login.cpp
+    src/wtlogin/qr_login_request.cpp
+    src/wtlogin/request_envelope.cpp
+    src/wtlogin/trans_emp_reply.cpp
     src/platform/profile.cpp
     src/sign/whitelist.cpp
     src/sign/qsign_client.cpp
+    src/sign/qsign_http.cpp
+    src/sign/qsign_protocol.cpp
     src/msf/msf_client.cpp
     src/msf/sso_transport.cpp
+    src/msf/sso_frame_codec.cpp
+    src/msf/sso_pending_requests.cpp
     src/session/credential_store.cpp
     src/session/session_store.cpp
     src/session/keystore_file.cpp
     src/session/ticket_import.cpp
     src/session/qr_login_flow.cpp
     src/session/bot_session.cpp
+    src/session/session_channel.cpp
+    src/session/session_connection.cpp
+    src/session/session_heartbeat.cpp
+    src/session/session_lifecycle.cpp
+    src/session/session_qr_login.cpp
+    src/session/session_registration.cpp
+    src/session/session_requests.cpp
+    src/session/session_state.cpp
+    src/session/session_transport.cpp
     src/protocol/system_services.cpp
     src/protocol/contact_services.cpp
     src/protocol/group_operations.cpp
