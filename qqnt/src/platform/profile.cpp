@@ -1,9 +1,5 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module deepsuki.qqnt.platform.profile;
 import std;
-#else
-#include "deepsuki/qqnt/platform/profile.hpp"
-#endif
 
 namespace deepsuki::qqnt::platform {
 

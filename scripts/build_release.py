@@ -30,6 +30,12 @@ WINDOWS_BANNED = (
     "cares",
     "zlib",
     "trantor",
+    "libstdc++",
+    "libgcc",
+    "libwinpthread",
+    "libssp",
+    "msvcp",
+    "vcruntime",
 )
 LINUX_BANNED = (
     "libssl",
@@ -181,8 +187,13 @@ def pe_import_names(data: bytes) -> list[str]:
 
 
 
-def assert_windows_binary(path: Path) -> list[str]:
-    imports = pe_import_names(path.read_bytes())
+def assert_windows_binary(path: Path, artifact: str) -> None:
+    data = path.read_bytes()
+    imports = pe_import_names(data)
+    header = struct.unpack_from("<I", data, 0x3C)[0]
+    machine = struct.unpack_from("<H", data, header + 4)[0]
+    if machine != {"windows-x64": 0x8664, "windows-arm64": 0xAA64}[artifact]:
+        raise SystemExit(f"PE machine {machine:#x} does not match {artifact}")
     print("imports:", ", ".join(imports), flush=True)
     banned = []
     for name in imports:
@@ -191,23 +202,6 @@ def assert_windows_binary(path: Path) -> list[str]:
             banned.append(name)
     if banned:
         raise SystemExit("release binary still imports non-system libraries: " + ", ".join(banned))
-    return imports
-
-
-def windows_runtime_dlls(imports: list[str], artifact: str) -> list[Path]:
-    wanted = [name for name in imports if "vcruntime" in name.lower() or name.lower().startswith("msvcp")]
-    redist = os.environ.get("VCToolsRedistDir", "")
-    if not wanted or not redist:
-        return []
-    arch = "arm64" if "arm64" in artifact else "x64"
-    found: list[Path] = []
-    for name in wanted:
-        match = next((dll for dll in Path(redist).glob(f"{arch}/Microsoft.VC*.CRT/*.dll") if dll.name.lower() == name.lower()), None)
-        if match is None:
-            print(f"runtime DLL not found: {name}", flush=True)
-            continue
-        found.append(match)
-    return found
 
 
 def assert_linux_binary(path: Path) -> None:
@@ -238,12 +232,10 @@ def pack(binary: Path, artifact: str) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
     windows = binary.suffix.lower() == ".exe"
     if windows:
-        imports = assert_windows_binary(binary)
+        assert_windows_binary(binary, artifact)
         archive_path = output_dir / f"{folder}.zip"
         with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(binary, f"{folder}/{binary.name}")
-            for dll in windows_runtime_dlls(imports, artifact):
-                archive.write(dll, f"{folder}/{dll.name}")
             archive.write(ROOT / "LICENSE", f"{folder}/LICENSE")
     else:
         assert_linux_binary(binary)
@@ -262,8 +254,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--triplet", required=True)
     parser.add_argument("--artifact", required=True)
-    parser.add_argument("--cxx-standard", choices=("23", "26"), default="23",
-                        help="QQNT dialect; keep production packages on C++23 during migration")
     parser.add_argument("--vcpkg-root", type=Path, default=ROOT / "build" / "vcpkg")
     args = parser.parse_args()
     check_version()
@@ -278,7 +268,7 @@ def main() -> None:
         "-DBUILD_SHARED_LIBS=OFF",
     ]
     if windows:
-        link = []
+        link = ["-DCMAKE_EXE_LINKER_FLAGS_RELEASE=-static -s"]
     else:
         link = [
             "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=-static-libstdc++ -static-libgcc",
@@ -294,13 +284,15 @@ def main() -> None:
         prefix,
         toolchain,
         args.triplet,
-        ["-DDEEPSUKI_QQNT_BUILD_TESTS=OFF", f"-DCMAKE_CXX_STANDARD={args.cxx_standard}"] + link,
+        ["-DDEEPSUKI_QQNT_BUILD_TESTS=OFF"] + link,
     )
     run(["cmake", "--build", str(ROOT / "build" / "qqnt-build"), "--target", "qqnt_onebot"])
     binary_name = "qqnt_onebot.exe" if windows else "qqnt_onebot"
     binary = ROOT / "build" / "qqnt-build" / "qqnt" / binary_name
     if not binary.is_file():
         raise SystemExit(f"missing {binary}")
+    run([str(binary), "--help"])
+    run([sys.executable, str(ROOT / "qqnt/tests/test_config_integration.py"), str(binary)])
     pack(binary, args.artifact)
 
 

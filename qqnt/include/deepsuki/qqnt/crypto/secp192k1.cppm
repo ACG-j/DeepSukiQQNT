@@ -1,18 +1,13 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <array>
 #include <cstdint>
 #include <expected>
 #include <span>
 #include <string>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.crypto.secp192k1;
 
-export
-#endif
-namespace deepsuki::qqnt::crypto {
+export namespace deepsuki::qqnt::crypto {
 
 // Static login server ECDH point (secp192k1, uncompressed 49 bytes).
 inline constexpr std::array<std::uint8_t, 49> kQQWtLoginServerPub = {

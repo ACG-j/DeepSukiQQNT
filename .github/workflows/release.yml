@@ -7,8 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: write
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -25,10 +24,10 @@ jobs:
         include:
           - artifact: windows-x64
             runner: windows-latest
-            triplet: x64-windows-static-release
+            triplet: x64-mingw-static-release
           - artifact: windows-arm64
-            runner: windows-latest
-            triplet: arm64-windows-static-release
+            runner: windows-11-arm
+            triplet: arm64-mingw-static-release
           - artifact: linux-x64
             runner: ubuntu-24.04
             triplet: x64-linux-static-release
@@ -42,6 +41,8 @@ jobs:
       VCPKG_ROOT: ${{ github.workspace }}/build/vcpkg
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         if: matrix.artifact == 'windows-x64'
@@ -58,16 +59,47 @@ jobs:
       - name: Linux build packages
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential ca-certificates cmake curl ninja-build \
-            pkg-config python3 tar unzip zip
+          # Keep the 24.04 glibc baseline while taking the newest available GCC.
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          cxx=$(apt-cache pkgnames | grep -E '^g\+\+-[0-9]+$' | sort -V | tail -1)
+          sudo apt-get install -y --no-install-recommends "${cxx}" \
+            build-essential ca-certificates curl ninja-build pkg-config python3 tar unzip zip
+          echo "CC=gcc-${cxx#g++-}" >> "$GITHUB_ENV"
+          echo "CXX=$cxx" >> "$GITHUB_ENV"
 
-      - name: MSVC x64 environment
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
+      - name: MinGW UCRT64
+        if: matrix.artifact == 'windows-x64'
+        uses: msys2/setup-msys2@v2
         with:
-          arch: x64
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Select MinGW UCRT64
+        if: matrix.artifact == 'windows-x64'
+        shell: pwsh
+        run: msys2 -c 'cygpath -w /ucrt64/bin' >> $env:GITHUB_PATH
+      - name: Native MinGW ARM64
+        if: matrix.artifact == 'windows-arm64'
+        shell: pwsh
+        run: ./scripts/setup_windows_arm_gcc.ps1
+      - name: Select Windows GCC
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "CC=gcc" >> $env:GITHUB_ENV
+          "CXX=g++" >> $env:GITHUB_ENV
+
+      - name: Check C++26 toolchain
+        shell: bash
+        run: |
+          python -m pip install --upgrade --only-binary=:all: 'cmake>=4.5'
+          "$CXX" --version
+          "$CXX" -dumpmachine
+          "$CXX" -print-file-name=libstdc++.modules.json
+          cmake --version
+          cmake -S scripts/module_probe -B build/probe -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/probe
+          ctest --test-dir build/probe --output-on-failure
 
       - name: Cache vcpkg
         uses: actions/cache@v4
@@ -99,35 +131,21 @@ jobs:
       - name: Install C/C++ dependencies (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: .\build\vcpkg\vcpkg.exe install --triplet "${{ matrix.triplet }}"
+        run: |
+          $triplet = '${{ matrix.triplet }}'
+          .\build\vcpkg\vcpkg.exe install --triplet $triplet --host-triplet $triplet
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content 'build/vcpkg/buildtrees/*/*-out.log' -Tail 12 -ErrorAction SilentlyContinue
+            exit 1
+          }
 
       - name: Install C/C++ dependencies (Linux)
         if: runner.os == 'Linux'
         run: ./build/vcpkg/vcpkg install --triplet "${{ matrix.triplet }}"
 
-      - name: Build and package (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          if ("${{ matrix.artifact }}" -eq "windows-arm64") {
-            $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-            $vs = & $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
-            if (-not $vs) { throw "MSVC ARM64 cross tools are not installed" }
-            $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvarsall.bat"
-            cmd /c "`"$vcvars`" amd64_arm64 >nul && set" | ForEach-Object {
-              $parts = $_.Split("=", 2)
-              if ($parts.Length -eq 2) {
-                Set-Item -Force -Path "Env:$($parts[0])" -Value $parts[1]
-              }
-            }
-            if ($LASTEXITCODE -ne 0) { throw "vcvarsall amd64_arm64 failed" }
-            Write-Host "ARM64 compiler: $((Get-Command cl).Source)"
-          }
-          python scripts/build_release.py --triplet "${{ matrix.triplet }}" --artifact "${{ matrix.artifact }}"
-
-      - name: Build and package (Linux)
-        if: runner.os == 'Linux'
-        run: python3 scripts/build_release.py --triplet "${{ matrix.triplet }}" --artifact "${{ matrix.artifact }}"
+      - name: Build and package
+        shell: bash
+        run: python scripts/build_release.py --triplet "${{ matrix.triplet }}" --artifact "${{ matrix.artifact }}"
 
       - name: Build Windows all-in-one package
         if: matrix.artifact == 'windows-x64'
@@ -156,6 +174,8 @@ jobs:
           if-no-files-found: error
 
   publish:
+    permissions:
+      contents: write
     name: Publish GitHub Release
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')

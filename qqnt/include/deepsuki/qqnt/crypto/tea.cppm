@@ -1,15 +1,7 @@
-#ifndef DEEPSUKI_QQNT_MODULES
-#include <array>
-#include <cstdint>
-#include <span>
-#include <vector>
-#else
 export module deepsuki.qqnt.crypto.tea;
 import std;
 
-export
-#endif
-namespace deepsuki::qqnt::crypto {
+export namespace deepsuki::qqnt::crypto {
 
 // QQ TEA v2 schedule: 16 rounds, big-endian, XOR-feedback chaining.
 inline constexpr std::array<std::uint32_t, 16> kTeaDeltas = {

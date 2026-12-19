@@ -1,4 +1,3 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
 #include <openssl/rand.h>
 #include <zlib.h>
@@ -7,17 +6,6 @@ module deepsuki.qqnt.codec.sso;
 import std;
 import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.codec.wire;
-#else
-#include "deepsuki/qqnt/codec/sso.hpp"
-
-#include <openssl/rand.h>
-#include <zlib.h>
-
-#include <array>
-#include <limits>
-#include "deepsuki/qqnt/codec/mini_proto.hpp"
-#include "deepsuki/qqnt/codec/wire.hpp"
-#endif
 
 namespace deepsuki::qqnt::codec {
 namespace {

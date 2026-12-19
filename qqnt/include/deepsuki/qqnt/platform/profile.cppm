@@ -1,17 +1,12 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.platform.profile;
 
-export
-#endif
-namespace deepsuki::qqnt::platform {
+export namespace deepsuki::qqnt::platform {
 
 enum class Tlv128Name { OsName, DeviceName, Empty };
 

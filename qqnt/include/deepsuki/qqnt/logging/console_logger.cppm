@@ -1,19 +1,14 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <cstdint>
 #include <iosfwd>
 #include <mutex>
 #include <string>
 #include <string_view>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.logging.event_log;
 
-export
-#endif
-namespace deepsuki::qqnt::logging {
+export namespace deepsuki::qqnt::logging {
 
 enum class Level {
     Info,

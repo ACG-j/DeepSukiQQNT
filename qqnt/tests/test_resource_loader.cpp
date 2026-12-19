@@ -54,8 +54,10 @@ TEST_CASE("resource file reads are bounded and delivered through the event loop"
 }
 
 TEST_CASE("resource work does not retain callbacks after event loop shutdown") {
-    const auto path = std::filesystem::temp_directory_path() / "deepsuki-resource-shutdown-test";
-    { std::ofstream out(path, std::ios::binary); out << "resource"; }
+    // The pool may still hold the file after the loop releases the callback.
+    // Borrow a stable input rather than racing a Windows file deletion.
+    const std::filesystem::path path{__FILE__};
+    REQUIRE(std::filesystem::is_regular_file(path));
     auto token = std::make_shared<int>(42);
     std::weak_ptr<int> weak = token;
     {
@@ -65,7 +67,6 @@ TEST_CASE("resource work does not retain callbacks after event loop shutdown") {
         token.reset();
     }
     CHECK(weak.expired());
-    std::filesystem::remove(path);
 }
 
 TEST_CASE("outbound preparation releases callback state after completion and failure") {

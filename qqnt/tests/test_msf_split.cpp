@@ -1,3 +1,5 @@
+// GCC -O0: include <atomic> before module imports to avoid duplicate memory_order operators.
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 
 #include "deepsuki/qqnt/msf/sso_transport.hpp"

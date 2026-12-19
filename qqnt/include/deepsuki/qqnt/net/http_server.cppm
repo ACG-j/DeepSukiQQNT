@@ -1,18 +1,13 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <trantor/net/TcpConnection.h>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.net.http_server;
 
-export
-#endif
-namespace deepsuki::qqnt::net {
+export namespace deepsuki::qqnt::net {
 
 struct HttpRequest {
     std::string method;

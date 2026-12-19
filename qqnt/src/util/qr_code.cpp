@@ -1,9 +1,5 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module deepsuki.qqnt.util.qr_code;
 import std;
-#else
-#include "deepsuki/qqnt/util/qr_code.hpp"
-#endif
 
 namespace deepsuki::qqnt::util {
 

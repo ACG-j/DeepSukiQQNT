@@ -1,10 +1,10 @@
 # 使用 mcpp 开发 DeepSukiQQNT
 
-命名模块开发优先使用 mcpp 和 mcppls。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；现有 CMake、Docker、完整 CTest 集成测试和发布流程不变。
+命名模块开发优先使用 mcpp 和 mcppls。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；Docker、完整 CTest 集成测试和发布打包通过 CMake 使用同一套 C++26 模块。
 
 ## 构建、运行与测试
 
-安装 [mcpp](https://github.com/mcpp-community/mcpp/releases)，用 `mcpp --version` 确认不是同名 C 预处理器。项目不锁定 mcpp、mcppls 或编译器版本，由 mcpp 选本机的默认工具链，也可用 `--toolchain` 或 `--target` 显式选择。工具链需要支持 C++26 模式、`import std;` 和 `build.mcpp` 的模块接口；首次构建和首次测试分别需要获取普通依赖和开发依赖。工具链、索引和包缓存就绪后可加 `--offline`。
+安装 [mcpp](https://github.com/mcpp-community/mcpp/releases)，用 `mcpp --version` 确认不是同名 C 预处理器。项目不锁定 mcpp、mcppls 或编译器版本，以 g++ / libstdc++ 为主，先用 `mcpp why toolchain` 核对实际选择，也可用 `--toolchain` 或 `--target` 显式选择。工具链需要支持 C++26 模式、`import std;` 和 `build.mcpp` 的模块接口；首次构建和首次测试分别需要获取普通依赖和开发依赖。工具链、索引和包缓存就绪后可加 `--offline`。
 
 `mcpp.toml` 管理 `nlohmann.json` 和仅供测试的 `compat.catch2`。另行准备 OpenSSL、zlib、c-ares 和 Trantor，使用同一套目标 ABI。不要在 mcpp 前缀中混入其他版本的 Catch2 或 JSON 头，避免遮蔽包内头。CMake 仍用自己的 `find_package`。
 
@@ -14,7 +14,7 @@
 | --- | --- |
 | Linux | 本机 glibc 构建会检查系统开发库目录，也可显式设置前缀。其他 ABI 或交叉目标使用目标自己的依赖前缀。 |
 | macOS | 指向各依赖的安装前缀，例如 Homebrew 的 `brew --prefix <包名>`，或统一的安装前缀。依赖应面向相同架构和 C++ ABI。 |
-| Windows | 指向为目标准备的**静态**开发库。MSVC/clang-cl ABI 可用 vcpkg 的静态库前缀（CRT 须与所选工具链一致）；MinGW 使用 MinGW 的静态库，不能混用 MSVC 库。PowerShell 中用 `$env:DEEPSUKI_MCPP_PREFIX = 'C:/path/to/deps'` 设置。 |
+| Windows | 指向为目标准备的**静态**开发库。使用对应架构的 MinGW-w64 GNU 依赖，不混用 MSVC 库。PowerShell 中用 `$env:DEEPSUKI_MCPP_PREFIX = 'C:/path/to/deps'` 设置。 |
 
 交叉编译时不要给目标传入宿主机的 C/C++ 库。例如可为 `x86_64-windows-gnu` 准备 MinGW 前缀，再运行 `mcpp build --target x86_64-windows-gnu`。
 
@@ -70,7 +70,7 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 
 编解码按需导入 `deepsuki.qqnt.codec.` 下的 `wire`、`mini_proto`、`tlv`、`sso`、`service_frame`；密码库适配按需导入 `deepsuki.qqnt.crypto.` 下的 `hash`、`tea`、`secp192k1`。例如 `service_frame` 只在实现中导入 `wire` 和 `tea`，业务层拿到帧类型不必导入加密实现。OpenSSL 和 zlib 头不进入这些接口。
 
-声明只在 `.cppm` 接口，实现只在对应的 `.cpp`。旧翻译单元使用同名 `.hpp` 过渡：mcpp 和 CMake 模块构建时它导入模块，非模块 CMake 构建时引入同一份声明。混合迁移期间先写所有传统头，再导入模块（包括这种过渡头），避免 GCC 在 `import std` 后重新声明标准库类型。
+声明只在 `.cppm` 接口，实现只在对应的 `.cpp`。旧翻译单元使用同名 `.hpp` 过渡，它只负责安排头文件顺序并导入模块，不再文本包含 `.cppm`。混合迁移期间先写所有传统头，再导入模块（包括这种过渡头），避免 GCC 在 `import std` 后重新声明标准库类型。
 
 基础设施也按职责导入：`deepsuki.qqnt.device_identity`、`deepsuki.qqnt.platform.profile`、`deepsuki.qqnt.logging.event_log`、`deepsuki.qqnt.logging.console_logger`、`deepsuki.qqnt.util.qr_code` 和 `deepsuki.qqnt.util.saturating_u32`。控制台不重导出事件日志；使用 `snapshot()` 的消费者需先包含 `<nlohmann/json.hpp>`。二维码的编码、布阵与渲染细节不导出。
 
@@ -84,18 +84,17 @@ mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
 python3 scripts/check_mcpp_modules.py
 ```
 
-脚本把真实清单、版本模块和测试夹具复制到临时目录，不使用业务链接脚本或外部服务。它离线解析清单中的普通依赖，请先完成一次 `mcpp build`。严格构建后首次输出 `probe=11`，只改实现后为 `21`，再改接口常量后为 `22`。该检查不替代完整构建和 Catch2 测试。
+脚本把真实清单、版本和饱和转换模块、测试夹具复制到临时目录，不使用业务链接脚本或外部服务。它离线解析清单中的普通依赖，请先完成一次 `mcpp build`。严格构建后首次输出 `probe=11`，只改实现后为 `21`，再改接口常量后为 `22`。该检查不替代完整构建和 Catch2 测试。
 
-正式 CMake 目标也可以显式启用命名模块。使用能自动发现标准库模块元数据的工具链（[CMake 的 `import std` 支持](https://cmake.org/cmake/help/latest/manual/cmake-cxxmodules.7.html#import-std-support)，CMake 4.5 起、Ninja），并准备上面的第三方库。在新的构建目录运行：
+正式 CMake 目标始终使用命名模块。使用能自动发现标准库模块元数据的工具链（[CMake 的 `import std` 支持](https://cmake.org/cmake/help/latest/manual/cmake-cxxmodules.7.html#import-std-support)，CMake 4.5 起、Ninja），并准备上面的第三方库。在新的构建目录运行：
 
 ```sh
-cmake -S . -B build/qqnt-modules -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CXX_STANDARD=26 -DDEEPSUKI_QQNT_MODULES=ON
+cmake -S . -B build/qqnt-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
 cmake --build build/qqnt-modules
 ctest --test-dir build/qqnt-modules --no-tests=error --output-on-failure
 ```
 
-`DeepSuki::QQNT` 公开模块文件集；[测试消费者](../qqnt/tests/test_modules.cpp) 在另一个目标中导入 `std` 和 `deepsuki.qqnt`。显式开启但缺少标准库模块元数据时配置会失败，不会悄悄退回头文件。默认关闭，普通 CMake、Docker 和发布构建不要求模块工具链。
+`DeepSuki::QQNT` 公开模块文件集；[测试消费者](../qqnt/tests/test_modules.cpp) 在另一个目标中导入 `std` 和 `deepsuki.qqnt`。缺少标准库模块元数据时配置会失败，不回退到头文件。
 
 以下独立 CMake 工程使用相同的模块、实现和消费者。它需要能在 C++26 下扫描模块并提供 `import std;` 的 CMake、生成器和标准库组合，不改变主工程最低要求：
 
@@ -105,7 +104,7 @@ cmake --build build/module-probe
 ctest --test-dir build/module-probe --no-tests=error --output-on-failure
 ```
 
-需要 C++23 时使用[兼容构建](cpp26.md)，不要给 mcpp 追加第二个 `-std` 参数。
+[工具链要求与回滚](cpp26.md)适用于两条构建路径。不要追加第二个 `-std` 参数。
 
 ## 启用 mcppls（C++ LSP）
 
@@ -120,7 +119,7 @@ ctest --test-dir build/module-probe --no-tests=error --output-on-failure
 cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 ```
 
-如果已有 `build/`，使用它现有的生成器与工具链参数；编译数据库导出需要 Ninja 或 Makefiles。不要把生成的数据库、绝对路径或工具链缓存提交到 Git。
+旧目录如使用了不同生成器或工具链，换新目录并更新编辑器的数据库路径。不要把生成的数据库、绝对路径或工具链缓存提交到 Git。
 
 ### 复查跨模块编辑
 
@@ -140,7 +139,7 @@ python3 scripts/check_mcpp_modules.py --prepare build/lsp-mcpp &&
   set -e
   mkdir -p build
   mkdir build/lsp-cmake
-  git archive HEAD qqnt/src/qqnt.cppm qqnt/include/deepsuki/qqnt/version.hpp scripts/module_probe | tar -x -C build/lsp-cmake
+  git archive HEAD qqnt/src/qqnt.cppm qqnt/src/util/saturating_u32.cppm qqnt/include/deepsuki/qqnt/version.hpp scripts/module_probe | tar -x -C build/lsp-cmake
   cd build/lsp-cmake/scripts/module_probe
   cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
   cmake --build build

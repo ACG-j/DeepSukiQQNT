@@ -1,6 +1,4 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 #include <expected>
 #include <functional>
@@ -8,12 +6,9 @@ module;
 #include <vector>
 #include <trantor/net/InetAddress.h>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.net.backup_dns;
 
-export
-#endif
-namespace deepsuki::qqnt::net {
+export namespace deepsuki::qqnt::net {
 
 using DnsResult = std::expected<std::vector<trantor::InetAddress>, std::string>;
 

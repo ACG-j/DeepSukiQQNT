@@ -1,16 +1,14 @@
-#ifndef DEEPSUKI_QQNT_MODULES
+module;
+// Keep the std BMI out of legacy consumers mixing TLV and <unordered_set> (GCC 16/17).
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <span>
 #include <vector>
-#else
-export module deepsuki.qqnt.codec.tlv;
-import std;
 
-export
-#endif
-namespace deepsuki::qqnt::codec {
+export module deepsuki.qqnt.codec.tlv;
+
+export namespace deepsuki::qqnt::codec {
 
 enum class TlvError { Truncated, TooManyEntries, TooLarge };
 

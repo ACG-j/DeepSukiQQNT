@@ -1,20 +1,11 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#else
-#include "deepsuki/qqnt/net/websocket.hpp"
-#include "deepsuki/qqnt/net/http.hpp"
-#include <algorithm>
-#include <array>
-#endif
 #include <trantor/net/TcpConnection.h>
 #include <openssl/rand.h>
 #include <openssl/sha.h>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 module deepsuki.qqnt.net.websocket;
 import std;
 import deepsuki.qqnt.net.http;
-#endif
 
 namespace deepsuki::qqnt::net {
 namespace {

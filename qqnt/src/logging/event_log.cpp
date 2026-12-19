@@ -1,13 +1,8 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
 #include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.logging.event_log;
 import std;
-#else
-#include "deepsuki/qqnt/logging/event_log.hpp"
-#include <chrono>
-#endif
 
 namespace deepsuki::qqnt::logging {
 
@@ -20,13 +15,18 @@ void EventLog::append(std::string_view level, std::string_view message, std::str
     ++sequence_;
     if (capacity_ == 0) { ++dropped_; return; }
     if (items_.size() >= capacity_) { items_.pop_front(); ++dropped_; }
-    items_.push_back({{"time", ms / 1000}, {"time_ms", ms}, {"sequence", sequence_},
-                      {"level", level}, {"source", "qqnt"}, {"category", category}, {"message", message}});
+    items_.push_back({ms, sequence_, std::string(level), std::string(category), std::string(message)});
 }
 
 nlohmann::json EventLog::snapshot() const {
     std::lock_guard lock(mutex_);
-    return {{"items", items_}, {"capacity", capacity_}, {"dropped", dropped_}};
+    auto items = nlohmann::json::array();
+    for (const auto& entry : items_) {
+        items.push_back({{"time", entry.timeMs / 1000}, {"time_ms", entry.timeMs},
+                         {"sequence", entry.sequence}, {"level", entry.level}, {"source", "qqnt"},
+                         {"category", entry.category}, {"message", entry.message}});
+    }
+    return {{"items", std::move(items)}, {"capacity", capacity_}, {"dropped", dropped_}};
 }
 
 }  // namespace deepsuki::qqnt::logging

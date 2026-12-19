@@ -1,10 +1,11 @@
+// GCC -O0: include <atomic> before module imports to avoid duplicate memory_order operators.
+#include "server_lifetime.hpp"
 #include "deepsuki/qqnt/onebot11/server.hpp"
 
 #include "action_router.hpp"
 #include "event_subscription.hpp"
 #include "forward_server.hpp"
 #include "reverse_ws.hpp"
-#include "server_lifetime.hpp"
 
 #include <utility>
 

@@ -1,18 +1,7 @@
-#ifndef DEEPSUKI_QQNT_MODULES
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-#else
 export module deepsuki.qqnt.codec.mini_proto;
 import std;
 
-export
-#endif
-namespace deepsuki::qqnt::codec {
+export namespace deepsuki::qqnt::codec {
 
 // Minimal protobuf wire-format writer.
 class ProtoWriter {

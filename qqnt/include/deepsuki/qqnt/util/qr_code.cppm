@@ -1,6 +1,4 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#endif
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -9,12 +7,9 @@ module;
 #include <string_view>
 #include <vector>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 export module deepsuki.qqnt.util.qr_code;
 
-export
-#endif
-namespace deepsuki::qqnt::util {
+export namespace deepsuki::qqnt::util {
 
 enum class TerminalQrStyle {
     ColorHalfBlock,  // ANSI black/bright-white half-blocks (high contrast in dark & light terminals)

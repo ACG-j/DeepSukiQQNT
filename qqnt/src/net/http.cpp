@@ -1,19 +1,10 @@
-#ifdef DEEPSUKI_QQNT_MODULES
 module;
-#else
-#include "deepsuki/qqnt/net/http.hpp"
-#include <algorithm>
-#include <cctype>
-#include <charconv>
-#endif
 #include <cstdlib>
 #include <cstdint>
 #include <openssl/evp.h>
 
-#ifdef DEEPSUKI_QQNT_MODULES
 module deepsuki.qqnt.net.http;
 import std;
-#endif
 
 namespace deepsuki::qqnt::net {
 
