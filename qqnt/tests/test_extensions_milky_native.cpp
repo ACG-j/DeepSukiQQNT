@@ -21,6 +21,7 @@
 #include <vector>
 #include "deepsuki/qqnt/codec/mini_proto.hpp"
 #include "deepsuki/qqnt/codec/wire.hpp"
+#include "sso_reply_fixture.hpp"
 
 import deepsuki.qqnt.protocol.highway_session;
 import deepsuki.qqnt.protocol.oidb;
@@ -32,24 +33,7 @@ namespace {
 
 using codec::ProtoWriter;
 
-std::vector<uint8_t> buildSsoReplyFrame(
-    int32_t seq,
-    std::string_view cmd,
-    std::span<const uint8_t> body,
-    std::span<const uint8_t, 16> d2Key) {
-    codec::Writer head;
-    head.i32(seq);
-    head.i32(0);
-    head.pref32Incl({});
-    head.pref32Incl(std::span<const uint8_t>(
-        reinterpret_cast<const uint8_t*>(cmd.data()), cmd.size()));
-    head.pref32Incl({});
-    head.i32(0);
-    head.pref32Incl({});
-    const auto sso = codec::buildSsoFrame(head.data(), body);
-    return codec::buildServiceFrame(
-        codec::ServiceProtocol::Protocol12, codec::EncryptType::D2Key, "10001", seq, sso, d2Key, {});
-}
+using messaging_test::buildSsoReplyFrame;
 
 class ExtMockMsf {
 public:
@@ -77,7 +61,7 @@ public:
                     if (total < 4 || msfBuf_.size() < total) break;
                     std::vector<uint8_t> frame(msfBuf_.begin(), msfBuf_.begin() + total);
                     msfBuf_.erase(0, total);
-                    handleMsfFrame(conn, frame);
+                    if (const auto* error = handleMsfFrame(conn, frame)) frameError = error;
                 }
             });
         signServer_.setRecvMessageCallback([](const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* buf) {
@@ -94,22 +78,22 @@ public:
     uint16_t msfPort() const { return msfServer_.address().toPort(); }
     uint16_t signPort() const { return signServer_.address().toPort(); }
     std::array<uint8_t, 16> d2Key{};
+    std::atomic<const char*> frameError{""};
     std::atomic<int> muteMemberCount{0};
     std::atomic<int> highwayCount{0};
 
 private:
-    void handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<const uint8_t> frame) {
+    const char* handleMsfFrame(const trantor::TcpConnectionPtr& conn, std::span<const uint8_t> frame) {
         auto parsed = codec::parseServiceFrame(frame);
-        REQUIRE(parsed.has_value());
+        if (!parsed) return "service frame";
         auto plain = codec::decryptServicePayload(*parsed, d2Key);
-        REQUIRE(plain.has_value());
+        if (!plain) return "service payload";
 
         codec::Reader r(*plain);
         std::span<const uint8_t> headSpan;
         std::span<const uint8_t> bodySpan;
-        REQUIRE(r.pref32Incl(headSpan));
-        REQUIRE(r.pref32Incl(bodySpan));
-        if (parsed->protocol == codec::ServiceProtocol::Protocol13) return;
+        if (!r.pref32Incl(headSpan) || !r.pref32Incl(bodySpan)) return "SSO envelope";
+        if (parsed->protocol == codec::ServiceProtocol::Protocol13) return nullptr;
 
         codec::Reader hr(headSpan);
         int32_t seq = 0;
@@ -119,18 +103,13 @@ private:
         std::span<const uint8_t> zeros;
         std::string tgt;
         std::string cmd;
-        REQUIRE(hr.i32(seq));
-        REQUIRE(hr.i32(subApp));
-        REQUIRE(hr.i32(loc));
-        REQUIRE(hr.u8(b));
-        REQUIRE(hr.raw(11, zeros));
-        REQUIRE(hr.pref32Incl(tgt));
-        REQUIRE(hr.pref32Incl(cmd));
+        if (!hr.i32(seq) || !hr.i32(subApp) || !hr.i32(loc) || !hr.u8(b) ||
+            !hr.raw(11, zeros) || !hr.pref32Incl(tgt) || !hr.pref32Incl(cmd)) return "P12 header";
 
         if (cmd == "trpc.msg.register_proxy.RegisterProxy.SsoInfoSync") {
             ProtoWriter rsp;
             rsp.nestedField(7, [](ProtoWriter& reg) { reg.stringFieldAlways(2, "register success"); }, true);
-            auto out = buildSsoReplyFrame(seq, cmd, rsp.data(), d2Key);
+            auto out = buildSsoReplyFrame(seq, cmd, 0, {}, rsp.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(out.data()), out.size());
         } else if (cmd == "OidbSvcTrpcTcp.0xfe7_3") {
             ProtoWriter memBody;
@@ -142,18 +121,18 @@ private:
                 });
                 m.stringField(10, "TargetUser");
             });
-            auto out = buildSsoReplyFrame(seq, cmd, protocol::encodeOidb(0xfe7, 3, memBody.data()), d2Key);
+            auto out = buildSsoReplyFrame(seq, cmd, 0, {}, protocol::encodeOidb(0xfe7, 3, memBody.data()), d2Key);
             conn->send(reinterpret_cast<const char*>(out.data()), out.size());
         } else if (cmd == "OidbSvcTrpcTcp.0x1253_1") {
             ++muteMemberCount;
-            auto out = buildSsoReplyFrame(seq, cmd, protocol::encodeOidb(0x1253, 1, {}), d2Key);
+            auto out = buildSsoReplyFrame(seq, cmd, 0, {}, protocol::encodeOidb(0x1253, 1, {}), d2Key);
             conn->send(reinterpret_cast<const char*>(out.data()), out.size());
         } else if (cmd == "MessageSvc.PbSendMsg") {
             ProtoWriter rsp;
             rsp.varintField(1, 0);
             rsp.varintField(3, 1700000900);
             rsp.varintField(11, 555);
-            auto out = buildSsoReplyFrame(seq, cmd, rsp.data(), d2Key);
+            auto out = buildSsoReplyFrame(seq, cmd, 0, {}, rsp.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(out.data()), out.size());
         } else if (cmd == "HttpConn.0x6ff_501") {
             ++highwayCount;
@@ -169,14 +148,15 @@ private:
                     });
                 });
             });
-            auto out = buildSsoReplyFrame(seq, cmd, rsp.data(), d2Key);
+            auto out = buildSsoReplyFrame(seq, cmd, 0, {}, rsp.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(out.data()), out.size());
         } else if (cmd == "trpc.qq_new_tech.status_svc.StatusService.UnRegister") {
             ProtoWriter rsp;
             rsp.stringField(2, "bye");
-            auto out = buildSsoReplyFrame(seq, cmd, rsp.data(), d2Key);
+            auto out = buildSsoReplyFrame(seq, cmd, 0, {}, rsp.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(out.data()), out.size());
         }
+        return nullptr;
     }
 
     trantor::TcpServer msfServer_;
@@ -373,6 +353,8 @@ TEST_CASE("MilkyServer and Native C ABI operate cleanly against BotClient") {
         stopPromise.set_value();
     });
     REQUIRE(stopFuture.wait_for(3s) == std::future_status::ready);
+
+    CHECK(std::string_view(mock.frameError.load()) == "");
 
     // Native C ABI create / invoke / destroy smoke test
     CHECK(ds_qqnt_abi_version() == DS_QQNT_ABI_VERSION);
