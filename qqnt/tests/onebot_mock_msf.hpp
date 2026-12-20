@@ -101,6 +101,10 @@ public:
     // Only the test thread asserts through Catch2. Record static labels, never frame data.
     std::string_view frameError() const { return frameError_.load(); }
 
+    std::atomic<uint64_t> latestGroupSeq{558010};
+    std::atomic<uint64_t> groupExtraCount{0};
+    std::atomic<uint64_t> lastGroupHistoryStart{0};
+    std::atomic<uint64_t> lastGroupHistoryEnd{0};
     uint16_t msfPort() const { return msfServer_.address().toPort(); }
     uint16_t signPort() const { return signServer_.address().toPort(); }
     std::array<uint8_t, 16> d2Key{};
@@ -316,8 +320,42 @@ private:
             rsp.varintField(14, 1001);
             auto rep = buildSsoReplyFrame(seq, cmd, 0, "", rsp.data(), d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
+        } else if (cmd == "OidbSvcTrpcTcp.0x88d_0") {
+            ++groupExtraCount;
+            ProtoWriter body;
+            body.nestedField(1, [&](ProtoWriter& info) {
+                info.varintField(1, 666001);
+                info.nestedField(3, [&](ProtoWriter& res) {
+                    res.varintField(22, latestGroupSeq.load());
+                });
+            });
+            auto oidb = protocol::encodeOidb(0x88d, 0, body.data());
+            auto rep = buildSsoReplyFrame(seq, cmd, 0, "", oidb, d2Key);
+            conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
         } else if (cmd == "trpc.msg.register_proxy.RegisterProxy.SsoGetGroupMsg" ||
                    cmd == "trpc.msg.msg_svc.MsgService.SsoGroupRecallMsg") {
+            if (cmd == "trpc.msg.register_proxy.RegisterProxy.SsoGetGroupMsg") {
+                uint64_t start = 0, end = 0;
+                codec::ProtoReader outer(bodySpan);
+                uint32_t f = 0, wt = 0;
+                while (!outer.done() && outer.nextField(f, wt)) {
+                    if (f == 1 && wt == 2) {
+                        std::span<const uint8_t> info;
+                        if (!outer.readBytes(info)) break;
+                        codec::ProtoReader inner(info);
+                        uint32_t inf = 0, iwt = 0;
+                        while (!inner.done() && inner.nextField(inf, iwt)) {
+                            if (inf == 2 && iwt == 0) (void)inner.readU64(start);
+                            else if (inf == 3 && iwt == 0) (void)inner.readU64(end);
+                            else (void)inner.skipField(iwt);
+                        }
+                    } else {
+                        (void)outer.skipField(wt);
+                    }
+                }
+                lastGroupHistoryStart = start;
+                lastGroupHistoryEnd = end;
+            }
             auto rep = buildSsoReplyFrame(seq, cmd, 0, "", {}, d2Key);
             conn->send(reinterpret_cast<const char*>(rep.data()), rep.size());
         } else if (cmd == "trpc.qq_new_tech.status_svc.StatusService.UnRegister") {

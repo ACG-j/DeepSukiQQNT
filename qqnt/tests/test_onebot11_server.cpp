@@ -331,6 +331,43 @@ TEST_CASE("OneBot11Server serves authenticated HTTP API, Forward WebSocket actio
     CHECK(getImage("file=legacy.jpg").at("data").at("url") == "https://example.invalid/legacy.jpg");
     CHECK(mock.imageDownloadCount.load() == 5);
 
+    // #18: omitting message_seq or passing 0 resolves latestMessageSeq first.
+    {
+        auto callHistory = [&](nlohmann::json params) {
+            auto promise = std::make_shared<std::promise<nlohmann::json>>();
+            auto future = promise->get_future();
+            loop->runInLoop([&, promise, params = std::move(params)] {
+                server->invokeAction("get_group_msg_history", params,
+                                     [promise](nlohmann::json resp) { promise->set_value(std::move(resp)); });
+            });
+            REQUIRE(future.wait_for(3s) == std::future_status::ready);
+            return future.get();
+        };
+        mock.groupExtraCount = 0;
+        mock.lastGroupHistoryStart = 0;
+        mock.lastGroupHistoryEnd = 0;
+        mock.latestGroupSeq = 558010;
+        const auto omitted = callHistory({{"group_id", 666001}, {"count", 15}});
+        CHECK(omitted.at("retcode") == 0);
+        CHECK(mock.groupExtraCount.load() == 1);
+        CHECK(mock.lastGroupHistoryStart.load() == 557996);
+        CHECK(mock.lastGroupHistoryEnd.load() == 558010);
+
+        mock.groupExtraCount = 0;
+        const auto zeroSeq = callHistory({{"group_id", 666001}, {"message_seq", 0}, {"count", 10}});
+        CHECK(zeroSeq.at("retcode") == 0);
+        CHECK(mock.groupExtraCount.load() == 1);
+        CHECK(mock.lastGroupHistoryStart.load() == 558001);
+        CHECK(mock.lastGroupHistoryEnd.load() == 558010);
+
+        mock.groupExtraCount = 0;
+        mock.latestGroupSeq = 0;
+        const auto emptyGroup = callHistory({{"group_id", 666001}, {"count", 10}});
+        CHECK(emptyGroup.at("retcode") == 0);
+        CHECK(emptyGroup.at("data").at("messages").empty());
+        CHECK(mock.groupExtraCount.load() == 1);
+    }
+
     // Start and restart on the same event-loop turn, before the response can arrive.
     std::unique_ptr<onebot11::OneBot11Server> history;
     auto historyResult = std::make_shared<std::promise<nlohmann::json>>();
