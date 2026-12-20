@@ -217,4 +217,77 @@ void setGroupAdmin(
     });
 }
 
+void getGroupShutList(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const uint64_t groupId = getJsonU64(params, "group_id");
+    const bool noCache = getJsonBool(params, "no_cache", false);
+    if (groupId == 0) {
+        finish(errResp(10002, "Missing or invalid 'group_id'"));
+        return;
+    }
+    client.fetchGroupMembers(
+        groupId,
+        noCache,
+        [finish = std::move(finish)](auto res) {
+            if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+            const auto now = static_cast<uint64_t>(std::time(nullptr));
+            nlohmann::json list = nlohmann::json::array();
+            for (const auto& m : *res) {
+                if (m.shutUpTimestamp <= now) continue;
+                const char* role = m.permission == protocol::GroupMemberPermission::Owner
+                                       ? "owner"
+                                       : (m.permission == protocol::GroupMemberPermission::Admin ? "admin" : "member");
+                list.push_back({
+                    {"group_id", m.groupUin},
+                    {"user_id", m.uin},
+                    {"uid", m.uid},
+                    {"nickname", m.nickname},
+                    {"card", m.card},
+                    {"role", role},
+                    {"shut_up_timestamp", m.shutUpTimestamp},
+                });
+            }
+            finish(okResp(std::move(list)));
+        });
+}
+
+void getGroupSystemMsg(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const uint64_t count = std::min<uint64_t>(std::max<uint64_t>(getJsonU64(params, "count", 20), 1), 100);
+    const bool filtered = getJsonBool(params, "filtered", false);
+    client.fetchGroupNotifications(
+        count,
+        filtered,
+        [finish = std::move(finish)](auto res) {
+            if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+            nlohmann::json invited = nlohmann::json::array();
+            nlohmann::json joined = nlohmann::json::array();
+            for (const auto& item : *res) {
+                const bool isInvite = item.kind == protocol::BotGroupNotificationKind::InviteSelf ||
+                                      item.kind == protocol::BotGroupNotificationKind::InviteOther;
+                if (!isInvite && item.kind != protocol::BotGroupNotificationKind::JoinRequest) continue;
+                nlohmann::json entry = {
+                    {"request_id", item.sequence},
+                    {"invitor_uin", item.initiatorUin},
+                    {"invitor_nick", item.initiatorUid},
+                    {"group_id", item.groupUin},
+                    {"group_name", item.groupName},
+                    {"checked", item.state != 1},
+                    {"actor", item.operatorUin},
+                    {"requester_uin", item.targetUin ? item.targetUin : item.initiatorUin},
+                    {"requester_nick", item.targetUid.empty() ? item.initiatorUid : item.targetUid},
+                    {"message", item.comment},
+                    {"suspicious", item.isFiltered},
+                };
+                if (isInvite) invited.push_back(std::move(entry));
+                else joined.push_back(std::move(entry));
+            }
+            finish(okResp({{"invited_requests", std::move(invited)}, {"join_requests", std::move(joined)}}));
+        });
+}
+
 } // namespace deepsuki::qqnt::onebot11

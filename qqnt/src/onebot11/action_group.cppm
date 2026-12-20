@@ -67,4 +67,14 @@ void setGroupAdmin(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void getGroupShutList(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
+void getGroupSystemMsg(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 } // namespace deepsuki::qqnt::onebot11

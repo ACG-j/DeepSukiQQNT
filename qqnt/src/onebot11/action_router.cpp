@@ -180,6 +180,12 @@ void ActionRouter::invokeAction(
     if (action == "set_group_admin") {
         return setGroupAdmin(*impl_->client, params, std::move(finish));
     }
+    if (action == "get_group_shut_list") {
+        return getGroupShutList(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_group_system_msg") {
+        return getGroupSystemMsg(*impl_->client, params, std::move(finish));
+    }
     if (action == "delete_friend") {
         return deleteFriend(*impl_->client, params, std::move(finish));
     }
