@@ -739,6 +739,56 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(web.HTTPBadGateway):
             await module.fetch_avatar_bytes({"http": Http(credentialed), "avatars": {}}, "user", "10001")
 
+    async def test_avatar_failure_is_negatively_cached(self):
+        class Response:
+            status = 502
+            headers = {}
+            content_length = 0
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_args):
+                return False
+
+        class Http:
+            def __init__(self):
+                self.calls = 0
+
+            def get(self, _url, allow_redirects=False):
+                self.calls += 1
+                self.allow_redirects = allow_redirects
+                return Response()
+
+        app = {"http": Http(), "avatars": {}}
+        with self.assertRaises(web.HTTPBadGateway):
+            await module.fetch_avatar_bytes(app, "user", "10002")
+        with self.assertRaises(web.HTTPBadGateway):
+            await module.fetch_avatar_bytes(app, "user", "10002")
+        self.assertEqual(app["http"].calls, 1)
+
+    async def test_media_request_passes_timeout_and_proxy_for_client_session(self):
+        captured = {}
+
+        class FakeSession(module.ClientSession):
+            def __init__(self):
+                pass
+
+            def get(self, url, **kwargs):
+                captured["url"] = url
+                captured["kwargs"] = kwargs
+                return None
+
+        original = module.MEDIA_PROXY
+        try:
+            module.MEDIA_PROXY = "http://flclash:7890"
+            module.media_request({"http": FakeSession()}, "https://q1.qlogo.cn/g?b=qq&nk=10001&s=100")
+        finally:
+            module.MEDIA_PROXY = original
+        self.assertEqual(captured["kwargs"]["allow_redirects"], False)
+        self.assertEqual(captured["kwargs"]["timeout"], module.MEDIA_TIMEOUT)
+        self.assertEqual(captured["kwargs"]["proxy"], "http://flclash:7890")
+
 
 if __name__ == "__main__":
     unittest.main()

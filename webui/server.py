@@ -32,6 +32,9 @@ MANAGEMENT_TOKEN = os.environ.get("DEEPSUKI_QQNT_MANAGEMENT_TOKEN", "")
 QSIGN_URL = os.environ.get("DEEPSUKI_QSIGN_URL", "http://127.0.0.1:18080").rstrip("/")
 QSIGN_MANAGEMENT_TOKEN = os.environ.get("DEEPSUKI_QSIGN_MANAGEMENT_TOKEN", "")
 QR_FILE = os.environ.get("DEEPSUKI_QQNT_QR_FILE", "")
+MEDIA_PROXY = os.environ.get("DEEPSUKI_MEDIA_PROXY", "").strip()
+MEDIA_TIMEOUT = ClientTimeout(total=6)
+AVATAR_FAILURE_TTL = 60
 ADMIN_PASSWORD = os.environ.get("DEEPSUKI_WEBUI_PASSWORD", "")
 SECURE_COOKIE = os.environ.get("DEEPSUKI_WEBUI_SECURE_COOKIE", "0") == "1"
 SESSION_SECONDS = 12 * 60 * 60
@@ -844,6 +847,15 @@ async def messages(request):
     return web.json_response({"items": items, "next_cursor": cursor})
 
 
+def media_request(app, url, **kwargs):
+    client = app["http"]
+    if isinstance(client, ClientSession):
+        kwargs["timeout"] = MEDIA_TIMEOUT
+        if MEDIA_PROXY:
+            kwargs["proxy"] = MEDIA_PROXY
+    return client.get(url, allow_redirects=False, **kwargs)
+
+
 async def fetch_image(app, ref):
     if not isinstance(ref, str):
         raise web.HTTPNotFound()
@@ -860,7 +872,7 @@ async def fetch_image(app, ref):
                 or parsed.username or parsed.password or port not in (None, 443)):
             raise web.HTTPNotFound(text="图片来源不受支持")
         try:
-            async with app["http"].get(ref, allow_redirects=False) as response:
+            async with media_request(app, ref) as response:
                 if response.status != 200 or (response.content_length or 0) > MAX_IMAGE_BYTES:
                     raise web.HTTPBadGateway(text="图片获取失败")
                 chunks = bytearray()
@@ -1099,42 +1111,56 @@ def next_avatar_url(current, location):
     return urlunsplit((target.scheme, target.netloc, target.path, target.query, ""))
 
 
+async def _download_avatar(app, url):
+    for _ in range(4):
+        try:
+            async with media_request(app, url) as response:
+                if response.status in (301, 302, 303, 307, 308):
+                    url = next_avatar_url(url, response.headers.get("Location", ""))
+                    continue
+                if response.status != 200 or (response.content_length or 0) > AVATAR_BYTES:
+                    raise web.HTTPBadGateway(text="头像获取失败")
+                chunks = bytearray()
+                async for chunk in response.content.iter_chunked(16384):
+                    chunks.extend(chunk)
+                    if len(chunks) > AVATAR_BYTES:
+                        raise web.HTTPBadGateway(text="头像获取失败")
+                raw = bytes(chunks)
+        except (ClientError, asyncio.TimeoutError, OSError):
+            raise web.HTTPBadGateway(text="头像获取失败")
+        content_type = image_type(raw)
+        if not content_type:
+            raise web.HTTPBadGateway(text="头像获取失败")
+        return content_type, raw
+    raise web.HTTPBadGateway(text="头像获取失败")
+
+
 async def fetch_avatar_bytes(app, kind, peer):
     cache = app.setdefault("avatars", {})
     key = kind + ":" + peer
     cached = cache.get(key)
     if cached and cached[0] > time.time():
+        if cached[1] is None:
+            raise web.HTTPBadGateway(text="头像获取失败")
         return cached[1], cached[2]
     lock = app.setdefault("avatar_lock", asyncio.Semaphore(4))
     async with lock:
         cached = cache.get(key)
         if cached and cached[0] > time.time():
+            if cached[1] is None:
+                raise web.HTTPBadGateway(text="头像获取失败")
             return cached[1], cached[2]
-        url = avatar_url(kind, peer)
-        for _ in range(4):
-            try:
-                async with app["http"].get(url, allow_redirects=False) as response:
-                    if response.status in (301, 302, 303, 307, 308):
-                        url = next_avatar_url(url, response.headers.get("Location", ""))
-                        continue
-                    if response.status != 200 or (response.content_length or 0) > AVATAR_BYTES:
-                        raise web.HTTPBadGateway(text="头像获取失败")
-                    chunks = bytearray()
-                    async for chunk in response.content.iter_chunked(16384):
-                        chunks.extend(chunk)
-                        if len(chunks) > AVATAR_BYTES:
-                            raise web.HTTPBadGateway(text="头像获取失败")
-                    raw = bytes(chunks)
-            except (ClientError, asyncio.TimeoutError, OSError):
-                raise web.HTTPBadGateway(text="头像获取失败")
-            content_type = image_type(raw)
-            if not content_type:
-                raise web.HTTPBadGateway(text="头像获取失败")
+        try:
+            content_type, raw = await _download_avatar(app, avatar_url(kind, peer))
+        except web.HTTPBadGateway:
             if len(cache) > 300:
                 cache.clear()
-            cache[key] = (time.time() + 6 * 3600, content_type, raw)
-            return content_type, raw
-        raise web.HTTPBadGateway(text="头像获取失败")
+            cache[key] = (time.time() + AVATAR_FAILURE_TTL, None, b"")
+            raise
+        if len(cache) > 300:
+            cache.clear()
+        cache[key] = (time.time() + 6 * 3600, content_type, raw)
+        return content_type, raw
 
 
 async def avatar(request):
@@ -1403,8 +1429,8 @@ async def qzone_thumbnail(request):
     if not entry or entry["expires"] < time.time() or entry["account"] != request.app["account"]:
         raise web.HTTPNotFound()
     try:
-        async with request.app["http"].get(entry["url"], allow_redirects=False,
-                                           headers={"Referer": "https://user.qzone.qq.com/"}) as response:
+        async with media_request(request.app, entry["url"],
+                                 headers={"Referer": "https://user.qzone.qq.com/"}) as response:
             if response.status != 200 or (response.content_length or 0) > MAX_IMAGE_BYTES:
                 raise web.HTTPBadGateway(text="照片加载失败")
             data = bytearray()
@@ -1634,6 +1660,8 @@ if __name__ == "__main__":
         validate_upstream_url(MANAGEMENT_URL, {"http", "https"})
     if ONEBOT_WS_URL:
         validate_upstream_url(ONEBOT_WS_URL, {"ws", "wss"})
+    if MEDIA_PROXY:
+        validate_upstream_url(MEDIA_PROXY, {"http", "https"})
     listen_host = os.environ.get("DEEPSUKI_WEBUI_HOST", "127.0.0.1")
     listen_port = int(os.environ.get("DEEPSUKI_WEBUI_PORT", "6099"))
     display_host = "127.0.0.1" if listen_host in {"0.0.0.0", "::", ""} else listen_host
