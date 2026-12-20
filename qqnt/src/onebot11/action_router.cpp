@@ -201,6 +201,12 @@ void ActionRouter::invokeAction(
     if (action == "get_group_file_url") {
         return getGroupFileUrl(*impl_->client, params, std::move(finish));
     }
+    if (action == "get_private_file_url") {
+        return getPrivateFileUrl(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_file") {
+        return getFile(*impl_->client, params, std::move(finish));
+    }
     if (action == "delete_group_file" || action == "create_group_file_folder" || action == "delete_group_folder") {
         return mutateGroupFiles(*impl_->client, action, params, std::move(finish));
     }

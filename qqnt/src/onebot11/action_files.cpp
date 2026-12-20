@@ -7,6 +7,7 @@ import std;
 import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.onebot11.action_params;
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.group_fs;
@@ -14,6 +15,7 @@ import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.contact_cache;
 import deepsuki.qqnt.runtime.media_pipeline;
+import deepsuki.qqnt.runtime.media_upload;
 import deepsuki.qqnt.runtime.outbound_types;
 import deepsuki.qqnt.session.bot_session;
 
@@ -34,6 +36,37 @@ void uploadFile(
     if (seg.fileId.empty() || (isGroup ? groupId == 0 : userId == 0)) {
         finish(errResp(10002, "Missing file path or target id"));
         return;
+    }
+    if (isGroup && client.session()) {
+        std::string folder = getJsonString(params, "folder");
+        if (folder.empty()) folder = getJsonString(params, "folder_id");
+        if (!folder.empty()) {
+            const std::string ref = seg.fileId;
+            const std::string explicitName = seg.fileName;
+            net::loadResource(client.session()->eventLoop(), ref,
+                              [session = client.session(), groupId, folder, ref, explicitName,
+                               finish = std::move(finish)](auto bytes) mutable {
+                                  if (!bytes.has_value()) {
+                                      finish(errResp(10003, bytes.error()));
+                                      return;
+                                  }
+                                  std::string name = explicitName;
+                                  if (name.empty()) {
+                                      const auto slash = ref.find_last_of("/\\");
+                                      name = slash == std::string::npos ? ref : ref.substr(slash + 1);
+                                  }
+                                  runtime::uploadGroupFileBytes(
+                                      session, groupId, folder, name, std::move(*bytes),
+                                      [finish = std::move(finish)](auto id) {
+                                          if (!id.has_value()) {
+                                              finish(errResp(10003, id.error()));
+                                              return;
+                                          }
+                                          finish(okResp({{"file_id", *id}}));
+                                      });
+                              });
+            return;
+        }
     }
     runtime::prepareOutboundSegments(
         client.session(),
@@ -121,6 +154,50 @@ void getGroupFileUrl(
         if (!parsed.has_value()) { finish(errResp(10003, parsed.error())); return; }
         finish(okResp({{"url", *parsed}}));
     });
+}
+
+void getPrivateFileUrl(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    std::string fileId = getJsonString(params, "file_id");
+    if (fileId.empty()) fileId = getJsonString(params, "file");
+    const std::string fileHash = getJsonString(params, "file_hash");
+    const std::string fileName = getJsonString(params, "name");
+    if (fileId.empty() || !client.session()) {
+        finish(errResp(10002, "Missing 'file_id'"));
+        return;
+    }
+    msf::SsoRequestOptions opts;
+    opts.command = "OidbSvcTrpcTcp.0xe37_1200";
+    opts.payload = protocol::buildOfflineFileDownloadOidb(client.session()->uid(), fileId, fileHash);
+    opts.protocol = codec::ServiceProtocol::Protocol12;
+    opts.encrypt = codec::EncryptType::D2Key;
+    opts.signIfWhitelisted = true;
+    client.session()->sendSsoRequest(std::move(opts), [finish = std::move(finish), fileName](auto resp) {
+        if (!resp.has_value() || resp->retcode != 0) {
+            finish(errResp(10003, resp.has_value() ? "private file url failed" : resp.error().message));
+            return;
+        }
+        auto parsed = protocol::parseOfflineFileDownloadOidb(resp->payload, fileName);
+        if (!parsed.has_value()) { finish(errResp(10003, parsed.error())); return; }
+        finish(okResp({
+            {"url", parsed->url},
+            {"file", parsed->url},
+            {"file_name", parsed->fileName},
+            {"file_size", parsed->fileSize},
+        }));
+    });
+}
+
+void getFile(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    if (getJsonU64(params, "group_id") != 0) {
+        return getGroupFileUrl(client, params, std::move(finish));
+    }
+    return getPrivateFileUrl(client, params, std::move(finish));
 }
 
 void mutateGroupFiles(

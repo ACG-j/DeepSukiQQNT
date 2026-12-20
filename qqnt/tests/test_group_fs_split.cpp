@@ -2,9 +2,12 @@
 
 #include "wtlogin_hex_fixture.hpp"
 
+import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.protocol.group_fs;
 import deepsuki.qqnt.protocol.group_at_all_quota;
+import deepsuki.qqnt.protocol.oidb;
 
+using deepsuki::qqnt::codec::ProtoWriter;
 using namespace deepsuki::qqnt::protocol;
 using deepsuki::qqnt::wtlogin_fixture::fromHex;
 
@@ -144,4 +147,60 @@ TEST_CASE("Group mention quota in the FS interface keeps account and group count
     CHECK(quota->canAtAll);
     CHECK(quota->remainForUin == 3);
     CHECK(quota->remainForGroup == 5);
+}
+
+TEST_CASE("Offline FS download (0xe37_1200) parses both ftn_handler and direct URL replies", "[fs_split]") {
+    const auto req = buildOfflineFileDownloadOidb("u_self", "uuid-1", "hash-1");
+    const auto decoded = decodeOidb(req);
+    REQUIRE(decoded.has_value());
+    CHECK(decoded->command == 0xe37);
+    CHECK(decoded->service == 1200);
+
+    // Format 1: extra.download (field 120 -> 102 -> 8 bytes, 11 dns) + metadata (field 40 -> 4 size, 7 name)
+    auto buildReply = [](auto&& fillResult) {
+        ProtoWriter dlMeta;
+        dlMeta.varintField(4, 2048);
+        dlMeta.stringField(7, "notes.pdf");
+        ProtoWriter res;
+        fillResult(res);
+        ProtoWriter inner;
+        inner.varintField(10, 0);
+        inner.bytesField(30, res.data());
+        inner.bytesField(40, dlMeta.data());
+        ProtoWriter body;
+        body.bytesField(14, inner.data());
+        return encodeOidb(0xe37, 1200, body.data());
+    };
+
+    const auto ftn = parseOfflineFileDownloadOidb(buildReply([](ProtoWriter& res) {
+        ProtoWriter dl;
+        dl.bytesField(8, fromHex("ab12"));
+        dl.stringField(11, "dl.qq.com");
+        ProtoWriter extra;
+        extra.bytesField(102, dl.data());
+        res.bytesField(120, extra.data());
+    }));
+    REQUIRE(ftn.has_value());
+    CHECK(ftn->url == "https://dl.qq.com/ftn_handler/AB12/?fname=notes.pdf");
+    CHECK(ftn->fileName == "notes.pdf");
+    CHECK(ftn->fileSize == 2048);
+
+    // Format 2: direct server (20) / port (40) / url (50)
+    const auto direct = parseOfflineFileDownloadOidb(buildReply([](ProtoWriter& res) {
+        res.stringField(20, "1.2.3.4");
+        res.varintField(40, 8080);
+        res.stringField(50, "/ftn?a=1");
+    }));
+    REQUIRE(direct.has_value());
+    CHECK(direct->url == "http://1.2.3.4:8080/ftn?a=1&isthumb=0");
+
+    // Rejected reply
+    ProtoWriter errInner;
+    errInner.varintField(10, 42);
+    errInner.stringField(20, "expired");
+    ProtoWriter errBody;
+    errBody.bytesField(14, errInner.data());
+    const auto rejected = parseOfflineFileDownloadOidb(encodeOidb(0xe37, 1200, errBody.data()));
+    REQUIRE_FALSE(rejected.has_value());
+    CHECK(rejected.error() == "offline file download rejected (42): expired");
 }
