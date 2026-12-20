@@ -1,9 +1,8 @@
-import { useEffect, useState, type RefObject } from "react";
-import { AtSign, ImagePlus, Send, Sticker, X } from "lucide-react";
-import { api } from "../../api/endpoints";
-import { describeError, isAbort } from "../../api/client";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { AtSign, ImagePlus, Send, Sticker } from "lucide-react";
+import { describeError } from "../../api/client";
 import type { ConversationTarget } from "../../api/types";
-import { Button, FileButton, Input, Textarea } from "../../components/Controls";
+import { Button, FileButton, Textarea } from "../../components/Controls";
 import { useToast } from "../../components/Toast";
 import { searchFaces } from "../../data/faces";
 import {
@@ -14,9 +13,11 @@ import {
   type DraftPart,
   type MentionDraft,
 } from "../../utils/draft";
-import { atLabel } from "../../utils/format";
 import { MAX_IMAGE_BYTES, readImage, validateImageFile, type LocalImage } from "../../utils/images";
-import type { MemberState, ReplyDraft } from "./types";
+import { ComposerChips } from "./ComposerChips";
+import { FacePicker } from "./FacePicker";
+import { MentionPicker } from "./MentionPicker";
+import type { ReplyDraft } from "./types";
 
 export function ChatComposer({
   current,
@@ -42,11 +43,10 @@ export function ChatComposer({
   const [picker, setPicker] = useState<"face" | "at" | null>(null);
   const [faceQuery, setFaceQuery] = useState("");
   const [memberQuery, setMemberQuery] = useState("");
-  const [memberState, setMemberState] = useState<MemberState | null>(null);
   const [cursor, setCursor] = useState(0);
   const [closedSlash, setClosedSlash] = useState("");
   const [suggestionIndex, setSuggestionIndex] = useState(0);
-  const [imageSeq, setImageSeq] = useState(0);
+  const imageSeqRef = useRef(0);
 
   const conversationKey = `${current.kind}:${current.peer}`;
 
@@ -58,7 +58,7 @@ export function ChatComposer({
     setFaceQuery("");
     setMemberQuery("");
     setCursor(0);
-    setImageSeq((n) => n + 1);
+    imageSeqRef.current += 1;
   }, [conversationKey]);
 
   const slash = faceToken(text, cursor);
@@ -69,25 +69,6 @@ export function ChatComposer({
   useEffect(() => {
     setSuggestionIndex(0);
   }, [slashKey]);
-
-  useEffect(() => {
-    if (picker !== "at" || current.kind !== "group") return;
-    const peer = current.peer;
-    const controller = new AbortController();
-    setMemberState({ peer, items: [], error: null, loading: true });
-    api
-      .groupMembers(peer, controller.signal)
-      .then((result) =>
-        setMemberState((state) =>
-          state?.peer === peer ? { peer, items: result.members, error: null, loading: false } : state,
-        ),
-      )
-      .catch((error: unknown) => {
-        if (isAbort(error)) return;
-        setMemberState({ peer, items: [], error: describeError(error), loading: false });
-      });
-    return () => controller.abort();
-  }, [picker, current.kind, current.peer]);
 
   const applyFace = (name: string) => {
     const field = composerRef.current;
@@ -118,8 +99,7 @@ export function ChatComposer({
   const pickImage = async (file: File | undefined) => {
     if (!file) return;
     const expectedKey = keyRef.current;
-    const currentSeq = imageSeq + 1;
-    setImageSeq(currentSeq);
+    const currentSeq = ++imageSeqRef.current;
     const problem = validateImageFile(file);
     if (problem) {
       toast({ tone: "danger", title: "无法添加图片", detail: problem });
@@ -127,9 +107,11 @@ export function ChatComposer({
     }
     try {
       const selected = await readImage(file);
-      if (keyRef.current === expectedKey) setImage(selected);
+      if (keyRef.current === expectedKey && imageSeqRef.current === currentSeq) {
+        setImage(selected);
+      }
     } catch (caught) {
-      if (keyRef.current === expectedKey) {
+      if (keyRef.current === expectedKey && imageSeqRef.current === currentSeq) {
         toast({ tone: "danger", title: "读取图片失败", detail: describeError(caught) });
       }
     }
@@ -147,16 +129,6 @@ export function ChatComposer({
   };
 
   const draftReady = Boolean(image) || hasDraftContent(buildParts(text, mentions));
-  const panelFaces = searchFaces(faceQuery).slice(0, 80);
-  const memberKeyword = memberQuery.trim().toLowerCase();
-  const knownMembers = memberState && memberState.peer === current.peer ? memberState.items : [];
-  const visibleMembers = knownMembers.filter(
-    (member) =>
-      !memberKeyword ||
-      member.name.toLowerCase().includes(memberKeyword) ||
-      member.user_id.includes(memberKeyword),
-  );
-  const showEveryone = current.kind === "group" && (!memberKeyword || "全体成员".includes(memberKeyword));
 
   return (
     <form
@@ -166,115 +138,26 @@ export function ChatComposer({
         submit();
       }}
     >
-      {(reply || mentions.length > 0 || image) && (
-        <div className="composer-chips">
-          {reply && (
-            <span className="composer-chip">
-              <span className="truncate">
-                回复 {reply.name}：{reply.text}
-              </span>
-              <Button className="btn-ghost btn-icon btn-sm" onClick={onClearReply} aria-label="取消回复">
-                <X size={13} aria-hidden="true" />
-              </Button>
-            </span>
-          )}
-          {mentions.map((mention) => (
-            <span className="composer-chip" key={mention.qq}>
-              <span className="truncate">{atLabel(mention.qq, mention.name)}</span>
-              <Button
-                className="btn-ghost btn-icon btn-sm"
-                onClick={() => setMentions((items) => items.filter((item) => item.qq !== mention.qq))}
-                aria-label={`移除${atLabel(mention.qq, mention.name)}`}
-              >
-                <X size={13} aria-hidden="true" />
-              </Button>
-            </span>
-          ))}
-          {image && (
-            <span className="chat-attachment">
-              <img src={image.preview} alt="待发送图片预览" />
-              <span className="truncate">{image.name}</span>
-              <Button className="btn-ghost btn-icon btn-sm" onClick={() => setImage(null)} aria-label="移除图片">
-                <X size={13} aria-hidden="true" />
-              </Button>
-            </span>
-          )}
-        </div>
-      )}
+      <ComposerChips
+        reply={reply}
+        mentions={mentions}
+        image={image}
+        onClearReply={onClearReply}
+        onRemoveMention={(qq) => setMentions((items) => items.filter((item) => item.qq !== qq))}
+        onClearImage={() => setImage(null)}
+      />
 
       {picker === "face" && (
-        <div className="picker-panel" id="face-picker">
-          <Input
-            type="search"
-            value={faceQuery}
-            onChange={(event) => setFaceQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.preventDefault();
-            }}
-            placeholder="搜索表情"
-            aria-label="搜索表情"
-          />
-          {panelFaces.length === 0 ? (
-            <span className="faint">没有这个表情</span>
-          ) : (
-            <div className="face-grid">
-              {panelFaces.map((face) => (
-                <button
-                  type="button"
-                  className="face-option"
-                  key={face.id}
-                  aria-label={face.name}
-                  onClick={() => applyFace(face.name)}
-                >
-                  {face.mark && <span aria-hidden="true">{face.mark}</span>}
-                  <span>{face.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <FacePicker query={faceQuery} onQueryChange={setFaceQuery} onSelect={applyFace} />
       )}
 
       {picker === "at" && current.kind === "group" && (
-        <div className="picker-panel" id="mention-picker">
-          <Input
-            type="search"
-            value={memberQuery}
-            onChange={(event) => setMemberQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.preventDefault();
-            }}
-            placeholder="搜索成员"
-            aria-label="搜索成员"
-          />
-          <div className="mention-list">
-            {showEveryone && (
-              <button type="button" className="mention-option" onClick={() => addMention("all", "全体成员")}>
-                @全体成员
-              </button>
-            )}
-            {memberState?.loading && memberState.peer === current.peer && (
-              <span className="faint">正在加载成员</span>
-            )}
-            {memberState?.error && memberState.peer === current.peer && (
-              <span className="faint">{memberState.error}</span>
-            )}
-            {visibleMembers.map((member) => (
-              <button
-                type="button"
-                className="mention-option"
-                key={member.user_id}
-                onClick={() => addMention(member.user_id, member.name)}
-              >
-                <span>{atLabel(member.user_id, member.name)}</span>
-                <span className="faint">{member.user_id}</span>
-              </button>
-            ))}
-            {!memberState?.loading && visibleMembers.length === 0 && !showEveryone && (
-              <span className="faint">没有匹配的成员</span>
-            )}
-          </div>
-        </div>
+        <MentionPicker
+          peer={current.peer}
+          query={memberQuery}
+          onQueryChange={setMemberQuery}
+          onSelect={addMention}
+        />
       )}
 
       {suggestions.length > 0 && (
