@@ -48,6 +48,45 @@ void getImage(
         });
 }
 
+void getRecord(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    auto file = getJsonString(params, "file");
+    if (file.empty()) file = getJsonString(params, "file_id");
+    if (file.empty()) {
+        finish(errResp(10002, "Missing required parameter 'file'"));
+        return;
+    }
+    std::string outFormat = getJsonString(params, "out_format");
+    std::transform(outFormat.begin(), outFormat.end(), outFormat.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    if (!outFormat.empty() && outFormat != "silk" && outFormat != "amr") {
+        finish(errResp(
+            10003,
+            "Transcoding record to '" + outFormat + "' is not built in; omit out_format (or use silk/amr) to fetch the original record URL"));
+        return;
+    }
+    auto record = client.messageStore().findRecord(file);
+    if (!record) {
+        finish(errResp(10004, "Record not found in message cache"));
+        return;
+    }
+    const auto& seg = record->segment;
+    nlohmann::json data = {{"file", file}, {"file_id", file}, {"file_name", seg.fileName},
+                           {"file_size", seg.fileSize}, {"duration", seg.duration}};
+    const bool isGroup = record->chatType == protocol::ChatType::Group;
+    client.resolveRecordDownloadUrl(isGroup, record->peerUin, std::move(record->segment),
+        [finish = std::move(finish), data = std::move(data)](std::string url) mutable {
+            if (url.empty()) {
+                finish(errResp(10003, "Record download URL unavailable"));
+                return;
+            }
+            data["url"] = std::move(url);
+            finish(okResp(std::move(data)));
+        });
+}
+
 void getRKeys(
     runtime::BotClient& client,
     ActionCompletion finish) {

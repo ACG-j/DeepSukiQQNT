@@ -51,6 +51,7 @@ public:
         protocol::MessageSegment segment;
     };
     [[nodiscard]] std::optional<CachedImage> findImage(std::string_view fileId) const;
+    [[nodiscard]] std::optional<CachedImage> findRecord(std::string_view fileId) const;
     [[nodiscard]] std::optional<MessageRecord> findById(std::int64_t messageId) const;
     [[nodiscard]] std::optional<std::int64_t> findIdBySeq(
         protocol::ChatType chatType,

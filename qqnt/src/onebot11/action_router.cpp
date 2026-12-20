@@ -82,6 +82,9 @@ void ActionRouter::invokeAction(
     if (action == "get_image") {
         return getImage(*impl_->client, params, std::move(finish));
     }
+    if (action == "get_record") {
+        return getRecord(*impl_->client, params, std::move(finish));
+    }
     if (action == "get_msg") {
         return getMessage(*impl_->client, params, impl_->config->postFormat, std::move(finish));
     }

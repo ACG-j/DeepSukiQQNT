@@ -368,6 +368,23 @@ TEST_CASE("OneBot11Server serves authenticated HTTP API, Forward WebSocket actio
         CHECK(mock.groupExtraCount.load() == 1);
     }
 
+    // get_record validates file and rejects unimplemented transcoding cleanly.
+    {
+        auto callRecord = [&](nlohmann::json params) {
+            auto promise = std::make_shared<std::promise<nlohmann::json>>();
+            auto future = promise->get_future();
+            loop->runInLoop([&, promise, params = std::move(params)] {
+                server->invokeAction("get_record", params,
+                                     [promise](nlohmann::json resp) { promise->set_value(std::move(resp)); });
+            });
+            REQUIRE(future.wait_for(3s) == std::future_status::ready);
+            return future.get();
+        };
+        CHECK(callRecord({}).at("retcode") == 10002);
+        CHECK(callRecord({{"file", "missing.amr"}, {"out_format", "wav"}}).at("retcode") == 10003);
+        CHECK(callRecord({{"file", "missing.amr"}}).at("retcode") == 10004);
+    }
+
     // Start and restart on the same event-loop turn, before the response can arrive.
     std::unique_ptr<onebot11::OneBot11Server> history;
     auto historyResult = std::make_shared<std::promise<nlohmann::json>>();

@@ -15,6 +15,11 @@ void getImage(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void getRecord(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 void getRKeys(
     runtime::BotClient& client,
     ActionCompletion finish);
