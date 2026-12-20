@@ -5,12 +5,6 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
-    inputs:
-      backend:
-        description: Candidate builder (Windows ARM64 uses native CMake)
-        type: choice
-        options: [mcpp, cmake]
-        default: mcpp
 
 permissions:
   contents: read
@@ -20,204 +14,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' }}
 
 jobs:
-  build:
-    name: ${{ matrix.artifact }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - artifact: windows-x64
-            runner: windows-latest
-            triplet: x64-mingw-static-release
-          - artifact: windows-arm64
-            runner: windows-11-arm
-            triplet: arm64-mingw-static-release
-          - artifact: linux-x64
-            runner: ubuntu-24.04
-            triplet: x64-linux-static-release
-          - artifact: linux-arm64
-            runner: ubuntu-24.04-arm
-            triplet: arm64-linux-static-release
-    env:
-      # Only opt in branch candidates until archives pass the native release gate.
-      QQNT_BACKEND: ${{ github.event_name == 'workflow_dispatch' && matrix.artifact != 'windows-arm64' && inputs.backend == 'mcpp' && 'mcpp' || 'cmake' }}
-      VCPKG_DISABLE_METRICS: "1"
-      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
-      VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}/.github/vcpkg-triplets
-      VCPKG_ROOT: ${{ github.workspace }}/build/vcpkg
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+  mcpp:
+    uses: ./.github/workflows/mcpp.yml
+    with:
+      package: true
 
-      - uses: actions/setup-python@v5
-        if: matrix.artifact == 'windows-x64'
-        with:
-          python-version: '3.12'
-
-      - uses: actions/setup-node@v4
-        if: matrix.artifact == 'windows-x64'
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: webui/package-lock.json
-
-      - name: Linux build packages
-        if: runner.os == 'Linux'
-        run: |
-          # Keep the 24.04 glibc baseline while taking the newest available GCC.
-          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
-          cxx=$(apt-cache pkgnames | grep -E '^g\+\+-[0-9]+$' | sort -V | tail -1)
-          sudo apt-get install -y --no-install-recommends "${cxx}" \
-            build-essential ca-certificates curl ninja-build pkg-config python3 tar unzip zip
-          echo "CC=gcc-${cxx#g++-}" >> "$GITHUB_ENV"
-          echo "CXX=$cxx" >> "$GITHUB_ENV"
-
-      - name: MinGW UCRT64
-        if: matrix.artifact == 'windows-x64'
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: mingw-w64-ucrt-x86_64-gcc
-      - name: Select MinGW UCRT64
-        if: matrix.artifact == 'windows-x64'
-        shell: pwsh
-        run: msys2 -c 'cygpath -w /ucrt64/bin' >> $env:GITHUB_PATH
-      - name: Native MinGW ARM64
-        if: matrix.artifact == 'windows-arm64'
-        shell: pwsh
-        run: ./scripts/setup_windows_arm_gcc.ps1
-      - name: Select Windows GCC
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          "CC=gcc" >> $env:GITHUB_ENV
-          "CXX=g++" >> $env:GITHUB_ENV
-
-      - name: Prepare Linux mcpp
-        if: runner.os == 'Linux' && env.QQNT_BACKEND == 'mcpp'
-        run: |
-          sudo apt-get install -y --no-install-recommends patchelf
-          sh scripts/install_mcpp.sh "$RUNNER_TEMP/mcpp"
-          echo "$RUNNER_TEMP/mcpp/bin" >> "$GITHUB_PATH"
-      - name: Prepare UCRT64 mcpp
-        if: runner.os == 'Windows' && env.QQNT_BACKEND == 'mcpp'
-        shell: pwsh
-        run: |
-          $prefix = (msys2 -c 'cygpath -m /ucrt64').Trim()
-          "MCPP_TOOLCHAIN=path:$prefix" >> $env:GITHUB_ENV
-          ./scripts/install_mcpp.ps1
-
-      - name: Check C++26 toolchain
-        shell: bash
-        run: |
-          python -m pip install --upgrade --only-binary=:all: 'cmake>=4.5'
-          "$CXX" --version
-          "$CXX" -dumpmachine
-          "$CXX" -print-file-name=libstdc++.modules.json
-          cmake --version
-          cmake -S scripts/module_probe -B build/probe -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/probe
-          ctest --test-dir build/probe --output-on-failure
-
-      - name: Cache vcpkg (Linux)
-        if: runner.os == 'Linux'
-        uses: actions/cache@v4
-        with:
-          path: vcpkg-cache
-          key: vcpkg-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', '.github/vcpkg-triplets/*.cmake') }}
-
-      - name: Install C/C++ dependencies (Windows)
-        if: runner.os == 'Windows'
-        uses: ./.github/actions/windows-vcpkg
-        with:
-          triplet: ${{ matrix.triplet }}
-
-      - name: Bootstrap vcpkg and install C/C++ dependencies (Linux)
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          git clone --depth 1 --branch 2026.01.16 https://github.com/microsoft/vcpkg.git build/vcpkg
-          test "$(git -C build/vcpkg rev-parse HEAD)" = "66c0373dc7fca549e5803087b9487edfe3aca0a1"
-          ./build/vcpkg/bootstrap-vcpkg.sh -disableMetrics
-          mkdir -p vcpkg-cache
-          ./build/vcpkg/vcpkg install --triplet "${{ matrix.triplet }}"
-
-      - name: Build and package
-        shell: bash
-        run: python scripts/build_release.py --backend "$QQNT_BACKEND" --triplet "${{ matrix.triplet }}" --artifact "${{ matrix.artifact }}"
-
-      - name: Build Windows all-in-one package
-        if: matrix.artifact == 'windows-x64'
-        shell: pwsh
-        run: |
-          Push-Location webui
-          npm ci
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run build
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Pop-Location
-          python scripts/package_windows_all.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Record native build inputs and archive checksum
-        shell: bash
-        env:
-          ARTIFACT: ${{ matrix.artifact }}
-          TRIPLET: ${{ matrix.triplet }}
-        run: |
-          {
-            echo "source=$GITHUB_REPOSITORY@$GITHUB_SHA"
-            echo "ref=$GITHUB_REF"
-            echo "run=$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
-            echo "triplet=$TRIPLET"
-            echo "backend=$QQNT_BACKEND"
-            if [[ "$QQNT_BACKEND" == mcpp ]]; then
-              mcpp --version
-              cat mcpp.lock
-            fi
-            if [[ "$ARTIFACT" == windows-arm64 ]]; then
-              echo "arm-gcc=$ARM_GCC_ARCHIVE"
-            fi
-            python -c 'from scripts.build_release import check_version, TRANTOR_TAG, TRANTOR_SHA256; print("framework=" + check_version()); print("trantor=" + TRANTOR_TAG, TRANTOR_SHA256)'
-            "$CXX" --version
-            "$CXX" -dumpmachine
-            cmake --version
-            git -C build/vcpkg rev-parse HEAD
-            ./build/vcpkg/vcpkg list
-            if [[ "$ARTIFACT" == windows-x64 ]]; then
-              node --version
-              sha256sum webui/package-lock.json
-            fi
-            (cd dist && sha256sum "qqnt_onebot-$ARTIFACT".*)
-            if [[ "$ARTIFACT" == windows-x64 ]]; then
-              (cd dist && sha256sum DeepSukiQQNT-Windows-x64.zip)
-            fi
-          } > "dist/build-$ARTIFACT.txt"
-
-      - uses: actions/upload-artifact@v4
-        if: matrix.artifact == 'windows-x64'
-        with:
-          name: DeepSukiQQNT-Windows-x64
-          path: dist/DeepSukiQQNT-Windows-x64.zip
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: qqnt_onebot-${{ matrix.artifact }}
-          path: |
-            dist/qqnt_onebot-${{ matrix.artifact }}.*
-            dist/build-${{ matrix.artifact }}.txt
-          if-no-files-found: error
+  windows-arm64:
+    uses: ./.github/workflows/cxx-compat.yml
+    with:
+      package: true
 
   publish:
     permissions:
       contents: write
     name: Publish GitHub Release
-    needs: build
+    needs: [mcpp, windows-arm64]
     if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
     concurrency: qqnt-release-publish
     runs-on: ubuntu-24.04

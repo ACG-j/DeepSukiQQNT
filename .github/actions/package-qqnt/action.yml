@@ -1,0 +1,103 @@
+name: Package tested QQNT binaries
+description: Verify and archive the current native build without rebuilding it.
+inputs:
+  artifact:
+    description: Native platform name
+    required: true
+  report:
+    description: JSONL from the current mcpp build (except Windows ARM64)
+    default: ''
+runs:
+  using: composite
+  steps:
+    # The native ARM64 CMake job already runs this probe before compiling QQNT.
+    - name: Verify C++26 module linkage, exceptions and threads
+      if: inputs.artifact != 'windows-arm64'
+      shell: bash
+      run: |
+        python -m pip install --upgrade --only-binary=:all: 'cmake>=4.5'
+        cmake -S scripts/module_probe -B build/probe -G Ninja -DCMAKE_BUILD_TYPE=Release
+        cmake --build build/probe
+        ctest --test-dir build/probe --no-tests=error --output-on-failure
+
+    - name: Pack, inspect dependencies and run the unpacked CLI
+      shell: bash
+      env:
+        ARTIFACT: ${{ inputs.artifact }}
+        REPORT: ${{ inputs.report }}
+        PYTHONUTF8: '1'
+        NO_PROXY: 127.0.0.1,localhost
+      run: python scripts/build_release.py --artifact "$ARTIFACT" --report "$REPORT"
+    - uses: actions/setup-python@v5
+      if: inputs.artifact == 'windows-x64'
+      with:
+        python-version: '3.12'
+
+    - uses: actions/setup-node@v4
+      if: inputs.artifact == 'windows-x64'
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: webui/package-lock.json
+
+    - name: Build Windows all-in-one package
+      if: inputs.artifact == 'windows-x64'
+      shell: pwsh
+      run: |
+        Push-Location webui
+        npm ci
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        npm run build
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Pop-Location
+        python scripts/package_windows_all.py
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Record native build inputs and archive checksum
+      shell: bash
+      env:
+        ARTIFACT: ${{ inputs.artifact }}
+      run: |
+        {
+          echo "source=$GITHUB_REPOSITORY@$GITHUB_SHA"
+          echo "ref=$GITHUB_REF"
+          echo "run=$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+          python -c 'from scripts.build_release import check_version, TRANTOR_TAG, TRANTOR_SHA256; print("framework=" + check_version()); print("trantor=" + TRANTOR_TAG, TRANTOR_SHA256)'
+          python -c 'from scripts.build_silk import SILK_COMMIT, SILK_SHA256; print("silk=" + SILK_COMMIT, SILK_SHA256)'
+          "$CXX" --version
+          "$CXX" -dumpmachine
+          cmake --version
+          if [[ "$ARTIFACT" == windows-arm64 ]]; then
+            echo "backend=cmake"
+            echo "triplet=$VCPKG_TRIPLET"
+            echo "arm-gcc=$ARM_GCC_ARCHIVE"
+            git -C build/vcpkg rev-parse HEAD
+            ./build/vcpkg/vcpkg list
+          else
+            echo "backend=mcpp"
+            mcpp --version
+            cat mcpp.lock
+            cat "$RUNNER_TEMP/qqnt-packages.txt"
+          fi
+          if [[ "$ARTIFACT" == windows-x64 ]]; then
+            node --version
+            sha256sum webui/package-lock.json
+            (cd dist && sha256sum DeepSukiQQNT-Windows-x64.zip)
+          fi
+          (cd dist && sha256sum "qqnt_onebot-$ARTIFACT".*)
+        } > "dist/build-$ARTIFACT.txt"
+
+    - uses: actions/upload-artifact@v4
+      if: inputs.artifact == 'windows-x64'
+      with:
+        name: DeepSukiQQNT-Windows-x64
+        path: dist/DeepSukiQQNT-Windows-x64.zip
+        if-no-files-found: error
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: qqnt_onebot-${{ inputs.artifact }}
+        path: |
+          dist/qqnt_onebot-${{ inputs.artifact }}.*
+          dist/build-${{ inputs.artifact }}.txt
+        if-no-files-found: error

@@ -1,13 +1,16 @@
 name: QQNT mcpp
 
 on:
-  # Seed the default ref without rebuilding every business change after merge.
+  # Run CI on main when build inputs change; tags restore those dependency caches.
   push:
     branches: [main]
     paths:
+      - '.github/actions/package-qqnt/**'
+      - '.github/workflows/release.yml'
       - 'mcpp.toml'
       - 'build.mcpp'
       - 'scripts/install_mcpp.*'
+      - 'scripts/prepare_mcpp.py'
       - 'scripts/build_mcpp_trantor.ps1'
       - 'scripts/build_release.py'
       - 'scripts/build_silk.py'
@@ -15,6 +18,8 @@ on:
       - '.github/workflows/mcpp.yml'
   pull_request:
     paths:
+      - '.github/actions/package-qqnt/**'
+      - '.github/workflows/release.yml'
       - 'mcpp.toml'
       - 'build.mcpp'
       - 'qqnt/**'
@@ -27,50 +32,56 @@ on:
       - 'scripts/module_probe/**'
       - '.github/workflows/mcpp.yml'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      package:
+        description: Pack and verify the binaries from this build
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: mcpp-${{ github.ref }}
-  cancel-in-progress: true
+  group: mcpp-${{ inputs.package && 'package' || 'ci' }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.package }}
 
 jobs:
   linux:
     name: mcpp C++26 (Linux ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    container: ${{ matrix.image }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {arch: x64, runner: ubuntu-24.04, image: debian:trixie-slim}
-          - {arch: arm64, runner: ubuntu-24.04-arm, image: debian:sid-slim}
+          - {arch: x64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
     steps:
-      - name: Install native dependencies
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git xz-utils unzip zstd \
-            cmake ninja-build build-essential python3 libssl-dev zlib1g-dev libc-ares-dev
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Select verified mcpp and identify dependency environment
+      - name: Install native GCC and static dependencies on the release glibc baseline
         id: tools
         run: |
-          sh scripts/install_mcpp.sh "$RUNNER_TEMP/mcpp"
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          cxx=$(apt-cache pkgnames | grep -E '^g[+][+]-[0-9]+$' | sort -V | tail -1)
+          export CC="gcc-${cxx#g++-}" CXX="$cxx"
+          sudo apt-get install -y --no-install-recommends "$CXX" ninja-build patchelf \
+            libssl-dev zlib1g-dev libc-ares-dev
+          sh scripts/install_mcpp.sh "$RUNNER_TEMP/mcpp" --native
           echo "$RUNNER_TEMP/mcpp/bin" >> "$GITHUB_PATH"
-          if [ "$(uname -m)" = aarch64 ]; then
+          {
+            echo "CC=$CC"
+            echo "CXX=$CXX"
             echo "MCPP_TOOLCHAIN=path:$RUNNER_TEMP/mcpp/native"
             echo "MCPP_SYSROOT=glibc@system"
-            # Use the same static GNU runtime as the distributed ARM64 CLI.
-            # sid's GCC linker library and system libstdc++.so.6 can differ.
             echo "DEEPSUKI_MCPP_DISTRIBUTE=1"
-          else
-            echo "MCPP_TOOLCHAIN=gcc@latest"
-          fi >> "$GITHUB_ENV"
-          echo "id=$( ("$RUNNER_TEMP/mcpp/bin/mcpp" --version; dpkg-query -W) | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          } >> "$GITHUB_ENV"
+          dpkg-query -W "$CC" "$CXX" "libstdc++-${cxx#g++-}-dev" libc6-dev binutils \
+            libssl-dev zlib1g-dev libc-ares-dev > "$RUNNER_TEMP/qqnt-packages.txt"
+          echo "id=$( ("$RUNNER_TEMP/mcpp/bin/mcpp" --version; cat "$RUNNER_TEMP/qqnt-packages.txt") | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "trantor=$(python3 -c 'from scripts.build_release import TRANTOR_SHA256; print(TRANTOR_SHA256)')" >> "$GITHUB_OUTPUT"
       # Cache mcpp's content-checked units, not target/, local configuration or logs.
       - uses: actions/cache@v4
         with:
@@ -81,38 +92,62 @@ jobs:
             ${{ runner.temp }}/mcpp/indices
             ${{ runner.temp }}/mcpp/xpkgs
             ${{ runner.temp }}/mcpp/build-cache
-          key: mcpp-v2-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'qqnt/**') }}
+          key: mcpp-native-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}
           restore-keys: |
-            mcpp-v2-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-
-      - name: Prepare native Trantor and refresh the package index
+            mcpp-native-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-
+      - uses: actions/cache@v4
+        id: native-deps
+        with:
+          path: build/mcpp-deps
+          key: native-linux-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ steps.tools.outputs.trantor }}-${{ hashFiles('scripts/prepare_mcpp.py', 'scripts/build_silk.py') }}
+      - name: Build native Trantor and SILK
+        if: steps.native-deps.outputs.cache-hit != 'true'
+        run: PYTHONPATH=scripts python3 -c 'from prepare_mcpp import install_trantor, install_silk; install_trantor(); install_silk()'
+      - name: Select static libraries and refresh the package index
         run: |
           # Restored xlings state can mark a missing package index as fresh.
           if [ -d "$RUNNER_TEMP/mcpp/registry/data/xpkgs" ]; then mcpp index update; fi
           python3 scripts/qqnt_version.py check
-          PYTHONPATH=scripts python3 -c 'from prepare_mcpp import install_trantor, install_silk; install_trantor(); install_silk()'
+          # Put only static archives ahead of the system's shared libraries.
+          libdir="/usr/lib/$($CXX -print-multiarch)"
+          # Noble names the c-ares archive libcares_static.a, but links with -lcares.
+          for lib in ssl crypto cares_static z; do
+            src="$libdir/lib$lib.a"
+            test -f "$src" || { echo "Missing static library: $src"; exit 1; }
+            ln -sf "$src" "build/mcpp-deps/lib/lib${lib%_static}.a"
+          done
       - name: Build QQNT and report module timings
         run: |
           report="$RUNNER_TEMP/build.jsonl"
           mcpp build --release --strict -j auto --message-format json > "$report" || { tail -1 "$report"; exit 1; }
           python3 scripts/report_mcpp_build.py "$report" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the C ABI and CLI integrations
-        if: github.event_name != 'push'
+        if: ${{ !inputs.package }}
         run: |
           report="$RUNNER_TEMP/build.jsonl"
           python3 scripts/test_mcpp_abi.py "$report"
           python3 scripts/test_mcpp_integration.py "$report"
       - name: Run Catch2
-        if: (github.event_name == 'pull_request' && matrix.arch == 'x64') || github.event_name == 'workflow_dispatch'
+        if: ${{ !inputs.package && (matrix.arch == 'x64' || github.event_name == 'workflow_dispatch') }}
         run: mcpp test --profile release --timeout 90 --strict
       - name: Check version policy and incremental module rebuilds
-        if: matrix.arch == 'x64' && github.event_name != 'push'
+        if: matrix.arch == 'x64' && !inputs.package
         run: |
           python3 scripts/test_release_version.py
           python3 scripts/check_mcpp_modules.py
 
+      - uses: ./.github/actions/package-qqnt
+        if: inputs.package
+        with:
+          artifact: linux-${{ matrix.arch }}
+          report: ${{ runner.temp }}/build.jsonl
+
   windows-x64:
     name: mcpp C++26 (Windows x64, UCRT64)
     runs-on: windows-latest
+    env:
+      CC: gcc
+      CXX: g++
     timeout-minutes: 60
     defaults:
       run:
@@ -147,6 +182,7 @@ jobs:
           "MCPP_TOOLCHAIN=path:$prefix" >> $env:GITHUB_ENV
 
           $abi = ./scripts/mingw_abi.ps1 -Architecture x64
+          msys2 -c 'pacman -Q' | Where-Object { $_ -like 'mingw-w64-ucrt-x86_64-*' } > "$env:RUNNER_TEMP/qqnt-packages.txt"
           $source = python -c 'from scripts.build_release import TRANTOR_SHA256; print(TRANTOR_SHA256)'
           $silkSha = python -c 'from scripts.build_silk import SILK_SHA256; print(SILK_SHA256)'
           $install = "$($env:RUNNER_TEMP.Replace('\', '/'))/qqnt-trantor"
@@ -164,7 +200,7 @@ jobs:
             ${{ env.MCPP_ROOT }}/indices
             ${{ env.MCPP_ROOT }}/build-cache
             ${{ env.MCPP_ROOT }}/xpkgs
-          key: mcpp-win-x64-${{ env.MCPP_ID }}-${{ env.UCRT64_ABI }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'qqnt/**') }}
+          key: mcpp-win-x64-${{ env.MCPP_ID }}-${{ env.UCRT64_ABI }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}
           restore-keys: |
             mcpp-win-x64-${{ env.MCPP_ID }}-${{ env.UCRT64_ABI }}-
       - uses: actions/cache@v4
@@ -193,7 +229,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build/silk-mcpp-windows -j3
           cmake --install build/silk-mcpp-windows
-      - name: Build both CLIs, audit PE imports and run loopback integration
+      - name: Build both CLIs and audit PE imports
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $env:NO_PROXY = '127.0.0.1,localhost'
@@ -216,4 +252,14 @@ jobs:
               assert_windows_binary(path, 'windows-x64')
           '@ | python - $report
           python scripts/report_mcpp_build.py $report >> $env:GITHUB_STEP_SUMMARY
-          if ($env:GITHUB_EVENT_NAME -ne 'push') { python scripts/test_mcpp_integration.py $report }
+      - name: Run CLI integrations
+        if: ${{ !inputs.package }}
+        run: |
+          $env:NO_PROXY = '127.0.0.1,localhost'
+          $env:PYTHONUTF8 = '1'
+          python scripts/test_mcpp_integration.py "$env:RUNNER_TEMP/mcpp-windows-build.jsonl"
+      - uses: ./.github/actions/package-qqnt
+        if: inputs.package
+        with:
+          artifact: windows-x64
+          report: ${{ runner.temp }}/mcpp-windows-build.jsonl
