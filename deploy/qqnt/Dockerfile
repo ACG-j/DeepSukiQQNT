@@ -33,6 +33,20 @@ RUN curl -fsSL -o /tmp/trantor.tar.gz \
     && cmake --install /tmp/trantor-build \
     && rm -rf /tmp/trantor.tar.gz /tmp/trantor-build "/tmp/trantor-${TRANTOR_TAG#v}"
 
+ARG SILK_COMMIT=a14c7b07aa4a313238a6d9fd7cef4e11e74ec206
+ARG SILK_SHA256=354737b6cca4c8357b3d09a8b8ca6a2294ae6281dbb5f471aa7c72caa0d1c8ce
+COPY scripts/build_silk.py /tmp/build_silk.py
+RUN curl -fsSL -o /tmp/silk-codec.tar.gz \
+        "https://github.com/foyoux/silk-codec/archive/${SILK_COMMIT}.tar.gz" \
+    && echo "${SILK_SHA256}  /tmp/silk-codec.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/silk-codec.tar.gz -C /tmp \
+    && python3 -c "import pathlib, sys; sys.path.insert(0, '/tmp'); import build_silk; pathlib.Path('/tmp/silk-codec-${SILK_COMMIT}/CMakeLists.txt').write_text(build_silk.SILK_CMAKE)" \
+    && cmake -S "/tmp/silk-codec-${SILK_COMMIT}" -B /tmp/silk-build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
+    && cmake --build /tmp/silk-build \
+    && cmake --install /tmp/silk-build \
+    && rm -rf /tmp/silk-codec.tar.gz /tmp/silk-build "/tmp/silk-codec-${SILK_COMMIT}" /tmp/build_silk.py
+
 FROM dependencies AS build
 WORKDIR /src
 COPY scripts/install_mcpp.sh scripts/mcpp_binary.py ./scripts/

@@ -10,6 +10,7 @@ on:
       - 'vcpkg.json'
       - '.github/vcpkg-triplets/arm64-mingw-static-release.cmake'
       - 'scripts/build_release.py'
+      - 'scripts/build_silk.py'
       - 'scripts/run_windows_arm64_ctest.py'
       - 'scripts/qqnt_version.py'
       - 'scripts/test_release_version.py'
@@ -67,6 +68,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF
           cmake --build build/trantor-ci -j2
           cmake --install build/trantor-ci
+          python3 scripts/build_silk.py --prefix /usr/local --build-dir build/silk-ci
       - name: Configure, build and test QQNT
         env:
           CC: gcc
@@ -130,6 +132,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF
           cmake --build build/trantor-ci -j3
           cmake --install build/trantor-ci
+          python scripts/build_silk.py --prefix "$prefix" --build-dir build/silk-ci
           cmake -S . -B build/qqnt-ci -G Ninja "-DCMAKE_PREFIX_PATH=$prefix" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/qqnt-ci -j3
           ctest --test-dir build/qqnt-ci --no-tests=error --output-on-failure --timeout 90 -E '^qsign_auth$'

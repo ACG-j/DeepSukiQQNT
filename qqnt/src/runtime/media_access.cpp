@@ -3,6 +3,7 @@ import std;
 import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.protocol.highway_session;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.rich_media;
@@ -132,6 +133,20 @@ void MediaAccess::resolveRecordDownloadUrl(
     std::function<void(std::string url)> callback) {
     resolveRichDownload(session, protocol::RichMediaKind::Record, "record", isGroup, peerUin,
                         std::move(segment), std::move(callback));
+}
+
+void MediaAccess::downloadMediaUrl(
+    std::string url,
+    std::function<void(std::expected<std::vector<std::uint8_t>, std::string>)> callback) {
+    if (!session || !session->eventLoop()) {
+        if (callback) callback(std::unexpected(std::string("BotSession event loop is unavailable")));
+        return;
+    }
+    if (url.empty()) {
+        if (callback) callback(std::unexpected(std::string("media download URL is empty")));
+        return;
+    }
+    net::loadResource(session->eventLoop(), url, std::move(callback));
 }
 
 void MediaAccess::ocrImage(

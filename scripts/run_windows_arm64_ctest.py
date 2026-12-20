@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from build_release import ROOT, build_trantor, check_version, cmake_configure, run
+from build_release import ROOT, build_silk, build_trantor, check_version, cmake_configure, run
 
 INTEGRATION_TESTS = {
     "qqnt_c_consumer", "qqnt_config_integration", "qqnt_management_integration",
@@ -47,6 +47,12 @@ def main() -> None:
     build = work / "qqnt"
     link = ["-DCMAKE_EXE_LINKER_FLAGS_RELEASE=-static"]
     build_trantor(work / "trantor", prefix, toolchain, args.triplet, link)
+    build_silk(work / "silk", prefix, [
+        f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
+        f"-DVCPKG_TARGET_TRIPLET={args.triplet}",
+        f"-DVCPKG_INSTALLED_DIR={ROOT / 'vcpkg_installed'}",
+        "-DVCPKG_MANIFEST_MODE=OFF",
+    ])
     cmake_configure(ROOT, build, prefix, toolchain, args.triplet, link + [
         "-DDEEPSUKI_QQNT_BUILD_TESTS=ON",
         f"-DDEEPSUKI_QQNT_BUILD_CATCH2={'OFF' if args.integration_only else 'ON'}",

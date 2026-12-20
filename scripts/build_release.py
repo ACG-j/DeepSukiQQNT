@@ -20,8 +20,10 @@ from pathlib import Path
 
 if __package__:
     from . import qqnt_version
+    from .build_silk import build_silk
 else:
     import qqnt_version
+    from build_silk import build_silk
 
 TRANTOR_TAG = "v1.5.28"
 TRANTOR_URL = f"https://github.com/an-tao/trantor/archive/refs/tags/{TRANTOR_TAG}.tar.gz"
@@ -274,6 +276,12 @@ def main() -> None:
             f"-DCMAKE_CXX_FLAGS=-ffile-prefix-map={ROOT}=.",
         ]
     build_trantor(ROOT / "build" / "trantor-build", prefix, toolchain, args.triplet, link)
+    build_silk(ROOT / "build" / "silk-build", prefix, [
+        f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
+        f"-DVCPKG_TARGET_TRIPLET={args.triplet}",
+        f"-DVCPKG_INSTALLED_DIR={ROOT / 'vcpkg_installed'}",
+        "-DVCPKG_MANIFEST_MODE=OFF",
+    ])
     if args.backend == "mcpp":
         from mcpp_binary import build_binary
         name = "qqnt_onebot.exe" if windows else "qqnt_onebot"

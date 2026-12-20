@@ -52,7 +52,7 @@ TEST_CASE("image probe reads PNG IHDR") {
     CHECK(probed->height == 3);
 }
 
-TEST_CASE("record probe rejects wav and accepts silk") {
+TEST_CASE("record probe rejects truncated wav and accepts silk") {
     std::vector<std::uint8_t> wav{'R', 'I', 'F', 'F'};
     CHECK_FALSE(protocol::probeAudio(wav).has_value());
     const char* silk = "#!SILK_V3\n";

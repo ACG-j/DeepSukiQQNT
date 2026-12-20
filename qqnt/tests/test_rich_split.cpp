@@ -43,13 +43,14 @@ TEST_CASE("Rich media keeps probe failures separate from image description fallb
     const auto unsupported = protocol::describeRecord(unknown, {});
     REQUIRE_FALSE(unsupported.has_value());
     CHECK(unsupported.error() ==
-          "record must already be SILK or AMR; external transcoding is required and was not performed");
+          "record must be SILK, AMR, or RIFF/WAVE; external transcoding is required for other formats");
 }
 
 TEST_CASE("Rich media describes prefixed SILK with duration rounded from complete frames", "[rich_split]") {
     Bytes silk{0x02, '#', '!', 'S', 'I', 'L', 'K', '_', 'V', '3', '\n'};
     for (int i = 0; i < 51; ++i) {
-        silk.insert(silk.end(), {0x00, 0x01, 0x42});
+        // SILK v3 frame lengths are little-endian uint16.
+        silk.insert(silk.end(), {0x01, 0x00, 0x42});
     }
     // End the synthetic stream with a zero length, not an additional frame.
     silk.insert(silk.end(), {0x00, 0x00});

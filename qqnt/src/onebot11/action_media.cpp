@@ -5,6 +5,7 @@ module deepsuki.qqnt.onebot11.action_media;
 import std;
 import deepsuki.qqnt.onebot11.action_params;
 import deepsuki.qqnt.onebot11.action_response;
+import deepsuki.qqnt.protocol.audio_codec;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.rich_media;
 import deepsuki.qqnt.protocol.social_ops;
@@ -12,6 +13,27 @@ import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.message_id_store;
 
 namespace deepsuki::qqnt::onebot11 {
+namespace {
+
+std::string encodeBase64(std::span<const std::uint8_t> bytes) {
+    static constexpr char kTable[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve(((bytes.size() + 2U) / 3U) * 4U);
+    for (std::size_t i = 0; i < bytes.size(); i += 3) {
+        const std::uint32_t b0 = bytes[i];
+        const std::uint32_t b1 = (i + 1 < bytes.size()) ? bytes[i + 1] : 0U;
+        const std::uint32_t b2 = (i + 2 < bytes.size()) ? bytes[i + 2] : 0U;
+        const std::uint32_t triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push_back(kTable[(triple >> 18) & 0x3FU]);
+        out.push_back(kTable[(triple >> 12) & 0x3FU]);
+        out.push_back((i + 1 < bytes.size()) ? kTable[(triple >> 6) & 0x3FU] : '=');
+        out.push_back((i + 2 < bytes.size()) ? kTable[triple & 0x3FU] : '=');
+    }
+    return out;
+}
+
+}  // namespace
 
 void canSendMedia(
     ActionCompletion finish) {
@@ -61,12 +83,14 @@ void getRecord(
     std::string outFormat = getJsonString(params, "out_format");
     std::transform(outFormat.begin(), outFormat.end(), outFormat.begin(),
                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-    if (!outFormat.empty() && outFormat != "silk" && outFormat != "amr") {
+    const bool wantsTranscode = outFormat == "wav" || outFormat == "pcm";
+    if (!outFormat.empty() && outFormat != "silk" && outFormat != "amr" && !wantsTranscode) {
         finish(errResp(
             10003,
-            "Transcoding record to '" + outFormat + "' is not built in; omit out_format (or use silk/amr) to fetch the original record URL"));
+            "Transcoding record to '" + outFormat + "' is not built in; supported formats: silk, amr, wav, pcm"));
         return;
     }
+    const std::uint32_t sampleRate = static_cast<std::uint32_t>(getJsonU64(params, "sample_rate", 24000));
     auto record = client.messageStore().findRecord(file);
     if (!record) {
         finish(errResp(10004, "Record not found in message cache"));
@@ -77,13 +101,51 @@ void getRecord(
                            {"file_size", seg.fileSize}, {"duration", seg.duration}};
     const bool isGroup = record->chatType == protocol::ChatType::Group;
     client.resolveRecordDownloadUrl(isGroup, record->peerUin, std::move(record->segment),
-        [finish = std::move(finish), data = std::move(data)](std::string url) mutable {
+        [&client, finish = std::move(finish), data = std::move(data),
+         outFormat = std::move(outFormat), wantsTranscode, sampleRate](std::string url) mutable {
             if (url.empty()) {
                 finish(errResp(10003, "Record download URL unavailable"));
                 return;
             }
-            data["url"] = std::move(url);
-            finish(okResp(std::move(data)));
+            data["url"] = url;
+            if (!wantsTranscode) {
+                finish(okResp(std::move(data)));
+                return;
+            }
+            client.downloadMediaUrl(std::move(url),
+                [finish = std::move(finish), data = std::move(data),
+                 outFormat = std::move(outFormat), sampleRate](auto bytes) mutable {
+                    if (!bytes.has_value()) {
+                        finish(errResp(10003, "Failed to download record for transcoding: " + bytes.error()));
+                        return;
+                    }
+                    if (outFormat == "wav") {
+                        auto wav = protocol::isWavPayload(*bytes)
+                                       ? std::expected<std::vector<std::uint8_t>, std::string>(std::move(*bytes))
+                                       : protocol::transcodeSilkToWav(*bytes, sampleRate);
+                        if (!wav.has_value()) {
+                            finish(errResp(10003, "Failed to transcode record to wav: " + wav.error()));
+                            return;
+                        }
+                        data["out_format"] = "wav";
+                        data["sample_rate"] = sampleRate;
+                        data["base64"] = encodeBase64(*wav);
+                        finish(okResp(std::move(data)));
+                        return;
+                    }
+                    auto pcm = protocol::decodeSilkV3ToPcm(*bytes, sampleRate);
+                    if (!pcm.has_value()) {
+                        finish(errResp(10003, "Failed to decode record to pcm: " + pcm.error()));
+                        return;
+                    }
+                    const auto pcmBytes = std::span<const std::uint8_t>(
+                        reinterpret_cast<const std::uint8_t*>(pcm->samples.data()),
+                        pcm->samples.size() * sizeof(std::int16_t));
+                    data["out_format"] = "pcm";
+                    data["sample_rate"] = pcm->sampleRate;
+                    data["base64"] = encodeBase64(pcmBytes);
+                    finish(okResp(std::move(data)));
+                });
         });
 }
 

@@ -23,6 +23,7 @@ struct ImageProbe {
 struct AudioProbe {
     bool silk{false};
     bool amr{false};
+    bool wav{false};
     std::uint32_t durationSeconds{0};
     std::string extension;
 };
