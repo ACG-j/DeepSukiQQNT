@@ -122,13 +122,12 @@ jobs:
           mcpp build --release --strict -j auto --message-format json > "$report" || { tail -1 "$report"; exit 1; }
           python3 scripts/report_mcpp_build.py "$report" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the C ABI and CLI integrations
-        if: ${{ !inputs.package }}
         run: |
           report="$RUNNER_TEMP/build.jsonl"
           python3 scripts/test_mcpp_abi.py "$report"
           python3 scripts/test_mcpp_integration.py "$report"
       - name: Run Catch2
-        if: ${{ !inputs.package && (matrix.arch == 'x64' || github.event_name == 'workflow_dispatch') }}
+        if: matrix.arch == 'x64' || github.event_name == 'workflow_dispatch'
         run: mcpp test --profile release --timeout 90 --strict
       - name: Check version policy and incremental module rebuilds
         if: matrix.arch == 'x64' && !inputs.package
@@ -253,7 +252,6 @@ jobs:
           '@ | python - $report
           python scripts/report_mcpp_build.py $report >> $env:GITHUB_STEP_SUMMARY
       - name: Run CLI integrations
-        if: ${{ !inputs.package }}
         run: |
           $env:NO_PROXY = '127.0.0.1,localhost'
           $env:PYTHONUTF8 = '1'

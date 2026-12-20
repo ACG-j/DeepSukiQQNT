@@ -14,12 +14,49 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' }}
 
 jobs:
+  preflight:
+    name: Preflight checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+      - name: Check QQNT version, tag and release notes
+        run: |
+          python scripts/qqnt_version.py check
+          python scripts/test_release_version.py
+          python scripts/check_qqnt_dependencies.py
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "${GITHUB_REF#refs/tags/v}" != "$GITHUB_REF" ]; then
+            test -f ".github/release-notes/${GITHUB_REF_NAME}.md" || {
+              echo "Missing .github/release-notes/${GITHUB_REF_NAME}.md" >&2
+              exit 1
+            }
+          fi
+      - name: Build and test WebUI
+        working-directory: webui
+        run: |
+          npm ci
+          npm run build
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s . -p 'test*.py'
+
   mcpp:
+    needs: preflight
     uses: ./.github/workflows/mcpp.yml
     with:
       package: true
 
   windows-arm64:
+    needs: preflight
     uses: ./.github/workflows/cxx-compat.yml
     with:
       package: true
