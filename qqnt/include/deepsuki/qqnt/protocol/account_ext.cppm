@@ -1,5 +1,16 @@
+module;
+// Keep standard headers limited to interface declarations; importing std here
+// leaks the std BMI through bot_client.cppm into milky/server.cpp and triggers
+// unordered_set noexcept merge conflicts on Windows ARM64 GCC 17.
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
 export module deepsuki.qqnt.protocol.account_ext;
-import std;
 
 export namespace deepsuki::qqnt::protocol {
 
