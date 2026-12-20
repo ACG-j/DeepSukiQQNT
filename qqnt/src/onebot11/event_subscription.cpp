@@ -133,24 +133,26 @@ void EventSubscription::onMessage(const protocol::BotMessage& msg, int64_t messa
         }
         current->broadcastEvent(ev);
     };
-    std::vector<std::size_t> imageIndexes;
+    std::vector<std::size_t> mediaIndexes;
     for (std::size_t i = 0; i < resolvedSegs.size(); ++i) {
         const auto& seg = resolvedSegs[i];
         const bool signedUrl = seg.url.find("&rkey=") != std::string::npos;
-        if (seg.kind == protocol::SegmentKind::Image && !seg.ntv2IndexNode.empty() && !signedUrl) {
-            imageIndexes.push_back(i);
+        const bool isDownloadable =
+            seg.kind == protocol::SegmentKind::Image || seg.kind == protocol::SegmentKind::Record;
+        if (isDownloadable && !seg.ntv2IndexNode.empty() && !signedUrl) {
+            mediaIndexes.push_back(i);
         }
     }
-    if (imageIndexes.empty()) {
+    if (mediaIndexes.empty()) {
         publish(std::move(resolvedSegs));
     } else {
-        struct ImageResolve {
+        struct MediaResolve {
             int pending{0};
             bool launching{true};
             bool published{false};
         };
-        auto state = std::make_shared<ImageResolve>();
-        state->pending = static_cast<int>(imageIndexes.size());
+        auto state = std::make_shared<MediaResolve>();
+        state->pending = static_cast<int>(mediaIndexes.size());
         auto segments = std::make_shared<std::vector<protocol::MessageSegment>>(std::move(resolvedSegs));
         auto finishOne = [state, segments, publish]() {
             if (--state->pending != 0 || state->launching || state->published) {
@@ -159,15 +161,18 @@ void EventSubscription::onMessage(const protocol::BotMessage& msg, int64_t messa
             state->published = true;
             publish(std::move(*segments));
         };
-        for (const std::size_t index : imageIndexes) {
-            client->resolveImageDownloadUrl(
-                isGroup, msg.peerUin, (*segments)[index],
-                [segments, index, finishOne](std::string url) {
-                    if (!url.empty()) {
-                        (*segments)[index].url = std::move(url);
-                    }
-                    finishOne();
-                });
+        for (const std::size_t index : mediaIndexes) {
+            auto done = [segments, index, finishOne](std::string url) {
+                if (!url.empty()) {
+                    (*segments)[index].url = std::move(url);
+                }
+                finishOne();
+            };
+            if ((*segments)[index].kind == protocol::SegmentKind::Record) {
+                client->resolveRecordDownloadUrl(isGroup, msg.peerUin, (*segments)[index], std::move(done));
+            } else {
+                client->resolveImageDownloadUrl(isGroup, msg.peerUin, (*segments)[index], std::move(done));
+            }
         }
         state->launching = false;
         if (state->pending == 0 && !state->published) {

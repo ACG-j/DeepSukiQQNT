@@ -11,10 +11,9 @@ using namespace deepsuki::qqnt::protocol;
 using Bytes = std::vector<std::uint8_t>;
 
 TEST_CASE("long messages preserve routing and the last returned resource id", "[long_msg]") {
-    Bytes request{0x0a, 10, 0x0a, 3, 0x12, 1, 'u', 0x12, 1, 'r', 0x18, 3,
-                  0x7a, 8, 8, 4, 16, 1, 24, 6, 32, 0};
+    const Bytes request{0x0a, 10, 0x0a, 3, 0x12, 1, 'u', 0x12, 1, 'r', 0x18, 1,
+                        0x7a, 8, 8, 2, 16, 0, 24, 0, 32, 0};
     CHECK(buildLongMsgRecvRequest(true, "u", "r") == request);
-    request[11] = 1;
     CHECK(buildLongMsgRecvRequest(false, "u", "r") == request);
 
     const Bytes ack{0x12, 8, 0x1a, 1, 'a', 8, 1, 0x1a, 1, 'b'};

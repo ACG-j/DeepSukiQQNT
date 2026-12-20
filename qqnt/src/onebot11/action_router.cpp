@@ -82,6 +82,9 @@ void ActionRouter::invokeAction(
     if (action == "get_image") {
         return getImage(*impl_->client, params, std::move(finish));
     }
+    if (action == "get_record") {
+        return getRecord(*impl_->client, params, std::move(finish));
+    }
     if (action == "get_msg") {
         return getMessage(*impl_->client, params, impl_->config->postFormat, std::move(finish));
     }
@@ -177,6 +180,12 @@ void ActionRouter::invokeAction(
     if (action == "set_group_admin") {
         return setGroupAdmin(*impl_->client, params, std::move(finish));
     }
+    if (action == "get_group_shut_list") {
+        return getGroupShutList(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_group_system_msg") {
+        return getGroupSystemMsg(*impl_->client, params, std::move(finish));
+    }
     if (action == "delete_friend") {
         return deleteFriend(*impl_->client, params, std::move(finish));
     }
@@ -200,6 +209,12 @@ void ActionRouter::invokeAction(
     }
     if (action == "get_group_file_url") {
         return getGroupFileUrl(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_private_file_url") {
+        return getPrivateFileUrl(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_file") {
+        return getFile(*impl_->client, params, std::move(finish));
     }
     if (action == "delete_group_file" || action == "create_group_file_folder" || action == "delete_group_folder") {
         return mutateGroupFiles(*impl_->client, action, params, std::move(finish));

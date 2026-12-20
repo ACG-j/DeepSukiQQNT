@@ -230,12 +230,11 @@ void getForwardMessage(
     const std::string resId = params.contains("id") ? getJsonString(params, "id") : getJsonString(params, "message_id");
     if (resId.empty() || !client.session()) { finish(errResp(10002, "Missing forward id")); return; }
     const uint64_t groupId = getJsonU64(params, "group_id");
-    const uint64_t userId = getJsonU64(params, "user_id");
     const bool isGroup = groupId != 0;
-    const std::string peerUid = isGroup ? std::string{} : client.contacts().resolveUid(userId);
+    const std::string selfUid = client.session()->uid();
     msf::SsoRequestOptions opts;
     opts.command = "trpc.group.long_msg_interface.MsgService.SsoRecvLongMsg";
-    opts.payload = protocol::buildLongMsgRecvRequest(isGroup, peerUid, resId);
+    opts.payload = protocol::buildLongMsgRecvRequest(isGroup, selfUid, resId);
     opts.protocol = codec::ServiceProtocol::Protocol12;
     opts.encrypt = codec::EncryptType::D2Key;
     opts.signIfWhitelisted = true;

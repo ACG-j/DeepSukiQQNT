@@ -345,6 +345,14 @@ void BotClient::resolveImageDownloadUrl(
     impl_->media->resolveImageDownloadUrl(isGroup, peerUin, std::move(segment), std::move(callback));
 }
 
+void BotClient::resolveRecordDownloadUrl(
+    bool isGroup,
+    std::uint64_t peerUin,
+    protocol::MessageSegment segment,
+    std::function<void(std::string url)> callback) {
+    impl_->media->resolveRecordDownloadUrl(isGroup, peerUin, std::move(segment), std::move(callback));
+}
+
 void BotClient::ocrImage(std::string imageUrl, Completion<protocol::OcrResult> callback) {
     impl_->media->ocrImage(std::move(imageUrl), std::move(callback));
 }

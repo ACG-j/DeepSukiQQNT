@@ -57,6 +57,12 @@ struct OfflineUploadTicket {
     std::vector<std::string> uploadUrls;
 };
 
+struct PrivateFileDownloadInfo {
+    std::string url;
+    std::string fileName;
+    std::uint64_t fileSize{0};
+};
+
 [[nodiscard]] std::vector<std::uint8_t> buildGroupFileUploadOidb(
     std::uint64_t groupUin,
     std::string_view folderId,
@@ -155,6 +161,15 @@ struct OfflineUploadTicket {
 
 [[nodiscard]] std::expected<OfflineUploadTicket, std::string> parseOfflineFileUploadOidb(
     std::span<const std::uint8_t> payload);
+
+[[nodiscard]] std::vector<std::uint8_t> buildOfflineFileDownloadOidb(
+    std::string_view receiverUid,
+    std::string_view fileUuid,
+    std::string_view fileHash = {});
+
+[[nodiscard]] std::expected<PrivateFileDownloadInfo, std::string> parseOfflineFileDownloadOidb(
+    std::span<const std::uint8_t> payload,
+    std::string_view fallbackFileName = {});
 
 [[nodiscard]] std::vector<std::uint8_t> buildPrivateFileMessage(
     std::uint64_t peerUin,

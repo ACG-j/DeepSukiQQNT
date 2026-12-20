@@ -24,6 +24,16 @@ void getGroupFileUrl(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void getPrivateFileUrl(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
+void getFile(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 void mutateGroupFiles(
     runtime::BotClient& client,
     const std::string& action,

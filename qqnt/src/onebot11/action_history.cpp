@@ -34,42 +34,72 @@ void GroupHistoryActions::getGroupHistory(
     }
     const uint64_t endSeq = getJsonU64(params, "message_seq", 0);
     const uint64_t count = std::min<uint64_t>(std::max<uint64_t>(getJsonU64(params, "count", 20), 1), 100);
-    const uint64_t startSeq = (endSeq >= count) ? (endSeq - count + 1) : 1;
-    client_->getGroupHistory(
-        groupId,
-        startSeq,
-        endSeq > 0 ? endSeq : 20,
-        [weak = weak_from_this(), epoch = epoch_.load(), finish = std::move(finish)](
-            std::expected<std::vector<protocol::BotMessage>, std::string> res) {
-            // Native callers also invoke actions without starting a listener.
-            // Epoch comparison cancels old requests without rejecting this mode.
-            auto self = weak.lock();
-            if (!self || self->epoch_.load() != epoch) {
-                finish(errResp(10003, "History request cancelled"));
-                return;
-            }
-            if (!res.has_value()) {
-                finish(errResp(10003, res.error()));
-                return;
-            }
-            nlohmann::json arr = nlohmann::json::array();
-            for (const auto& msg : *res) {
-                const auto storedId = self->client_->messageStore().findIdBySeq(
-                    msg.chatType, msg.peerUin, msg.sequence);
-                arr.push_back({
-                    {"time", static_cast<int64_t>(msg.timestamp)},
-                    {"message_type", "group"},
-                    {"message_id", storedId.value_or(static_cast<int64_t>(msg.sequence))},
-                    {"real_id", msg.sequence},
-                    {"group_id", msg.peerUin},
-                    {"user_id", msg.senderUin},
-                    {"sender", {{"user_id", msg.senderUin}, {"nickname", msg.senderName}, {"card", msg.senderCard}}},
-                    {"message", buildMessagePayloadJson(msg.segments, self->postFormat_)},
-                    {"raw_message", segmentsToCqString(msg.segments)},
-                });
-            }
-            finish(okResp({{"messages", std::move(arr)}}));
-        });
+    const uint64_t epoch = epoch_.load();
+    auto weak = weak_from_this();
+    auto done = std::make_shared<ActionCompletion>(std::move(finish));
+    auto fetchWithEnd = [weak, epoch, groupId, count, done](uint64_t targetEndSeq) {
+        auto self = weak.lock();
+        if (!self || self->epoch_.load() != epoch) {
+            (*done)(errResp(10003, "History request cancelled"));
+            return;
+        }
+        if (targetEndSeq == 0) {
+            (*done)(okResp({{"messages", nlohmann::json::array()}}));
+            return;
+        }
+        const uint64_t startSeq = (targetEndSeq >= count) ? (targetEndSeq - count + 1) : 1;
+        self->client_->getGroupHistory(
+            groupId,
+            startSeq,
+            targetEndSeq,
+            [weak, epoch, done](
+                std::expected<std::vector<protocol::BotMessage>, std::string> res) {
+                // Native callers also invoke actions without starting a listener.
+                // Epoch comparison cancels old requests without rejecting this mode.
+                auto locked = weak.lock();
+                if (!locked || locked->epoch_.load() != epoch) {
+                    (*done)(errResp(10003, "History request cancelled"));
+                    return;
+                }
+                if (!res.has_value()) {
+                    (*done)(errResp(10003, res.error()));
+                    return;
+                }
+                nlohmann::json arr = nlohmann::json::array();
+                for (const auto& msg : *res) {
+                    const auto storedId = locked->client_->messageStore().findIdBySeq(
+                        msg.chatType, msg.peerUin, msg.sequence);
+                    arr.push_back({
+                        {"time", static_cast<int64_t>(msg.timestamp)},
+                        {"message_type", "group"},
+                        {"message_id", storedId.value_or(static_cast<int64_t>(msg.sequence))},
+                        {"real_id", msg.sequence},
+                        {"group_id", msg.peerUin},
+                        {"user_id", msg.senderUin},
+                        {"sender", {{"user_id", msg.senderUin}, {"nickname", msg.senderName}, {"card", msg.senderCard}}},
+                        {"message", buildMessagePayloadJson(msg.segments, locked->postFormat_)},
+                        {"raw_message", segmentsToCqString(msg.segments)},
+                    });
+                }
+                (*done)(okResp({{"messages", std::move(arr)}}));
+            });
+    };
+    if (endSeq > 0) {
+        fetchWithEnd(endSeq);
+        return;
+    }
+    client_->fetchGroupExtra(groupId, [weak, epoch, fetchWithEnd, done](auto res) {
+        auto self = weak.lock();
+        if (!self || self->epoch_.load() != epoch) {
+            (*done)(errResp(10003, "History request cancelled"));
+            return;
+        }
+        if (!res.has_value()) {
+            (*done)(errResp(10003, res.error()));
+            return;
+        }
+        fetchWithEnd(res->latestMessageSeq);
+    });
 }
 
 void getFriendHistory(

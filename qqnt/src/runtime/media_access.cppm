@@ -33,6 +33,11 @@ public:
         std::uint64_t peerUin,
         protocol::MessageSegment segment,
         std::function<void(std::string url)> callback);
+    void resolveRecordDownloadUrl(
+        bool isGroup,
+        std::uint64_t peerUin,
+        protocol::MessageSegment segment,
+        std::function<void(std::string url)> callback);
 
     void ocrImage(
         std::string imageUrl,

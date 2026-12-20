@@ -195,6 +195,7 @@ std::expected<std::string, std::string> parseLongMsgSendResponse(std::span<const
 }
 
 std::vector<std::uint8_t> buildLongMsgRecvRequest(bool isGroup, std::string_view peerUid, std::string_view resId) {
+    (void)isGroup;
     ProtoWriter req;
     req.nestedField(
         1,
@@ -204,15 +205,15 @@ std::vector<std::uint8_t> buildLongMsgRecvRequest(bool isGroup, std::string_view
                 [&](ProtoWriter& peer) { peer.stringField(2, peerUid); },
                 true);
             recv.stringField(2, resId);
-            recv.varintField(3, isGroup ? 3U : 1U);
+            recv.varintField(3, 1U);  // acquire = true
         },
         true);
     req.nestedField(
         15,
         [](ProtoWriter& attr) {
-            attr.varintField(1, 4);
-            attr.varintField(2, 1);
-            attr.varintField(3, 6);
+            attr.varintField(1, 2);
+            attr.varintField(2, 0);
+            attr.varintField(3, 0);
             attr.varintField(4, 0);
         },
         true);

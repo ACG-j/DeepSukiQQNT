@@ -70,7 +70,12 @@ std::string MediaAccess::imageDownloadUrl(std::string_view fileId, bool isGroup)
     return protocol::ntImageDownloadUrl(fileId, rkey, isGroup);
 }
 
-void MediaAccess::resolveImageDownloadUrl(
+namespace {
+
+void resolveRichDownload(
+    const std::shared_ptr<session::BotSession>& session,
+    protocol::RichMediaKind kind,
+    std::string_view label,
     bool isGroup,
     std::uint64_t peerUin,
     protocol::MessageSegment segment,
@@ -82,33 +87,51 @@ void MediaAccess::resolveImageDownloadUrl(
     }
     const std::string selfUid = session->uid();
     if (isGroup ? peerUin == 0 : selfUid.empty()) {
-        logging::console().warn("image", isGroup ? "download url failed: group uin is empty"
-                                                 : "download url failed: self uid is empty");
+        logging::console().warn(std::string(label), isGroup ? "download url failed: group uin is empty"
+                                                            : "download url failed: self uid is empty");
         if (callback) callback(std::move(segment.url));
         return;
     }
-    const auto command = protocol::oidbTrpcCommand(
-        protocol::richDownloadCommand(protocol::RichMediaKind::Image, isGroup), 200);
-    auto payload = protocol::buildRichDownloadOidb(
-        protocol::RichMediaKind::Image, isGroup, peerUin, selfUid, segment.ntv2IndexNode);
+    const auto command = protocol::oidbTrpcCommand(protocol::richDownloadCommand(kind, isGroup), 200);
+    auto payload = protocol::buildRichDownloadOidb(kind, isGroup, peerUin, selfUid, segment.ntv2IndexNode);
     dispatchTypedSso(
         session,
         command,
         std::move(payload),
         protocol::parseRichDownloadOidb,
-        [callback = std::move(callback), fallbackUrl = std::move(segment.url)](
+        [callback = std::move(callback), fallbackUrl = std::move(segment.url), tag = std::string(label)](
             std::expected<protocol::DownloadUrl, std::string> res) mutable {
             if (!callback) {
                 return;
             }
             if (!res.has_value()) {
-                logging::console().warn("image", "download url failed: " + res.error());
+                logging::console().warn(tag, "download url failed: " + res.error());
                 callback(std::move(fallbackUrl));
                 return;
             }
-            logging::console().success("image", "download url ready");
+            logging::console().success(tag, "download url ready");
             callback(std::move(res->url));
         });
+}
+
+}  // namespace
+
+void MediaAccess::resolveImageDownloadUrl(
+    bool isGroup,
+    std::uint64_t peerUin,
+    protocol::MessageSegment segment,
+    std::function<void(std::string url)> callback) {
+    resolveRichDownload(session, protocol::RichMediaKind::Image, "image", isGroup, peerUin,
+                        std::move(segment), std::move(callback));
+}
+
+void MediaAccess::resolveRecordDownloadUrl(
+    bool isGroup,
+    std::uint64_t peerUin,
+    protocol::MessageSegment segment,
+    std::function<void(std::string url)> callback) {
+    resolveRichDownload(session, protocol::RichMediaKind::Record, "record", isGroup, peerUin,
+                        std::move(segment), std::move(callback));
 }
 
 void MediaAccess::ocrImage(
