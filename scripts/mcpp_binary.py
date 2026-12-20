@@ -12,10 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build_binary(destination: Path, prefixes=()) -> Path:
+def build_binary(destination: Path) -> Path:
     env = os.environ.copy()
-    if prefixes:
-        env['DEEPSUKI_MCPP_PREFIX'] = ';'.join(p.as_posix() for p in prefixes)
     args = ['mcpp', 'build', '--release', '--strict', '-j', 'auto', '--message-format', 'json']
     if sys.platform == 'linux':
         # The target needs the runtime image's glibc, not mcpp's private loader.
@@ -29,7 +27,14 @@ def build_binary(destination: Path, prefixes=()) -> Path:
     if result.returncode:
         sys.stderr.buffer.write(result.stdout[-4096:])
         result.check_returncode()
-    data = json.loads(result.stdout.splitlines()[-1])['data']
+    return copy_binary(result.stdout, destination)
+
+
+def copy_binary(report: bytes, destination: Path) -> Path:
+    """Stage a copy; never strip or patch the compiler's own output."""
+    data = json.loads(report.splitlines()[-1])['data']
+    if data['status'] != 'ok' or data['configuration']['profile'] != 'release':
+        raise SystemExit('expected a successful mcpp release build')
     binary, = (item['path'] for item in data['artifacts'] if item['name'] == 'qqnt_onebot')
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(binary, destination)

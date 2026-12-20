@@ -223,7 +223,7 @@ class ReleaseVersionTests(unittest.TestCase):
         self.assertIn("cannot downgrade", rejected.stderr)
         self.assertEqual(self.snapshot(), before)
         env["GITHUB_REF"] = "refs/tags/v0.4.0"
-        gate = run("build_release.py", "--triplet", "unused", "--artifact", "unused")
+        gate = run("build_release.py", "--report", "unused", "--artifact", "linux-x64")
         self.assertNotEqual(gate.returncode, 0)
         self.assertIn("tag v0.4.0 does not match kFrameworkVersion", gate.stderr)
 

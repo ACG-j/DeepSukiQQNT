@@ -29,6 +29,9 @@
 - [x] 缩短 OneBot 的编译依赖链。`action_router` 将历史动作放到实现私有状态，WS/Forward/Reverse 只依赖 `ActionInvoker`，事件订阅只依赖事件发布职责；未增加转发模块。`report_mcpp_build.py` 当前最长接口链为 9 层，mcpp/CMake 构建及 OneBot 回环测试通过。
 
 ## 开发环境与 mcpp 主构建切换
+
+- [ ] 删除独立 Windows 预热工作流。Release 调用日常原生 CI，Linux 双架构和 Windows x64 从 mcpp 报告打包，Windows ARM64 从 CTest 构建目录打包。验证四目标候选包和发布门禁。
+- [ ] 核对 Release 对 `main` 开发 CI 的 mcpp、Trantor 和 ARM64 vcpkg 缓存恢复；只复用依赖，不复用其他引用的可执行文件。
 - [x] [PR #57](https://github.com/xiaojiang233/DeepSukiQQNT/pull/57) `37b5638` [三平台 mcpp](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487993911) 和 Windows ARM64 原生检查通过。Linux x64、Windows x64 均命中 mcpp 缓存，主构建分别为 2m46s、4m14s；仅 Linux x64 编译 Catch2，206 通过、1 项外部签名跳过。
 
 - [x] 真实 Neovim 工作区：`python3 scripts/prepare_mcpp.py --trantor` 补齐开发依赖。离线模型来源 `mcpp`，264 个自有 C++ 单元与 CMake 一致（53 个模块接口/分区）。`qqnt.cppm` 诊断 0，`std` BMI 构建成功，从 `rich_media_requests.cpp` 定义跳转到 `saturating_u32.cppm:10`。

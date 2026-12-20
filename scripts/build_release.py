@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Build a release qqnt_onebot and pack it without debug symbols or PDB paths."""
+"""Check and package qqnt_onebot from the current native CI build."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import os
-import platform
 import shutil
 import stat
 import struct
@@ -254,45 +253,22 @@ def test_archive(archive: Path, artifact: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--triplet", required=True)
-    parser.add_argument("--backend", choices=("cmake", "mcpp"), default="cmake")
     parser.add_argument("--artifact", required=True)
-    parser.add_argument("--vcpkg-root", type=Path, default=ROOT / "build" / "vcpkg")
+    parser.add_argument("--report", help="mcpp JSONL from this job (except Windows ARM64)")
     args = parser.parse_args()
     check_version()
-    toolchain = args.vcpkg_root / "scripts" / "buildsystems" / "vcpkg.cmake"
-    if not toolchain.is_file():
-        raise SystemExit(f"missing vcpkg toolchain: {toolchain}")
-    prefix = ROOT / "build" / "deps"
-    windows = platform.system() == "Windows"
+    windows = args.artifact.startswith("windows-")
+    binary = ROOT / "build" / "package" / ("qqnt_onebot.exe" if windows else "qqnt_onebot")
+    if args.artifact == "windows-arm64":
+        binary.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / "build/windows-arm64-ci/qqnt/qqnt/qqnt_onebot.exe", binary)
+    else:
+        from mcpp_binary import copy_binary
+        if not args.report:
+            parser.error("--report is required for an mcpp target")
+        copy_binary(Path(args.report).read_bytes(), binary)
     if windows:
-        link = ["-DCMAKE_EXE_LINKER_FLAGS_RELEASE=-static -s"]
-    else:
-        link = [
-            "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=-static-libstdc++ -static-libgcc",
-            f"-DCMAKE_C_FLAGS=-ffile-prefix-map={ROOT}=.",
-            f"-DCMAKE_CXX_FLAGS=-ffile-prefix-map={ROOT}=.",
-        ]
-    build_trantor(ROOT / "build" / "trantor-build", prefix, toolchain, args.triplet, link)
-    if args.backend == "mcpp":
-        from mcpp_binary import build_binary
-        name = "qqnt_onebot.exe" if windows else "qqnt_onebot"
-        binary = build_binary(ROOT / "build" / "package" / name,
-                              [prefix, ROOT / "vcpkg_installed" / args.triplet])
-    else:
-        cmake_configure(
-            ROOT,
-            ROOT / "build" / "qqnt-build",
-            prefix,
-            toolchain,
-            args.triplet,
-            ["-DDEEPSUKI_QQNT_BUILD_TESTS=OFF"] + link,
-        )
-        run(["cmake", "--build", str(ROOT / "build" / "qqnt-build"), "--target", "qqnt_onebot"])
-        binary_name = "qqnt_onebot.exe" if windows else "qqnt_onebot"
-        binary = ROOT / "build" / "qqnt-build" / "qqnt" / binary_name
-    if not binary.is_file():
-        raise SystemExit(f"missing {binary}")
+        run(["strip", "--strip-all", str(binary)])
     archive = pack(binary, args.artifact)
     test_archive(archive, args.artifact)
 
