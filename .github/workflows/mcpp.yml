@@ -384,7 +384,7 @@ jobs:
           "MCPP_BUILD_RECORD=$env:RUNNER_TEMP/mcpp-windows-arm64-record.ndjson" >> $env:GITHUB_ENV
           "ARM_GCC_PREFIX=$gccRoot" >> $env:GITHUB_ENV
           g++ -dumpmachine
-          mcpp self env --target $env:MCPP_TARGET --format json
+          mcpp self env --format=json --target="$env:MCPP_TARGET"
           mcpp toolchain list
       - uses: actions/cache/restore@v4
         id: mcpp-arm-cache
@@ -401,7 +401,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
           $report = Join-Path $env:RUNNER_TEMP 'mcpp-windows-arm64-build.jsonl'
-          mcpp build --target $env:MCPP_TARGET --release --strict -j auto --message-format json > $report
+          mcpp build --target="$env:MCPP_TARGET" --release --strict -j auto --message-format json > $report
           if ($LASTEXITCODE -ne 0) { Get-Content $report; exit 1 }
           $PSNativeCommandUseErrorActionPreference = $true
           @'
@@ -422,7 +422,7 @@ jobs:
           python scripts/test_mcpp_integration.py $report
       - name: Run the full mcpp test suite
         if: env.FULL_SUITE == 'true'
-        run: mcpp test --target $env:MCPP_TARGET --profile release --timeout 90 --strict
+        run: mcpp test --target="$env:MCPP_TARGET" --profile release --timeout 90 --strict
       - uses: actions/cache/save@v4
         if: success() && steps.mcpp-arm-cache.outputs.cache-hit != 'true'
         with:
