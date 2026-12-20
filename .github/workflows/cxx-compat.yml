@@ -16,7 +16,9 @@ on:
       - 'scripts/module_probe/**'
       - 'scripts/setup_windows_arm_gcc.ps1'
       - 'scripts/prepare_windows_vcpkg_cache.ps1'
+      - 'scripts/mingw_abi.ps1'
       - '.github/workflows/cxx-compat.yml'
+      - '.github/actions/windows-vcpkg/**'
   workflow_dispatch:
 
 permissions:
@@ -139,12 +141,7 @@ jobs:
     env:
       CC: gcc
       CXX: g++
-      CMAKE_BUILD_PARALLEL_LEVEL: '2'
       FULL_SUITE: ${{ github.event_name == 'workflow_dispatch' }}
-      VCPKG_DISABLE_METRICS: '1'
-      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
-      VCPKG_OVERLAY_TRIPLETS: ${{ github.workspace }}/.github/vcpkg-triplets
-      VCPKG_ROOT: ${{ github.workspace }}/build/vcpkg
       VCPKG_TRIPLET: arm64-mingw-static-release
     steps:
       - uses: actions/checkout@v4
@@ -165,39 +162,10 @@ jobs:
           cmake --build build/probe
           ctest --test-dir build/probe --no-tests=error --output-on-failure
 
-      - name: Bootstrap the release vcpkg baseline
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          git clone --depth 1 --branch 2026.01.16 https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
-          $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
-          if ((git -C $env:VCPKG_ROOT rev-parse HEAD) -ne $baseline) { throw 'Wrong vcpkg baseline' }
-          & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics
-          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
-
-      - name: Identify ARM64 test dependencies
-        id: abi
-        shell: pwsh
-        run: ./scripts/prepare_windows_vcpkg_cache.ps1 -Triplet $env:VCPKG_TRIPLET -Tests:($env:FULL_SUITE -eq 'true')
-      - uses: actions/cache@v4
+      - uses: ./.github/actions/windows-vcpkg
         with:
-          path: vcpkg-cache
-          key: vcpkg-ci-v2-${{ env.VCPKG_TRIPLET }}-${{ steps.abi.outputs.toolchain }}-${{ steps.abi.outputs.plan }}
-          restore-keys: |
-            vcpkg-ci-v2-${{ env.VCPKG_TRIPLET }}-${{ steps.abi.outputs.toolchain }}-
-
-      - name: Install native dependencies
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          $env:Path = $env:DEEPSUKI_VCPKG_PATH
-          $features = @()
-          if ($env:FULL_SUITE -eq 'true') { $features += '--x-feature=tests' }
-          & "$env:VCPKG_ROOT/vcpkg.exe" install --x-abi-tools-use-exact-versions --triplet $env:VCPKG_TRIPLET --host-triplet $env:VCPKG_TRIPLET @features
-          if ($LASTEXITCODE -ne 0) {
-            Get-Content 'build/vcpkg/buildtrees/*/*-out.log' -Tail 12 -ErrorAction SilentlyContinue
-            exit 1
-          }
+          triplet: ${{ env.VCPKG_TRIPLET }}
+          tests: ${{ env.FULL_SUITE }}
 
       - name: Build and run native QQNT CTest and loopback integration
         shell: pwsh
