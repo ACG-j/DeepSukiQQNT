@@ -108,9 +108,11 @@ jobs:
           python3 scripts/qqnt_version.py check
           # Put only static archives ahead of the system's shared libraries.
           libdir="/usr/lib/$($CXX -print-multiarch)"
-          for lib in ssl crypto cares z; do
-            test -f "$libdir/lib$lib.a"
-            ln -sf "$libdir/lib$lib.a" build/mcpp-deps/lib/
+          # Noble names the c-ares archive libcares_static.a, but links with -lcares.
+          for lib in ssl crypto cares_static z; do
+            src="$libdir/lib$lib.a"
+            test -f "$src" || { echo "Missing static library: $src"; exit 1; }
+            ln -sf "$src" "build/mcpp-deps/lib/lib${lib%_static}.a"
           done
       - name: Build QQNT and report module timings
         run: |
