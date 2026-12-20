@@ -19,8 +19,10 @@ from pathlib import Path
 
 if __package__:
     from . import qqnt_version
+    from .build_silk import build_silk
 else:
     import qqnt_version
+    from build_silk import build_silk
 
 TRANTOR_TAG = "v1.5.28"
 TRANTOR_URL = f"https://github.com/an-tao/trantor/archive/refs/tags/{TRANTOR_TAG}.tar.gz"

@@ -381,7 +381,8 @@ TEST_CASE("OneBot11Server serves authenticated HTTP API, Forward WebSocket actio
             return future.get();
         };
         CHECK(callRecord({}).at("retcode") == 10002);
-        CHECK(callRecord({{"file", "missing.amr"}, {"out_format", "wav"}}).at("retcode") == 10003);
+        CHECK(callRecord({{"file", "missing.amr"}, {"out_format", "mp3"}}).at("retcode") == 10003);
+        CHECK(callRecord({{"file", "missing.amr"}, {"out_format", "wav"}}).at("retcode") == 10004);
         CHECK(callRecord({{"file", "missing.amr"}}).at("retcode") == 10004);
     }
 
