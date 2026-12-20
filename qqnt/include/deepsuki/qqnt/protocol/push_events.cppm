@@ -106,6 +106,11 @@ struct GroupInviteNotice {
     std::string targetUid;
 };
 
+struct PttTransNotice {
+    std::uint64_t msgId{0};
+    std::string text;
+};
+
 using PushEvent = std::variant<
     BotMessage,
     FriendRecallNotice,
@@ -118,6 +123,7 @@ using PushEvent = std::variant<
     GroupAdminNotice,
     FriendRequestNotice,
     GroupJoinRequestNotice,
-    GroupInviteNotice>;
+    GroupInviteNotice,
+    PttTransNotice>;
 
 }  // namespace deepsuki::qqnt::protocol

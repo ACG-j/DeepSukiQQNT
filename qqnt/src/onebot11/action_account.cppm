@@ -35,4 +35,7 @@ void setSelfLongNick(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void getOnlineClients(
+    ActionCompletion finish);
+
 } // namespace deepsuki::qqnt::onebot11

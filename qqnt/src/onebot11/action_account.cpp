@@ -120,4 +120,10 @@ void setSelfLongNick(
     });
 }
 
+void getOnlineClients(
+    ActionCompletion finish) {
+    // NTQQ exposes no single-packet SSO query for other logged-in devices.
+    finish(okResp({{"clients", nlohmann::json::array()}}));
+}
+
 } // namespace deepsuki::qqnt::onebot11

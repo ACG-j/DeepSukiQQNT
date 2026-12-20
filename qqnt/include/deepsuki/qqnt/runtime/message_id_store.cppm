@@ -57,6 +57,7 @@ public:
         protocol::ChatType chatType,
         std::uint64_t peerUin,
         std::uint64_t sequence) const;
+    [[nodiscard]] std::vector<MessageRecord> recentConversations(std::size_t count) const;
 
 private:
     struct SeqKey {

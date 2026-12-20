@@ -3,12 +3,17 @@
 #include <trantor/net/EventLoopThread.h>
 
 import std;
+import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.onebot11.action_group_web;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.server;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.oidb;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.message_id_store;
 import deepsuki.qqnt.session.bot_session;
 import deepsuki.qqnt.session.bot_session_types;
 
@@ -139,4 +144,111 @@ TEST_CASE("Group web helpers encode forms and parse notice and honor payloads", 
     CHECK(honor->at("talkative_list").size() == 1);
     CHECK(honor->at("performer_list")[0].at("user_id") == 22);
     CHECK_FALSE(onebot11::parseGroupHonorHtml(666001, "all", "<html>empty</html>").has_value());
+}
+
+TEST_CASE("get_recent_contact returns deduplicated newest chats and get_online_clients returns empty array", "[onebot_ext]") {
+    trantor::EventLoopThread thread;
+    thread.run();
+    auto* loop = thread.getLoop();
+    auto session = std::make_shared<session::BotSession>(loop, session::BotSessionConfig{});
+    auto client = std::make_shared<runtime::BotClient>(session);
+    onebot11::OneBot11Config cfg;
+    cfg.enableHttp = cfg.enableWs = cfg.enableHeartbeats = false;
+    onebot11::OneBot11Server server(loop, client, cfg);
+
+    client->contacts().setFriends({protocol::BotFriend{.uin = 2001, .nickname = "Alice", .remark = "A"}}, {});
+    client->contacts().setGroups({protocol::BotGroup{.groupUin = 3001, .groupName = "Dev"}});
+
+    protocol::BotMessage m1;
+    m1.chatType = protocol::ChatType::Private;
+    m1.peerUin = 2001;
+    m1.senderUin = 2001;
+    m1.timestamp = 100;
+    m1.segments.push_back(protocol::MessageSegment::makeText("old"));
+    client->messageStore().record(m1);
+
+    protocol::BotMessage m2;
+    m2.chatType = protocol::ChatType::Group;
+    m2.peerUin = 3001;
+    m2.senderUin = 2001;
+    m2.timestamp = 200;
+    m2.segments.push_back(protocol::MessageSegment::makeText("group hi"));
+    client->messageStore().record(m2);
+
+    protocol::BotMessage m3 = m1;
+    m3.timestamp = 300;
+    m3.segments = {protocol::MessageSegment::makeText("new")};
+    client->messageStore().record(m3);
+
+    const auto recent = invoke(loop, server, "get_recent_contact", {{"count", 10}});
+    REQUIRE(recent.at("retcode") == 0);
+    const auto& data = recent.at("data");
+    REQUIRE(data.size() == 2);
+    CHECK(data[0].at("peerUin") == "2001");
+    CHECK(data[0].at("chatType") == 1);
+    CHECK(data[0].at("peerName") == "Alice");
+    CHECK(data[0].at("lastestMsg").at("text") == "new");
+    CHECK(data[1].at("peerUin") == "3001");
+    CHECK(data[1].at("chatType") == 2);
+    CHECK(data[1].at("peerName") == "Dev");
+
+    const auto clients = invoke(loop, server, "get_online_clients", {});
+    REQUIRE(clients.at("retcode") == 0);
+    CHECK(clients.at("data").at("clients").is_array());
+    CHECK(clients.at("data").at("clients").empty());
+}
+
+TEST_CASE("Unidirectional friend list 0xe17_0 and pttTrans codecs encode and decode wire format", "[onebot_ext]") {
+    const auto req = protocol::buildUnidirectionalFriendListOidb(123456, 50);
+    const auto env = protocol::decodeOidb(req);
+    REQUIRE(env.has_value());
+    CHECK(env->command == 0xe17);
+    CHECK(env->service == 0);
+
+    codec::ProtoWriter respBody;
+    respBody.stringField(3, R"({"ActionStatus":"OK","ErrorCode":0,"rpt_block_list":[{"uin":10001}]})");
+    codec::ProtoWriter respEnv;
+    respEnv.varintField(1, 0xe17);
+    respEnv.varintField(2, 0);
+    respEnv.varintField(3, 0);
+    respEnv.bytesField(4, respBody.data());
+    const auto parsedJson = protocol::parseUnidirectionalFriendListOidb(respEnv.data());
+    REQUIRE(parsedJson.has_value());
+    CHECK(parsedJson->find("rpt_block_list") != std::string::npos);
+
+    protocol::PttTransRequest pttReq;
+    pttReq.isGroup = true;
+    pttReq.msgId = 42;
+    pttReq.senderUin = 1001;
+    pttReq.peerUin = 2002;
+    pttReq.uuid = "uuid-abc";
+    pttReq.md5Hex = "0123456789ABCDEF0123456789ABCDEF";
+    pttReq.duration = 5;
+    pttReq.fileSize = 1024;
+    pttReq.format = 1;
+    const auto encodedPtt = protocol::buildPttTransReq(pttReq);
+    CHECK(protocol::pttTransCommand(true) == "pttTrans.TransGroupPttReq");
+    CHECK(protocol::pttTransCommand(false) == "pttTrans.TransC2CPttReq");
+    const std::string encodedStr(encodedPtt.begin(), encodedPtt.end());
+    CHECK(encodedStr.find("0123456789abcdef0123456789abcdef") != std::string::npos);
+
+    codec::ProtoWriter pushItem;
+    pushItem.varintField(1, 42);
+    pushItem.stringField(8, "hello voice");
+    codec::ProtoWriter pushOuter;
+    pushOuter.varintField(1, 1);
+    pushOuter.bytesField(2, pushItem.data());
+    const auto push = protocol::parsePttTransPush(pushOuter.data());
+    CHECK(push.msgId == 42);
+    CHECK(push.text == "hello voice");
+
+    codec::ProtoWriter respItem;
+    respItem.varintField(2, 0);
+    respItem.stringField(9, "inline text");
+    codec::ProtoWriter pttResp;
+    pttResp.varintField(1, 1);
+    pttResp.bytesField(2, respItem.data());
+    const auto parsedPtt = protocol::parsePttTransResp(true, pttResp.data());
+    REQUIRE(parsedPtt.has_value());
+    CHECK(parsedPtt->text == "inline text");
 }

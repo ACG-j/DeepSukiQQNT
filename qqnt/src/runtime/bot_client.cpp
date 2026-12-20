@@ -4,6 +4,7 @@ module;
 
 module deepsuki.qqnt.runtime.bot_client;
 import std;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.group_operations;
 import deepsuki.qqnt.protocol.highway_session;
@@ -323,6 +324,16 @@ void BotClient::setPinFriend(std::uint64_t userUin, bool isPin, Completion<void>
 
 void BotClient::setSelfLongNick(std::string longNick, Completion<void> callback) {
     impl_->social.setSelfLongNick(std::move(longNick), std::move(callback));
+}
+
+void BotClient::fetchUnidirectionalFriendList(Completion<std::string> callback) {
+    impl_->social.fetchUnidirectionalFriendList(std::move(callback));
+}
+
+void BotClient::requestPttTrans(
+    const protocol::PttTransRequest& req,
+    Completion<protocol::PttTransResult> callback) {
+    impl_->media->requestPttTrans(req, std::move(callback));
 }
 
 void BotClient::fetchRKeys(Completion<std::vector<protocol::RKeyEntry>> callback) {

@@ -4,6 +4,7 @@ import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.net.resource_loader;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.highway_session;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.rich_media;
@@ -147,6 +148,20 @@ void MediaAccess::downloadMediaUrl(
         return;
     }
     net::loadResource(session->eventLoop(), url, std::move(callback));
+}
+
+void MediaAccess::requestPttTrans(
+    const protocol::PttTransRequest& req,
+    std::function<void(std::expected<protocol::PttTransResult, std::string>)> callback) {
+    const bool isGroup = req.isGroup;
+    dispatchTypedSso(
+        session,
+        protocol::pttTransCommand(isGroup),
+        protocol::buildPttTransReq(req),
+        [isGroup](std::span<const std::uint8_t> data) {
+            return protocol::parsePttTransResp(isGroup, data);
+        },
+        std::move(callback));
 }
 
 void MediaAccess::ocrImage(

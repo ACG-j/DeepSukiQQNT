@@ -79,6 +79,9 @@ public:
         std::string longNick,
         std::function<void(std::expected<void, std::string>)> callback);
 
+    void fetchUnidirectionalFriendList(
+        std::function<void(std::expected<std::string, std::string>)> callback);
+
 private:
     // Contact state and session are shared; pending lookups hold only weak references.
     std::shared_ptr<ContactDirectory> directory_;

@@ -80,6 +80,7 @@ add_library(deepsuki_qqnt STATIC
     src/session/session_state.cpp
     src/session/session_transport.cpp
     src/protocol/system_services.cpp
+    src/protocol/account_ext.cpp
     src/protocol/contact_services.cpp
     src/protocol/highway_session.cpp
     src/protocol/oidb.cpp
@@ -149,6 +150,7 @@ add_library(deepsuki_qqnt STATIC
     src/onebot11/action_media.cpp
     src/onebot11/action_messages.cpp
     src/onebot11/action_params.cpp
+    src/onebot11/action_ptt_trans.cpp
     src/onebot11/action_qzone.cpp
     src/onebot11/action_response.cpp
     src/onebot11/action_router.cpp
@@ -223,6 +225,7 @@ target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
           src/onebot11/action_media.cppm
           src/onebot11/action_messages.cppm
           src/onebot11/action_params.cppm
+          src/onebot11/action_ptt_trans.cppm
           src/onebot11/action_qzone.cppm
           src/onebot11/action_response.cppm
           src/onebot11/action_router.cppm
@@ -282,6 +285,7 @@ target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
           src/protocol/message_group_notice.cppm
           src/protocol/message_picture_url.cppm
           include/deepsuki/qqnt/protocol/system_services.cppm
+          include/deepsuki/qqnt/protocol/account_ext.cppm
           include/deepsuki/qqnt/protocol/social_ops.cppm
           include/deepsuki/qqnt/protocol/rich_media.cppm
           include/deepsuki/qqnt/protocol/audio_codec.cppm
