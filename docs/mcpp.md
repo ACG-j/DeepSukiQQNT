@@ -55,7 +55,12 @@ python3 scripts/test_mcpp_abi.py build/mcpp.jsonl  # 仅原生 Linux GNU
 
 ## 构建缓存与候选包
 
-`-j auto` 由 mcpp 按 CPU 和可用内存安排任务。CI 复用 mcpp 的依赖、索引和编译缓存，不直接复用整个 `target/`。Linux 的任务摘要从当次构建报告列出耗时和接口导入链，不额外跑一次基准。PR 缓存不能作为标签发布的可信输入。
+`-j auto` 由 mcpp 按 CPU 和可用内存安排任务。Linux 与 Windows x64 的任务摘要从当次报告列出主构建耗时，扫描和计时数据完整时再列出接口导入链。CI 只复用 mcpp 的依赖、索引和编译缓存，不直接复用整个 `target/`。
+
+PR 写入的缓存只供同一 PR 复用。`main` 上构建配置或依赖脚本改变时，相关工作流会预热默认分支缓存，普通业务合并不重复跑整套 CI。工具链更新或缓存过期后，可在 `main` 手动运行：
+
+- **Warm Windows dependencies**：只安装 Windows ARM64 / x64 的 vcpkg 依赖。ARM64 兼容性检查和 Windows 发布构建按 triplet、工具链和实际包 ABI 计划复用。即使 Actions 精确命中也要执行 `vcpkg install`；看摘要里的 `Restored N package(s)` 和安装耗时判断效果。
+- **QQNT mcpp**：为 Linux 两种架构和 Windows x64 构建并运行手动检查。Windows x64 的静态 Trantor 只在 UCRT64 软件包指纹、源码 SHA-256 和构建脚本全部匹配时跳过编译。发布不从 PR 读取缓存。
 
 手动运行 Release 可以选择 `mcpp` 或 `cmake`。Windows ARM64 和标签发布仍走原生 CMake。两条路径共用 vcpkg、Trantor、包检查与解包回环。Linux 打包指定系统 glibc，静态链接 GCC 运行库，只移除产物副本的构建 RPATH。不能直接分发日常 `target/` 里的程序。
 

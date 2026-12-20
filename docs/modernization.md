@@ -41,6 +41,9 @@
 - [x] 普通 PR 取消 Linux 和 Windows x64 上的重复 CMake 构建，mcpp 使用 `-j auto`。[Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50484860459/job/155774574012) 主构建 2m32s、Catch2 编译 117.93s，实际用例执行 23.13s。
 - [x] [Windows x64 第二次构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50486818770/job/155780551997) 命中 mcpp 主缓存键，主构建 3m12s，两个 CLI 导入检查与回环通过。
 - [x] [Linux x64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487350576/job/155782180630) 经前缀键恢复缓存后显式刷新包索引，主构建 2m18s，C17、回环和 Catch2 通过（外部签名跳过）。
+- [ ] 在 `main` 预热 Windows x64 / ARM64 二进制依赖，让 PR 和 Release 共用按工具链与包 ABI 区分的缓存。跨 PR 验收看 vcpkg 实际恢复数，不以 Actions 下载成功代替。
+- [ ] 解除 Windows ARM64 PR 构建的双线程限制，保持模块探针、纯 C 消费者和四组集成测试。对比 [#64 冷构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50582925399/job/156079843706)：依赖 8m57s（恢复 0 包），构建和回环约 8m30s。
+- [ ] 为三平台 mcpp 在主分支准备可复用缓存；Windows x64 单独缓存静态 Trantor，核对工具链变更失效与后续 PR 复用。
 - [ ] Windows vcpkg 按工具链和实际 ABI 计划分键。ARM64 冷启动依赖安装 8m43s，已保存缓存，待下一次正常构建确认复用。
 - [x] [Windows ARM64](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487993883/job/155784231483) 缺官方原生 mcpp 宿主，保留原生 MinGW GCC 和 CMake。普通 PR 模块探针通过，纯 C 接口与四组 CLI 集成 5/5 通过（CTest 11.83s），手动保留完整测试。
 - [x] `scripts/report_mcpp_build.py` 复用同次构建报告、GCC 扫描结果与 Ninja 日志，无需再构建。Linux x64 实测 53 个接口/分区，最长导入链 3 层，`platform.profile` 有 72 个直接导入者。
