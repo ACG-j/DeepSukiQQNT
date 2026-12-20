@@ -77,4 +77,9 @@ void getGroupSystemMsg(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void setGroupPortrait(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 } // namespace deepsuki::qqnt::onebot11

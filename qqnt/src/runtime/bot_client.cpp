@@ -330,6 +330,10 @@ void BotClient::fetchUnidirectionalFriendList(Completion<std::string> callback) 
     impl_->social.fetchUnidirectionalFriendList(std::move(callback));
 }
 
+void BotClient::setProfile(protocol::ProfileUpdate update, Completion<void> callback) {
+    impl_->social.setProfile(std::move(update), std::move(callback));
+}
+
 void BotClient::requestPttTrans(
     const protocol::PttTransRequest& req,
     Completion<protocol::PttTransResult> callback) {

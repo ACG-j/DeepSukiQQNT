@@ -110,6 +110,7 @@ void mutateQzoneContent(
     }
     if ((action == "qzone_publish" && content.empty() && zoneImages.empty()) ||
         (action == "qzone_comment" && (content.empty() || tid.empty())) ||
+        (action == "qzone_like" && tid.empty()) ||
         (action == "qzone_delete" && tid.empty()) ||
         (action == "qzone_create_album" && name.empty()) ||
         (action == "qzone_delete_album" && album.empty()) ||
@@ -129,6 +130,12 @@ void mutateQzoneContent(
     } else if (action == "qzone_comment") {
         endpoint = "taotao.qzone.qq.com/cgi-bin/emotion_cgi_re_feeds";
         form.insert({{"hostUin", owner}, {"uin", own}, {"topicId", owner + "_" + tid + "__1"}, {"content", content}, {"paramstr", "1"}});
+    } else if (action == "qzone_like") {
+        const std::string key = "http://user.qzone.qq.com/" + owner + "/mood/" + tid;
+        endpoint = "w.qzone.qq.com/cgi-bin/likes/internal_dolike_app";
+        form.insert({{"opuin", own}, {"unikey", key}, {"curkey", key}, {"from", "1"}, {"appid", "311"},
+                     {"typeid", "0"}, {"abstime", std::to_string(getJsonU64(params, "abstime"))},
+                     {"fid", tid}, {"active", "0"}, {"fupdate", "1"}});
     } else {
         endpoint = "photo.qzone.qq.com/cgi-bin/";
         form["hostUin"] = own;
@@ -145,7 +152,8 @@ void mutateQzoneContent(
         if (!cookies) { finish(errResp(10003, cookies.error())); return; }
         const auto it = cookies->find("qzone.qq.com");
         if (it == cookies->end() || it->second.empty()) { finish(errResp(10003, "qzone p_skey cookie was not returned")); return; }
-        const auto url = "https://user.qzone.qq.com/proxy/domain/" + endpoint + "?g_tk=" + std::to_string(protocol::qzoneGtk(it->second));
+        const auto host = action == "qzone_like" ? "https://h5.qzone.qq.com/proxy/domain/" : "https://user.qzone.qq.com/proxy/domain/";
+        const auto url = host + endpoint + "?g_tk=" + std::to_string(protocol::qzoneGtk(it->second));
         auto complete = [finish = std::move(finish), action](auto response) {
             if (!response) { finish(errResp(10003, response.error())); return; }
             if (response->status < 200 || response->status >= 300) { finish(errResp(10003, "QZone HTTP status " + std::to_string(response->status))); return; }

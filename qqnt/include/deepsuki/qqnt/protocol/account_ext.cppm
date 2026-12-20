@@ -45,4 +45,19 @@ struct PttTransPushData {
     std::span<const std::uint8_t> payload);
 [[nodiscard]] PttTransPushData parsePttTransPush(std::span<const std::uint8_t> payload);
 
+// Highway cmdId=3000 extend blob for group avatar upload.
+inline constexpr std::uint32_t kHighwayCmdUserAvatar = 90;
+inline constexpr std::uint32_t kHighwayCmdGroupAvatar = 3000;
+[[nodiscard]] std::vector<std::uint8_t> buildGroupAvatarExtra(std::uint64_t groupUin);
+
+// OidbSvcTrpcTcp.0x112a_2 — set self profile fields (20002=nickname, 102=personalNote, 20009=sex).
+struct ProfileUpdate {
+    std::optional<std::string> nickname;
+    std::optional<std::string> personalNote;
+    std::optional<std::uint32_t> sex;
+};
+[[nodiscard]] std::vector<std::uint8_t> buildSetProfileOidb(
+    std::uint64_t uin,
+    const ProfileUpdate& update);
+
 }  // namespace deepsuki::qqnt::protocol

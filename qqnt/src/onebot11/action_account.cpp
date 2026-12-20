@@ -5,11 +5,14 @@ module;
 module deepsuki.qqnt.onebot11.action_account;
 import std;
 import deepsuki.qqnt;
+import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.onebot11.action_params;
 import deepsuki.qqnt.onebot11.action_response;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.qzone;
 import deepsuki.qqnt.protocol.system_services;
 import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.media_upload;
 import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::onebot11 {
@@ -124,6 +127,59 @@ void getOnlineClients(
     ActionCompletion finish) {
     // NTQQ exposes no single-packet SSO query for other logged-in devices.
     finish(okResp({{"clients", nlohmann::json::array()}}));
+}
+
+void setQqProfile(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    protocol::ProfileUpdate update;
+    if (params.is_object()) {
+        if (params.contains("nickname") && params.at("nickname").is_string()) {
+            update.nickname = params.at("nickname").get<std::string>();
+        }
+        if (params.contains("personal_note") && params.at("personal_note").is_string()) {
+            update.personalNote = params.at("personal_note").get<std::string>();
+        } else if (params.contains("personalNote") && params.at("personalNote").is_string()) {
+            update.personalNote = params.at("personalNote").get<std::string>();
+        }
+        if (params.contains("sex") && params.at("sex").is_number_integer()) {
+            const auto s = params.at("sex").get<std::int64_t>();
+            if (s < 0 || s > 2) {
+                finish(errResp(10002, "sex must be 0, 1, or 2"));
+                return;
+            }
+            update.sex = static_cast<std::uint32_t>(s);
+        }
+    }
+    if (!update.nickname && !update.personalNote && !update.sex) {
+        finish(errResp(10002, "Missing profile field (nickname, personal_note, or sex)"));
+        return;
+    }
+    client.setProfile(std::move(update), [finish = std::move(finish)](auto res) {
+        if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+        finish(okResp(nullptr));
+    });
+}
+
+void setQqAvatar(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const std::string file = getJsonString(params, "file");
+    if (file.empty()) { finish(errResp(10002, "Missing 'file'")); return; }
+    const auto session = client.session();
+    if (!session || !session->isOnline() || !session->eventLoop()) {
+        finish(errResp(10003, "BotSession is not online"));
+        return;
+    }
+    net::loadResource(session->eventLoop(), file, [session, finish = std::move(finish)](auto bytes) mutable {
+        if (!bytes.has_value()) { finish(errResp(10003, bytes.error())); return; }
+        runtime::uploadAvatarBytes(session, 0, std::move(*bytes), [finish = std::move(finish)](auto res) {
+            if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+            finish(okResp(nullptr));
+        });
+    });
 }
 
 } // namespace deepsuki::qqnt::onebot11

@@ -252,3 +252,51 @@ TEST_CASE("Unidirectional friend list 0xe17_0 and pttTrans codecs encode and dec
     REQUIRE(parsedPtt.has_value());
     CHECK(parsedPtt->text == "inline text");
 }
+
+TEST_CASE("Avatar extra, set_qq_profile OIDB, and validation for new profile/avatar/qzone actions", "[onebot_ext]") {
+    const auto extra = protocol::buildGroupAvatarExtra(666001);
+    REQUIRE_FALSE(extra.empty());
+    std::uint64_t type = 0, groupUin = 0, f5 = 0, f6 = 0;
+    codec::ProtoReader reader(extra);
+    std::uint32_t field = 0;
+    std::uint32_t wt = 0;
+    while (reader.nextField(field, wt)) {
+        if (field == 1) REQUIRE(reader.readU64(type));
+        else if (field == 2) REQUIRE(reader.readU64(groupUin));
+        else if (field == 5) REQUIRE(reader.readU64(f5));
+        else if (field == 6) REQUIRE(reader.readU64(f6));
+        else REQUIRE(reader.skipField(wt));
+    }
+    REQUIRE_FALSE(reader.failed());
+    CHECK(type == 101);
+    CHECK(groupUin == 666001);
+    CHECK(f5 == 3);
+    CHECK(f6 == 1);
+
+    protocol::ProfileUpdate update;
+    update.nickname = "Seika";
+    update.personalNote = "Hello";
+    update.sex = 2;
+    const auto env = protocol::decodeOidb(protocol::buildSetProfileOidb(123456, update));
+    REQUIRE(env.has_value());
+    CHECK(env->command == 0x112a);
+    CHECK(env->service == 2);
+
+    trantor::EventLoopThread thread;
+    thread.run();
+    auto* loop = thread.getLoop();
+    auto session = std::make_shared<session::BotSession>(loop, session::BotSessionConfig{});
+    auto client = std::make_shared<runtime::BotClient>(session);
+    onebot11::OneBot11Config cfg;
+    cfg.enableHttp = cfg.enableWs = cfg.enableHeartbeats = false;
+    onebot11::OneBot11Server server(loop, client, cfg);
+
+    CHECK(invoke(loop, server, "set_qq_profile", {}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "set_qq_profile", {{"sex", 9}}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "set_qq_profile", {{"nickname", "Seika"}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "set_qq_avatar", {}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "set_qq_avatar", {{"file", "base64://YQ=="}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "set_group_portrait", {{"group_id", 666001}}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "set_group_portrait", {{"group_id", 666001}, {"file", "base64://YQ=="}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "qzone_like", {}).at("retcode") == 10003);
+}

@@ -38,4 +38,14 @@ void setSelfLongNick(
 void getOnlineClients(
     ActionCompletion finish);
 
+void setQqProfile(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
+void setQqAvatar(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 } // namespace deepsuki::qqnt::onebot11

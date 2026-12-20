@@ -255,4 +255,16 @@ void SocialActions::fetchUnidirectionalFriendList(
         std::move(callback));
 }
 
+void SocialActions::setProfile(
+    protocol::ProfileUpdate update,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    const std::uint64_t selfUin = directory_->session ? directory_->session->uin() : 0;
+    dispatchTypedSso(
+        directory_->session,
+        "OidbSvcTrpcTcp.0x112a_2",
+        protocol::buildSetProfileOidb(selfUin, update),
+        protocol::parseSetSelfLongNickOidb,
+        std::move(callback));
+}
+
 }  // namespace deepsuki::qqnt::runtime::detail

@@ -251,6 +251,10 @@ public:
     void fetchUnidirectionalFriendList(
         std::function<void(std::expected<std::string, std::string>)> callback);
 
+    void setProfile(
+        protocol::ProfileUpdate update,
+        std::function<void(std::expected<void, std::string>)> callback);
+
     void requestPttTrans(
         const protocol::PttTransRequest& req,
         std::function<void(std::expected<protocol::PttTransResult, std::string>)> callback);

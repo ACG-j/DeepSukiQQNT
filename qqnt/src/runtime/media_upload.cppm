@@ -47,4 +47,10 @@ void uploadPrivateFileBytes(
     std::vector<std::uint8_t> bytes,
     std::function<void(std::expected<protocol::SendMessageResult, std::string>)> callback);
 
+void uploadAvatarBytes(
+    const std::shared_ptr<session::BotSession>& session,
+    std::uint64_t groupUin,
+    std::vector<std::uint8_t> bytes,
+    std::function<void(std::expected<void, std::string>)> callback);
+
 } // namespace deepsuki::qqnt::runtime

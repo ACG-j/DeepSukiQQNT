@@ -192,6 +192,15 @@ void ActionRouter::invokeAction(
     if (action == "get_online_clients") {
         return getOnlineClients(std::move(finish));
     }
+    if (action == "set_qq_profile") {
+        return setQqProfile(*impl_->client, params, std::move(finish));
+    }
+    if (action == "set_qq_avatar") {
+        return setQqAvatar(*impl_->client, params, std::move(finish));
+    }
+    if (action == "set_group_portrait") {
+        return setGroupPortrait(*impl_->client, params, std::move(finish));
+    }
     if (action == "upload_group_file" || action == "upload_private_file") {
         return uploadFile(*impl_->client, action, params, std::move(finish));
     }
@@ -200,7 +209,8 @@ void ActionRouter::invokeAction(
         return listQzoneContent(*impl_->client, action, params, std::move(finish));
     }
     if (action == "qzone_publish" || action == "qzone_delete" || action == "qzone_comment" ||
-        action == "qzone_create_album" || action == "qzone_delete_album" || action == "qzone_delete_photo") {
+        action == "qzone_like" || action == "qzone_create_album" ||
+        action == "qzone_delete_album" || action == "qzone_delete_photo") {
         return mutateQzoneContent(*impl_->client, action, params, std::move(finish));
     }
     if (action == "set_group_admin") {
@@ -267,9 +277,7 @@ void ActionRouter::invokeAction(
         return getForwardMessage(*impl_->client, params, impl_->config->postFormat, std::move(finish));
     }
 
-    if (action == "qzone_like" ||
-        action == "get_qun_feeds" || action == "qzone_group_like" ||
-        action == "set_qq_profile" || action == "set_qq_avatar" || action == "set_group_portrait") {
+    if (action == "get_qun_feeds" || action == "qzone_group_like") {
         finish(errResp(
             1404,
             action + " is not implemented: the request format has not been verified"));

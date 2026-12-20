@@ -144,4 +144,42 @@ PttTransPushData parsePttTransPush(std::span<const std::uint8_t> payload) {
     return out;
 }
 
+std::vector<std::uint8_t> buildGroupAvatarExtra(std::uint64_t groupUin) {
+    ProtoWriter out;
+    out.varintField(1, 101);
+    out.varintField(2, groupUin);
+    out.nestedField(3, [](ProtoWriter& f3) { f3.varintField(1, 1); }, true);
+    out.varintField(5, 3);
+    out.varintField(6, 1);
+    return out.data();
+}
+
+std::vector<std::uint8_t> buildSetProfileOidb(
+    std::uint64_t uin,
+    const ProfileUpdate& update) {
+    ProtoWriter body;
+    body.varintField(1, uin);
+    auto writeStrItem = [&](std::uint32_t fieldId, const std::string& val) {
+        body.nestedField(
+            2,
+            [&](ProtoWriter& item) {
+                item.varintField(1, fieldId);
+                item.stringField(2, val);
+            },
+            true);
+    };
+    if (update.nickname.has_value()) writeStrItem(20002, *update.nickname);
+    if (update.personalNote.has_value()) writeStrItem(102, *update.personalNote);
+    if (update.sex.has_value()) {
+        body.nestedField(
+            3,
+            [&](ProtoWriter& item) {
+                item.varintField(1, 20009);
+                item.varintField(2, *update.sex);
+            },
+            true);
+    }
+    return encodeOidb(0x112a, 2, body.data());
+}
+
 }  // namespace deepsuki::qqnt::protocol
