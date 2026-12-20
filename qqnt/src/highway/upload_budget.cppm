@@ -24,6 +24,7 @@ void uploadWithBudget(
     const net::ParsedEndpointUrl& endpoint,
     std::vector<std::vector<std::uint8_t>> frames,
     std::function<void(std::expected<void, std::string>)> callback,
-    UploadBudget budget);
+    UploadBudget budget,
+    net::HttpProxy proxy = {});
 
 } // namespace deepsuki::qqnt::highway::detail

@@ -19,6 +19,7 @@ void uploadHighwayFrames(
     trantor::EventLoop* loop,
     const net::ParsedEndpointUrl& endpoint,
     std::vector<std::vector<std::uint8_t>> frames,
-    std::function<void(std::expected<void, std::string>)> callback);
+    std::function<void(std::expected<void, std::string>)> callback,
+    net::HttpProxy proxy = {});
 
 } // namespace deepsuki::qqnt::highway

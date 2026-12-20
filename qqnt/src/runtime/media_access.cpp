@@ -147,7 +147,7 @@ void MediaAccess::downloadMediaUrl(
         if (callback) callback(std::unexpected(std::string("media download URL is empty")));
         return;
     }
-    net::loadResource(session->eventLoop(), url, std::move(callback));
+    net::loadResource(session->eventLoop(), url, std::move(callback), session->httpProxy());
 }
 
 void MediaAccess::requestPttTrans(

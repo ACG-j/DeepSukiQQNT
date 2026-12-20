@@ -313,7 +313,7 @@ void setGroupPortrait(
             if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
             finish(okResp(nullptr));
         });
-    });
+    }, session->httpProxy());
 }
 
 } // namespace deepsuki::qqnt::onebot11

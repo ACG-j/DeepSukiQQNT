@@ -304,6 +304,7 @@ target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
           include/deepsuki/qqnt/net/http.cppm
           include/deepsuki/qqnt/net/http_server.cppm
           include/deepsuki/qqnt/net/websocket.cppm
+          src/net/http_proxy.cppm
           src/net/http_response_reader.cppm
           include/deepsuki/qqnt/net/async_http.cppm
           src/net/backup_dns.cppm

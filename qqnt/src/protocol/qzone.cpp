@@ -99,6 +99,14 @@ std::string qzoneForm(const std::map<std::string, std::string>& fields) {
 void qzoneHttpPost(trantor::EventLoop* loop, std::string url, std::uint64_t uin,
     std::string pskey, std::map<std::string, std::string> fields,
     std::function<void(std::expected<QzoneHttpResult, std::string>)> callback) {
+    qzoneHttpPost(loop, std::move(url), uin, std::move(pskey), std::move(fields),
+        std::move(callback), {});
+}
+
+void qzoneHttpPost(trantor::EventLoop* loop, std::string url, std::uint64_t uin,
+    std::string pskey, std::map<std::string, std::string> fields,
+    std::function<void(std::expected<QzoneHttpResult, std::string>)> callback,
+    net::HttpProxy proxy) {
     if (pskey.find_first_of("\r\n;") != std::string::npos) {
         callback(std::unexpected("invalid qzone credential"));
         return;
@@ -114,7 +122,7 @@ void qzoneHttpPost(trantor::EventLoop* loop, std::string url, std::uint64_t uin,
         2U * 1024U * 1024U, [callback = std::move(callback)](auto resp) {
             if (!resp) { callback(std::unexpected(resp.error())); return; }
             callback(QzoneHttpResult{resp->status, std::move(resp->body)});
-        });
+        }, std::move(proxy));
 }
 
 std::expected<QzoneUploadedImage, std::string> qzoneParseUploadedImage(std::string_view response) {
@@ -238,7 +246,8 @@ struct PublishJob : std::enable_shared_from_this<PublishJob> {
 void qzonePublish(trantor::EventLoop* loop, std::uint64_t uin, std::string pskey,
     std::string content, std::vector<std::string> images, std::string visibility,
     std::function<void(std::expected<QzoneHttpResult, std::string>)> callback,
-    QzonePostTransport transport) {
+    QzonePostTransport transport,
+    net::HttpProxy proxy) {
     auto job = std::make_shared<PublishJob>();
     job->loop = loop;
     job->uin = uin;
@@ -247,7 +256,12 @@ void qzonePublish(trantor::EventLoop* loop, std::uint64_t uin, std::string pskey
     job->visibility = std::move(visibility);
     job->images = std::move(images);
     job->callback = std::move(callback);
-    job->transport = transport ? std::move(transport) : QzonePostTransport(qzoneHttpPost);
+    job->transport = transport ? std::move(transport) : QzonePostTransport(
+        [proxy = std::move(proxy)](trantor::EventLoop* l, std::string u, std::uint64_t id,
+                                   std::string k, std::map<std::string, std::string> f,
+                                   std::function<void(std::expected<QzoneHttpResult, std::string>)> cb) {
+            qzoneHttpPost(l, std::move(u), id, std::move(k), std::move(f), std::move(cb), proxy);
+        });
     job->next();
 }
 
@@ -255,7 +269,8 @@ void qzoneHttpGet(
     trantor::EventLoop* loop,
     std::string url,
     std::map<std::string, std::string> cookies,
-    std::function<void(std::expected<QzoneHttpResult, std::string>)> callback) {
+    std::function<void(std::expected<QzoneHttpResult, std::string>)> callback,
+    net::HttpProxy proxy) {
     std::unordered_map<std::string, std::string> headers;
     for (const auto& [name, value] : cookies) {
         if (name.find_first_of("\r\n;=") != std::string::npos || value.find_first_of("\r\n;") != std::string::npos) {
@@ -285,7 +300,8 @@ void qzoneHttpGet(
                 return;
             }
             callback(QzoneHttpResult{resp->status, std::move(resp->body)});
-        });
+        },
+        std::move(proxy));
 }
 
 } // namespace deepsuki::qqnt::protocol

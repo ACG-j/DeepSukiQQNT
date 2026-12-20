@@ -199,6 +199,10 @@ const platform::ClientProfile& BotSession::clientProfile() const noexcept { retu
 
 trantor::EventLoop* BotSession::eventLoop() const noexcept { return impl_->loop; }
 
+net::HttpProxy BotSession::httpProxy() const {
+    return {impl_->config.transport.msf.proxyHost, impl_->config.transport.msf.proxyPort};
+}
+
 void BotSession::saveKeystore(std::string path, std::function<void(std::expected<void, std::string>)> callback) {
     auto impl = impl_;
     auto run = [impl, path = std::move(path), callback = std::move(callback)]() mutable {

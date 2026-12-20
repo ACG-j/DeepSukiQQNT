@@ -10,6 +10,7 @@ module;
 
 export module deepsuki.qqnt.session.bot_session;
 import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.platform.profile;
 export import deepsuki.qqnt.session.bot_session_types;
 import deepsuki.qqnt.session.session_identity;
@@ -65,6 +66,7 @@ public:
         std::function<void(std::expected<void, std::string>)> callback);
 
     [[nodiscard]] trantor::EventLoop* eventLoop() const noexcept;
+    [[nodiscard]] net::HttpProxy httpProxy() const;
 
     // Writes the current A2/D2/D2Key, UIN, UID, and device GUID to a JSON
     // keystore. Ticket bytes are not logged. The callback runs on the EventLoop.
