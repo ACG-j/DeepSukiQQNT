@@ -104,4 +104,11 @@ struct RecallNudgeRequest {
 [[nodiscard]] std::expected<void, std::string> parseGroupReactionOidb(
     std::span<const std::uint8_t> oidbPayload);
 
+// OidbSvcTrpcTcp.0x112a_2 — set or clear self personal signature (longNick, tag 102).
+[[nodiscard]] std::vector<std::uint8_t> buildSetSelfLongNickOidb(
+    std::uint64_t uin,
+    std::string_view longNick);
+[[nodiscard]] std::expected<void, std::string> parseSetSelfLongNickOidb(
+    std::span<const std::uint8_t> oidbPayload);
+
 }  // namespace deepsuki::qqnt::protocol

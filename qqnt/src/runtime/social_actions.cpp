@@ -1,5 +1,6 @@
 module deepsuki.qqnt.runtime.social_actions;
 import std;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.contact_services;
 import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.social_ops;
@@ -228,6 +229,41 @@ void SocialActions::setPinFriend(
             return protocol::buildPinFriendOidb(uid, isPin);
         },
         protocol::parsePinOidb,
+        std::move(callback));
+}
+
+void SocialActions::setSelfLongNick(
+    std::string longNick,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    const std::uint64_t selfUin = directory_->session ? directory_->session->uin() : 0;
+    dispatchTypedSso(
+        directory_->session,
+        "OidbSvcTrpcTcp.0x112a_2",
+        protocol::buildSetSelfLongNickOidb(selfUin, longNick),
+        protocol::parseSetSelfLongNickOidb,
+        std::move(callback));
+}
+
+void SocialActions::fetchUnidirectionalFriendList(
+    std::function<void(std::expected<std::string, std::string>)> callback) {
+    const std::uint64_t selfUin = directory_->session ? directory_->session->uin() : 0;
+    dispatchTypedSso(
+        directory_->session,
+        std::string(protocol::kCmdUnidirectionalFriendList),
+        protocol::buildUnidirectionalFriendListOidb(selfUin),
+        protocol::parseUnidirectionalFriendListOidb,
+        std::move(callback));
+}
+
+void SocialActions::setProfile(
+    protocol::ProfileUpdate update,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    const std::uint64_t selfUin = directory_->session ? directory_->session->uin() : 0;
+    dispatchTypedSso(
+        directory_->session,
+        "OidbSvcTrpcTcp.0x112a_2",
+        protocol::buildSetProfileOidb(selfUin, update),
+        protocol::parseSetSelfLongNickOidb,
         std::move(callback));
 }
 

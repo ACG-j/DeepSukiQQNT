@@ -8,12 +8,14 @@ import std;
 import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.onebot11.action_params;
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.group_at_all_quota;
 import deepsuki.qqnt.protocol.group_operations;
 import deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.runtime.media_upload;
 import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::onebot11 {
@@ -288,6 +290,30 @@ void getGroupSystemMsg(
             }
             finish(okResp({{"invited_requests", std::move(invited)}, {"join_requests", std::move(joined)}}));
         });
+}
+
+void setGroupPortrait(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const uint64_t groupId = getJsonU64(params, "group_id");
+    const std::string file = getJsonString(params, "file");
+    if (groupId == 0 || file.empty()) {
+        finish(errResp(10002, "Missing 'group_id' or 'file'"));
+        return;
+    }
+    const auto session = client.session();
+    if (!session || !session->isOnline() || !session->eventLoop()) {
+        finish(errResp(10003, "BotSession is not online"));
+        return;
+    }
+    net::loadResource(session->eventLoop(), file, [session, groupId, finish = std::move(finish)](auto bytes) mutable {
+        if (!bytes.has_value()) { finish(errResp(10003, bytes.error())); return; }
+        runtime::uploadAvatarBytes(session, groupId, std::move(*bytes), [finish = std::move(finish)](auto res) {
+            if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+            finish(okResp(nullptr));
+        });
+    });
 }
 
 } // namespace deepsuki::qqnt::onebot11

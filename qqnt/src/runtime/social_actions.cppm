@@ -8,6 +8,7 @@ module;
 #include <vector>
 
 export module deepsuki.qqnt.runtime.social_actions;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.social_ops;
 import deepsuki.qqnt.protocol.system_services;
@@ -73,6 +74,17 @@ public:
     void setPinFriend(
         std::uint64_t userUin,
         bool isPin,
+        std::function<void(std::expected<void, std::string>)> callback);
+
+    void setSelfLongNick(
+        std::string longNick,
+        std::function<void(std::expected<void, std::string>)> callback);
+
+    void fetchUnidirectionalFriendList(
+        std::function<void(std::expected<std::string, std::string>)> callback);
+
+    void setProfile(
+        protocol::ProfileUpdate update,
         std::function<void(std::expected<void, std::string>)> callback);
 
 private:

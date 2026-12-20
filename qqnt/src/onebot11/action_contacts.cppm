@@ -12,6 +12,11 @@ void getFriendList(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void getFriendsWithCategory(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 void getGroupList(
     runtime::BotClient& client,
     const nlohmann::json& params,
@@ -43,6 +48,15 @@ void deleteFriend(
     ActionCompletion finish);
 
 void setFriendAddRequest(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
+void getUnidirectionalFriendList(
+    runtime::BotClient& client,
+    ActionCompletion finish);
+
+void getRecentContact(
     runtime::BotClient& client,
     const nlohmann::json& params,
     ActionCompletion finish);

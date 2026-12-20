@@ -10,6 +10,7 @@ module;
 #include <vector>
 
 export module deepsuki.qqnt.runtime.media_access;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.highway_session;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.rich_media;
@@ -41,6 +42,10 @@ public:
     void downloadMediaUrl(
         std::string url,
         std::function<void(std::expected<std::vector<std::uint8_t>, std::string>)> callback);
+
+    void requestPttTrans(
+        const protocol::PttTransRequest& req,
+        std::function<void(std::expected<protocol::PttTransResult, std::string>)> callback);
 
     void ocrImage(
         std::string imageUrl,

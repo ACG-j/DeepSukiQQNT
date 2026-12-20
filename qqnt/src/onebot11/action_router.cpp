@@ -8,10 +8,12 @@ import deepsuki.qqnt.onebot11.action_account;
 import deepsuki.qqnt.onebot11.action_contacts;
 import deepsuki.qqnt.onebot11.action_files;
 import deepsuki.qqnt.onebot11.action_group;
+import deepsuki.qqnt.onebot11.action_group_web;
 import deepsuki.qqnt.onebot11.action_history;
 import deepsuki.qqnt.onebot11.action_interactions;
 import deepsuki.qqnt.onebot11.action_media;
 import deepsuki.qqnt.onebot11.action_messages;
+import deepsuki.qqnt.onebot11.action_ptt_trans;
 import deepsuki.qqnt.onebot11.action_qzone;
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.config;
@@ -23,11 +25,17 @@ struct ActionRouter::Impl {
     std::shared_ptr<runtime::BotClient> client;
     std::shared_ptr<const OneBot11Config> config;
     std::shared_ptr<GroupHistoryActions> groupHistory;
+    std::shared_ptr<PttTransActions> pttTrans;
 
     Impl(std::shared_ptr<runtime::BotClient> bot, std::shared_ptr<const OneBot11Config> cfg)
         : client(std::move(bot)),
           config(std::move(cfg)),
-          groupHistory(std::make_shared<GroupHistoryActions>(client, config->postFormat)) {}
+          groupHistory(std::make_shared<GroupHistoryActions>(client, config->postFormat)),
+          pttTrans(std::make_shared<PttTransActions>(client)) {}
+
+    ~Impl() {
+        pttTrans->stop();
+    }
 };
 
 ActionRouter::ActionRouter(
@@ -85,6 +93,9 @@ void ActionRouter::invokeAction(
     if (action == "get_record") {
         return getRecord(*impl_->client, params, std::move(finish));
     }
+    if (action == "fetch_ptt_text" || action == "get_ptt_text" || action == "get_record_text") {
+        return impl_->pttTrans->fetchPttText(params, std::move(finish));
+    }
     if (action == "get_msg") {
         return getMessage(*impl_->client, params, impl_->config->postFormat, std::move(finish));
     }
@@ -96,6 +107,15 @@ void ActionRouter::invokeAction(
     }
     if (action == "get_friend_list") {
         return getFriendList(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_friends_with_category") {
+        return getFriendsWithCategory(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_unidirectional_friend_list") {
+        return getUnidirectionalFriendList(*impl_->client, std::move(finish));
+    }
+    if (action == "get_recent_contact") {
+        return getRecentContact(*impl_->client, params, std::move(finish));
     }
     if (action == "get_group_list") {
         return getGroupList(*impl_->client, params, std::move(finish));
@@ -166,6 +186,21 @@ void ActionRouter::invokeAction(
     if (action == "set_online_status") {
         return setOnlineStatus(*impl_->client, params, std::move(finish));
     }
+    if (action == "set_self_longnick") {
+        return setSelfLongNick(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_online_clients") {
+        return getOnlineClients(std::move(finish));
+    }
+    if (action == "set_qq_profile") {
+        return setQqProfile(*impl_->client, params, std::move(finish));
+    }
+    if (action == "set_qq_avatar") {
+        return setQqAvatar(*impl_->client, params, std::move(finish));
+    }
+    if (action == "set_group_portrait") {
+        return setGroupPortrait(*impl_->client, params, std::move(finish));
+    }
     if (action == "upload_group_file" || action == "upload_private_file") {
         return uploadFile(*impl_->client, action, params, std::move(finish));
     }
@@ -174,7 +209,8 @@ void ActionRouter::invokeAction(
         return listQzoneContent(*impl_->client, action, params, std::move(finish));
     }
     if (action == "qzone_publish" || action == "qzone_delete" || action == "qzone_comment" ||
-        action == "qzone_create_album" || action == "qzone_delete_album" || action == "qzone_delete_photo") {
+        action == "qzone_like" || action == "qzone_create_album" ||
+        action == "qzone_delete_album" || action == "qzone_delete_photo") {
         return mutateQzoneContent(*impl_->client, action, params, std::move(finish));
     }
     if (action == "set_group_admin") {
@@ -185,6 +221,15 @@ void ActionRouter::invokeAction(
     }
     if (action == "get_group_system_msg") {
         return getGroupSystemMsg(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_group_notice" || action == "_get_group_notice") {
+        return getGroupNotice(*impl_->client, params, std::move(finish));
+    }
+    if (action == "send_group_notice" || action == "_send_group_notice") {
+        return sendGroupNotice(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_group_honor_info") {
+        return getGroupHonorInfo(*impl_->client, params, std::move(finish));
     }
     if (action == "delete_friend") {
         return deleteFriend(*impl_->client, params, std::move(finish));
@@ -216,6 +261,9 @@ void ActionRouter::invokeAction(
     if (action == "get_file") {
         return getFile(*impl_->client, params, std::move(finish));
     }
+    if (action == "download_file") {
+        return downloadFile(*impl_->client, params, std::move(finish));
+    }
     if (action == "delete_group_file" || action == "create_group_file_folder" || action == "delete_group_folder") {
         return mutateGroupFiles(*impl_->client, action, params, std::move(finish));
     }
@@ -229,9 +277,7 @@ void ActionRouter::invokeAction(
         return getForwardMessage(*impl_->client, params, impl_->config->postFormat, std::move(finish));
     }
 
-    if (action == "qzone_like" ||
-        action == "get_qun_feeds" || action == "qzone_group_like" ||
-        action == "set_qq_profile" || action == "set_qq_avatar" || action == "set_group_portrait") {
+    if (action == "get_qun_feeds" || action == "qzone_group_like") {
         finish(errResp(
             1404,
             action + " is not implemented: the request format has not been verified"));

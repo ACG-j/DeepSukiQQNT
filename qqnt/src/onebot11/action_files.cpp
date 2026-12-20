@@ -7,6 +7,7 @@ import std;
 import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.msf.sso_types;
+import deepsuki.qqnt.net.async_http;
 import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.onebot11.action_params;
 import deepsuki.qqnt.onebot11.action_response;
@@ -198,6 +199,156 @@ void getFile(
         return getGroupFileUrl(client, params, std::move(finish));
     }
     return getPrivateFileUrl(client, params, std::move(finish));
+}
+
+namespace {
+
+constexpr std::size_t kMaxDownloadBytes = 100U * 1024U * 1024U;
+
+std::string sanitizeDownloadName(std::string_view raw) {
+    const auto slash = raw.find_last_of("/\\");
+    std::string_view base = slash == std::string_view::npos ? raw : raw.substr(slash + 1);
+    std::string out;
+    out.reserve(base.size());
+    for (unsigned char ch : base) {
+        if (ch < 0x20U || ch == 0x7FU || ch == ':' || ch == '*' || ch == '?' ||
+            ch == '"' || ch == '<' || ch == '>' || ch == '|') {
+            out.push_back('_');
+        } else {
+            out.push_back(static_cast<char>(ch));
+        }
+    }
+    if (out.empty() || out == "." || out == "..") {
+        return {};
+    }
+    return out;
+}
+
+std::string deriveNameFromUrl(std::string_view url) {
+    std::string_view path = url;
+    if (const auto scheme = path.find("://"); scheme != std::string_view::npos) {
+        const auto firstSlash = path.find('/', scheme + 3);
+        path = firstSlash == std::string_view::npos ? std::string_view{} : path.substr(firstSlash);
+    }
+    if (const auto q = path.find_first_of("?#"); q != std::string_view::npos) {
+        path = path.substr(0, q);
+    }
+    return sanitizeDownloadName(path);
+}
+
+std::unordered_map<std::string, std::string> parseDownloadHeaders(const nlohmann::json& params) {
+    std::unordered_map<std::string, std::string> headers;
+    if (!params.is_object() || !params.contains("headers")) return headers;
+    const auto& raw = params.at("headers");
+    if (raw.is_object()) {
+        for (const auto& [k, v] : raw.items()) {
+            if (v.is_string()) headers[k] = v.get<std::string>();
+        }
+        return headers;
+    }
+    if (raw.is_array()) {
+        for (const auto& item : raw) {
+            if (!item.is_string()) continue;
+            const std::string line = item.get<std::string>();
+            const auto colon = line.find('=');
+            const auto sep = line.find(':');
+            const auto pos = (sep != std::string::npos) ? sep : colon;
+            if (pos == std::string::npos || pos == 0) continue;
+            std::string key = line.substr(0, pos);
+            std::string val = line.substr(pos + 1);
+            while (!val.empty() && (val.front() == ' ' || val.front() == '\t')) val.erase(val.begin());
+            headers[std::move(key)] = std::move(val);
+        }
+    }
+    return headers;
+}
+
+std::expected<std::string, std::string> saveDownloadedBytes(
+    std::span<const std::uint8_t> bytes,
+    std::string fileName) {
+    static std::atomic<std::uint64_t> counter{0};
+    const auto dir = std::filesystem::temp_directory_path() / "deepsuki-downloads";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (ec) return std::unexpected("Failed to create download directory: " + ec.message());
+    if (fileName.empty()) {
+        const auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        fileName = "file-" + std::to_string(stamp) + "-" + std::to_string(++counter);
+    }
+    const auto target = dir / fileName;
+    const auto tmp = dir / (fileName + ".tmp." + std::to_string(++counter));
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return std::unexpected(std::string("Failed to open temporary download file"));
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        if (!out) {
+            std::filesystem::remove(tmp, ec);
+            return std::unexpected(std::string("Failed to write downloaded file"));
+        }
+    }
+    std::filesystem::rename(tmp, target, ec);
+    if (ec) {
+        std::filesystem::remove(tmp, ec);
+        return std::unexpected("Failed to finalize downloaded file: " + ec.message());
+    }
+    return target.string();
+}
+
+}  // namespace
+
+void downloadFile(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const std::string explicitName = sanitizeDownloadName(getJsonString(params, "name"));
+    std::string base64 = getJsonString(params, "base64");
+    const std::string url = getJsonString(params, "url");
+    if (base64.empty() && url.rfind("base64://", 0) == 0) {
+        base64 = url.substr(9);
+    }
+    if (!base64.empty()) {
+        auto bytes = net::decodeResourceBase64(base64);
+        if (!bytes.has_value()) { finish(errResp(10002, bytes.error())); return; }
+        auto saved = saveDownloadedBytes(*bytes, explicitName);
+        if (!saved.has_value()) { finish(errResp(10003, saved.error())); return; }
+        finish(okResp({{"file", std::move(*saved)}}));
+        return;
+    }
+    if (url.empty()) {
+        finish(errResp(10002, "Missing required parameter 'url' or 'base64'"));
+        return;
+    }
+    if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) {
+        finish(errResp(10002, "Only http://, https://, and base64 downloads are supported"));
+        return;
+    }
+    if (!client.session() || !client.session()->eventLoop()) {
+        finish(errResp(10003, "BotSession event loop is unavailable"));
+        return;
+    }
+    std::string name = explicitName.empty() ? deriveNameFromUrl(url) : explicitName;
+    auto headers = parseDownloadHeaders(params);
+    net::asyncHttp(
+        client.session()->eventLoop(),
+        "GET",
+        url,
+        std::move(headers),
+        {},
+        kMaxDownloadBytes,
+        [finish = std::move(finish), name = std::move(name)](auto response) mutable {
+            if (!response.has_value()) { finish(errResp(10003, response.error())); return; }
+            if (response->status < 200 || response->status >= 300) {
+                finish(errResp(10003, "download HTTP status " + std::to_string(response->status)));
+                return;
+            }
+            const auto bytes = std::span<const std::uint8_t>(
+                reinterpret_cast<const std::uint8_t*>(response->body.data()),
+                response->body.size());
+            auto saved = saveDownloadedBytes(bytes, std::move(name));
+            if (!saved.has_value()) { finish(errResp(10003, saved.error())); return; }
+            finish(okResp({{"file", std::move(*saved)}}));
+        });
 }
 
 void mutateGroupFiles(

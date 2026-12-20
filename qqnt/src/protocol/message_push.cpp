@@ -4,6 +4,7 @@ import :byte_strings;
 import :common_message;
 import :group_notice;
 import deepsuki.qqnt.codec.mini_proto;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.proto_fields;
 
 namespace deepsuki::qqnt::protocol {
@@ -279,6 +280,10 @@ ParsedMsgPushPacket parseMsgPushPacket(
                     }
                 });
                 return recall;
+            }
+            if (contentSubType == 61) {
+                const auto ptt = parsePttTransPush(msgContent);
+                return PttTransNotice{.msgId = ptt.msgId, .text = ptt.text};
             }
             return std::unexpected("Unsupported 0x210 subtype " + std::to_string(contentSubType));
         }

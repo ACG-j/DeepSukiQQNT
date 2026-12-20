@@ -4,6 +4,7 @@ import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.crypto.hash;
 import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.net.resource_loader;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.group_fs;
 import deepsuki.qqnt.protocol.highway_session;
 import deepsuki.qqnt.protocol.message_codec;
@@ -352,6 +353,31 @@ void uploadPrivateFileBytes(
                            });
             });
         });
+}
+
+void uploadAvatarBytes(
+    const std::shared_ptr<session::BotSession>& session,
+    std::uint64_t groupUin,
+    std::vector<std::uint8_t> bytes,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    if (!session || !session->isOnline()) {
+        if (callback) callback(std::unexpected(std::string("BotSession is not online")));
+        return;
+    }
+    if (bytes.empty()) {
+        if (callback) callback(std::unexpected(std::string("avatar image is empty")));
+        return;
+    }
+    const bool isGroup = groupUin != 0;
+    const std::uint32_t cmdId = isGroup ? protocol::kHighwayCmdGroupAvatar : protocol::kHighwayCmdUserAvatar;
+    std::vector<std::uint8_t> ext = isGroup ? protocol::buildGroupAvatarExtra(groupUin) : std::vector<std::uint8_t>{};
+    withHighwaySession(session, [session, cmdId, ext = std::move(ext), bytes = std::move(bytes), callback = std::move(callback)](auto hw) mutable {
+        if (!hw.has_value()) {
+            if (callback) callback(std::unexpected(hw.error()));
+            return;
+        }
+        putHighway(session, *hw, cmdId, std::move(ext), std::move(bytes), {}, std::move(callback));
+    });
 }
 
 } // namespace deepsuki::qqnt::runtime

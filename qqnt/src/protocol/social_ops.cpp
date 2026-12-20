@@ -331,4 +331,23 @@ std::expected<void, std::string> parseGroupReactionOidb(std::span<const std::uin
     return checkVoidOidb(oidbPayload, "OidbSvcTrpcTcp.0x9082");
 }
 
+std::vector<std::uint8_t> buildSetSelfLongNickOidb(std::uint64_t uin, std::string_view longNick) {
+    ProtoWriter body;
+    body.varintField(1, uin);
+    body.nestedField(
+        2,
+        [&](ProtoWriter& profile) {
+            profile.varintField(1, 102);
+            if (!longNick.empty()) {
+                profile.stringField(2, longNick);
+            }
+        },
+        true);
+    return encodeOidb(0x112a, 2, body.data());
+}
+
+std::expected<void, std::string> parseSetSelfLongNickOidb(std::span<const std::uint8_t> oidbPayload) {
+    return checkVoidOidb(oidbPayload, "OidbSvcTrpcTcp.0x112a_2");
+}
+
 }  // namespace deepsuki::qqnt::protocol

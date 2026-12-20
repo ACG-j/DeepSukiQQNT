@@ -146,4 +146,25 @@ std::optional<std::int64_t> MessageIdStore::findIdBySeq(
     return std::nullopt;
 }
 
+std::vector<MessageRecord> MessageIdStore::recentConversations(std::size_t count) const {
+    std::vector<MessageRecord> out;
+    if (count == 0) return out;
+    std::lock_guard lock(mutex_);
+    std::unordered_set<std::uint64_t> seen;
+    out.reserve(std::min<std::size_t>(count, 64));
+    for (auto it = order_.rbegin(); it != order_.rend() && out.size() < count; ++it) {
+        const auto recIt = byId_.find(*it);
+        if (recIt == byId_.end() || recIt->second.peerUin == 0) continue;
+        const auto& rec = recIt->second;
+        const std::uint64_t key =
+            (static_cast<std::uint64_t>(rec.chatType) << 62U) ^ rec.peerUin;
+        if (!seen.insert(key).second) continue;
+        out.push_back(rec);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) {
+        return a.timestamp != b.timestamp ? a.timestamp > b.timestamp : a.messageId > b.messageId;
+    });
+    return out;
+}
+
 }  // namespace deepsuki::qqnt::runtime

@@ -10,6 +10,7 @@ module;
 #include <vector>
 
 export module deepsuki.qqnt.runtime.bot_client;
+import deepsuki.qqnt.protocol.account_ext;
 import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.group_operations;
 import deepsuki.qqnt.protocol.highway_session;
@@ -242,6 +243,21 @@ public:
     void recallNudge(
         protocol::RecallNudgeRequest request,
         std::function<void(std::expected<void, std::string>)> callback);
+
+    void setSelfLongNick(
+        std::string longNick,
+        std::function<void(std::expected<void, std::string>)> callback);
+
+    void fetchUnidirectionalFriendList(
+        std::function<void(std::expected<std::string, std::string>)> callback);
+
+    void setProfile(
+        protocol::ProfileUpdate update,
+        std::function<void(std::expected<void, std::string>)> callback);
+
+    void requestPttTrans(
+        const protocol::PttTransRequest& req,
+        std::function<void(std::expected<protocol::PttTransResult, std::string>)> callback);
 
     void fetchRKeys(
         std::function<void(std::expected<std::vector<protocol::RKeyEntry>, std::string>)> callback);

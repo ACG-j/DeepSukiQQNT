@@ -7,8 +7,10 @@ import std;
 import deepsuki.qqnt.onebot11.action_params;
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.contact_types;
+import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.message_id_store;
 
 namespace deepsuki::qqnt::onebot11 {
 
@@ -58,6 +60,65 @@ void getFriendList(
                     {"nickname", f.nickname},
                     {"remark", f.remark},
                 });
+            }
+            finish(okResp(std::move(arr)));
+        });
+}
+
+void getFriendsWithCategory(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const bool noCache = getJsonBool(params, "no_cache", false);
+    client.fetchFriends(
+        noCache,
+        [&client, finish = std::move(finish)](
+            std::expected<std::vector<protocol::BotFriend>, std::string> res) {
+            if (!res.has_value()) {
+                finish(errResp(10003, res.error()));
+                return;
+            }
+            auto categories = client.contacts().friendCategories();
+            std::sort(categories.begin(), categories.end(),
+                      [](const auto& a, const auto& b) {
+                          return a.sortId != b.sortId ? a.sortId < b.sortId : a.id < b.id;
+                      });
+            std::unordered_map<std::int32_t, nlohmann::json> grouped;
+            std::vector<std::int32_t> order;
+            for (const auto& cat : categories) {
+                order.push_back(cat.id);
+                grouped[cat.id] = {
+                    {"categoryId", cat.id},
+                    {"categoryName", cat.name},
+                    {"categoryMbCount", cat.memberCount},
+                    {"onlineCount", 0},
+                    {"buddyList", nlohmann::json::array()},
+                };
+            }
+            for (const auto& f : *res) {
+                auto [it, inserted] = grouped.try_emplace(f.categoryId, nlohmann::json{
+                    {"categoryId", f.categoryId},
+                    {"categoryName", f.categoryId == 0 ? "我的好友" : std::to_string(f.categoryId)},
+                    {"categoryMbCount", 0},
+                    {"onlineCount", 0},
+                    {"buddyList", nlohmann::json::array()},
+                });
+                if (inserted) order.push_back(f.categoryId);
+                it->second["buddyList"].push_back({
+                    {"user_id", f.uin},
+                    {"nickname", f.nickname},
+                    {"remark", f.remark},
+                    {"qid", f.qid},
+                    {"longNick", f.signature},
+                    {"sex", genderToOb11(f.gender)},
+                    {"age", f.age},
+                });
+            }
+            nlohmann::json arr = nlohmann::json::array();
+            for (const auto id : order) {
+                auto& entry = grouped[id];
+                entry["categoryMbCount"] = entry["buddyList"].size();
+                arr.push_back(std::move(entry));
             }
             finish(okResp(std::move(arr)));
         });
@@ -258,6 +319,73 @@ void setFriendAddRequest(
         if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
         finish(okResp(nullptr));
     });
+}
+
+void getUnidirectionalFriendList(
+    runtime::BotClient& client,
+    ActionCompletion finish) {
+    client.fetchUnidirectionalFriendList([finish = std::move(finish)](auto res) {
+        if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+        const auto parsed = nlohmann::json::parse(*res, nullptr, false);
+        if (!parsed.is_object()) {
+            finish(errResp(10003, "Invalid unidirectional friend list JSON response"));
+            return;
+        }
+        if (const int code = parsed.value("ErrorCode", 0); code != 0) {
+            finish(errResp(10003, "Unidirectional friend list rejected (ErrorCode=" + std::to_string(code) + ")"));
+            return;
+        }
+        nlohmann::json list = nlohmann::json::array();
+        if (parsed.contains("rpt_block_list") && parsed.at("rpt_block_list").is_array()) {
+            list = parsed.at("rpt_block_list");
+        }
+        finish(okResp(std::move(list)));
+    });
+}
+
+void getRecentContact(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const std::size_t rawCount = static_cast<std::size_t>(getJsonU64(params, "count", 10));
+    const std::size_t count = std::clamp<std::size_t>(rawCount == 0 ? 10 : rawCount, 1, 200);
+    const auto recents = client.messageStore().recentConversations(count);
+    nlohmann::json out = nlohmann::json::array();
+    for (const auto& rec : recents) {
+        const bool isGroup = rec.chatType == protocol::ChatType::Group;
+        std::string peerName = rec.senderName;
+        std::string remark;
+        if (isGroup) {
+            if (auto g = client.contacts().findGroup(rec.peerUin)) {
+                peerName = g->groupName;
+                remark = g->remark;
+            }
+        } else {
+            if (auto f = client.contacts().findFriend(rec.peerUin)) {
+                peerName = f->nickname;
+                remark = f->remark;
+            }
+        }
+        std::string preview;
+        for (const auto& seg : rec.segments) {
+            if (seg.kind == protocol::SegmentKind::Text) preview += seg.text;
+        }
+        out.push_back({
+            {"peerUin", std::to_string(rec.peerUin)},
+            {"remark", std::move(remark)},
+            {"msgTime", std::to_string(rec.timestamp)},
+            {"chatType", isGroup ? 2 : 1},
+            {"msgId", std::to_string(rec.messageId)},
+            {"peerName", std::move(peerName)},
+            {"lastestMsg", {
+                {"message_id", rec.messageId},
+                {"sender_id", rec.senderUin},
+                {"time", rec.timestamp},
+                {"text", std::move(preview)},
+            }},
+        });
+    }
+    finish(okResp(std::move(out)));
 }
 
 } // namespace deepsuki::qqnt::onebot11
