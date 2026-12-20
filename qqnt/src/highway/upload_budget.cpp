@@ -10,6 +10,7 @@ module deepsuki.qqnt.highway.upload_budget;
 import std;
 import deepsuki.qqnt.highway.frame;
 import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_proxy;
 import deepsuki.qqnt.net.http_response_reader;
 
 namespace deepsuki::qqnt::highway {
@@ -18,6 +19,7 @@ namespace {
 struct UploadJob : std::enable_shared_from_this<UploadJob> {
     trantor::EventLoop* loop{nullptr};
     net::ParsedEndpointUrl endpoint;
+    net::HttpProxy proxy;
     std::vector<std::vector<std::uint8_t>> frames;
     std::function<void(std::expected<void, std::string>)> callback;
     std::size_t index{0};
@@ -25,6 +27,8 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
     std::shared_ptr<trantor::Resolver> resolver;
     static constexpr std::size_t maxResponse = 8U * 1024U * 1024U;
     net::detail::HttpResponseReader reader{maxResponse};
+    net::detail::HttpProxyHandshake proxyHandshake;
+    bool proxyHandshakePending{false};
     using Clock = std::chrono::steady_clock;
     detail::UploadBudget budget;
     Clock::time_point deadline{};
@@ -93,10 +97,29 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
         loop->queueInLoop([self = shared_from_this()] { self->postCurrent(); });
     }
 
-    void onBytes(trantor::MsgBuffer* msg) {
-        const auto bytes = msg ? std::string_view(msg->peek(), msg->readableBytes()) : std::string_view{};
-        auto result = reader.feed(bytes, !msg);
-        if (msg) msg->retrieveAll();
+    void sendPostRequest(const trantor::TcpConnectionPtr& conn, std::size_t generation) {
+        if (Clock::now() >= frameDeadline) {
+            fail("Highway upload timed out");
+            return;
+        }
+        std::string path = endpoint.path.empty() ? "/" : endpoint.path;
+        std::ostringstream req;
+        req << "POST " << path << " HTTP/1.1\r\n";
+        req << "Host: " << endpoint.host << "\r\n";
+        req << "User-Agent: Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2)\r\n";
+        req << "Accept-Encoding: identity\r\n";
+        req << "Content-Length: " << frames[generation].size() << "\r\n";
+        req << "Connection: close\r\n\r\n";
+        conn->send(req.str());
+        // A write error can synchronously close the connection.
+        if (active(generation) && conn->connected()) {
+            const auto& frame = frames[generation];
+            if (!frame.empty()) conn->send(frame.data(), frame.size());
+        }
+    }
+
+    void feedResponseBytes(std::string_view bytes, bool eof) {
+        auto result = reader.feed(bytes, eof);
         if (Clock::now() >= frameDeadline) {
             fail("Highway upload timed out");
         } else if (!result) {
@@ -111,6 +134,41 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
         }
     }
 
+    void onBytes(const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* msg, std::size_t generation) {
+        const auto bytes = msg ? std::string_view(msg->peek(), msg->readableBytes()) : std::string_view{};
+        std::string owned;
+        if (msg) {
+            owned.assign(bytes);
+            msg->retrieveAll();
+        }
+        if (proxyHandshakePending) {
+            auto result = proxyHandshake.feed(owned, !msg);
+            if (Clock::now() >= frameDeadline) {
+                fail("Highway upload timed out");
+                return;
+            }
+            if (!result) {
+                fail("Highway: " + result.error());
+                return;
+            }
+            if (!*result) {
+                return;
+            }
+            proxyHandshakePending = false;
+            if (!conn || !conn->connected()) {
+                fail("Highway proxy closed tunnel before upload");
+                return;
+            }
+            sendPostRequest(conn, generation);
+            if (!active(generation) || (**result).empty()) {
+                return;
+            }
+            feedResponseBytes(**result, false);
+            return;
+        }
+        feedResponseBytes(owned, !msg);
+    }
+
     void connectResolved(const trantor::InetAddress& address) {
         auto self = shared_from_this();
         client = std::make_shared<trantor::TcpClient>(loop, address, "HighwayUpload");
@@ -122,39 +180,34 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
                 return;
             }
             if (!conn || !conn->connected()) {
-                self->onBytes(nullptr);
+                self->onBytes(conn, nullptr, generation);
                 return;
             }
-            if (Clock::now() >= self->frameDeadline) {
-                self->fail("Highway upload timed out");
+            if (self->proxy.enabled()) {
+                const std::uint16_t targetPort = self->endpoint.port == 0 ? 80 : self->endpoint.port;
+                auto req = net::detail::buildConnectRequest(self->endpoint.host, targetPort);
+                if (!req) {
+                    self->fail("Highway: " + req.error());
+                    return;
+                }
+                self->proxyHandshakePending = true;
+                self->proxyHandshake = {};
+                conn->send(*req);
                 return;
             }
-            std::string path = self->endpoint.path.empty() ? "/" : self->endpoint.path;
-            std::ostringstream req;
-            req << "POST " << path << " HTTP/1.1\r\n";
-            req << "Host: " << self->endpoint.host << "\r\n";
-            req << "User-Agent: Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2)\r\n";
-            req << "Accept-Encoding: identity\r\n";
-            req << "Content-Length: " << self->frames[generation].size() << "\r\n";
-            req << "Connection: close\r\n\r\n";
-            conn->send(req.str());
-            // A write error can synchronously close the connection.
-            if (self->active(generation) && conn->connected()) {
-                const auto& frame = self->frames[generation];
-                if (!frame.empty()) conn->send(frame.data(), frame.size());
-            }
+            self->sendPostRequest(conn, generation);
         });
         client->setConnectionErrorCallback([self, generation = index]() {
             if (self->active(generation)) {
                 self->fail("Highway TCP connection failed");
             }
         });
-        client->setMessageCallback([self, generation = index](const trantor::TcpConnectionPtr&, trantor::MsgBuffer* msg) {
+        client->setMessageCallback([self, generation = index](const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* msg) {
             if (!self->active(generation)) {
                 msg->retrieveAll();
                 return;
             }
-            self->onBytes(msg);
+            self->onBytes(conn, msg, generation);
         });
         client->connect();
     }
@@ -182,9 +235,12 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
             if (auto job = weak.lock(); job && job->active(generation)) job->fail("Highway upload timed out");
         });
         reader = net::detail::HttpResponseReader{maxResponse};
-        const std::uint16_t port = endpoint.port == 0 ? 80 : endpoint.port;
-        const bool ipv6 = endpoint.host.find(':') != std::string::npos;
-        const trantor::InetAddress numeric(endpoint.host, port, ipv6);
+        proxyHandshake = {};
+        proxyHandshakePending = false;
+        const std::string& dialHost = proxy.enabled() ? proxy.host : endpoint.host;
+        const std::uint16_t dialPort = proxy.enabled() ? proxy.port : (endpoint.port == 0 ? 80 : endpoint.port);
+        const bool ipv6 = dialHost.find(':') != std::string::npos;
+        const trantor::InetAddress numeric(dialHost, dialPort, ipv6);
         if (!numeric.isUnspecified()) {
             connectResolved(numeric);
             return;
@@ -196,9 +252,9 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
         }
         auto self = shared_from_this();
         resolver->resolve(
-            endpoint.host,
+            dialHost,
             trantor::Resolver::ResolverResultsCallback(
-                [self, port, generation = index](const std::vector<trantor::InetAddress>& addresses) {
+                [self, dialPort, generation = index](const std::vector<trantor::InetAddress>& addresses) {
                 if (!self->active(generation)) {
                     return;
                 }
@@ -215,7 +271,7 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
                     self->fail("Highway DNS resolution failed");
                     return;
                 }
-                self->connectResolved(trantor::InetAddress(selected->toIp(), port, selected->isIpV6()));
+                self->connectResolved(trantor::InetAddress(selected->toIp(), dialPort, selected->isIpV6()));
             }));
     }
 };
@@ -227,7 +283,8 @@ void detail::uploadWithBudget(
     const net::ParsedEndpointUrl& endpoint,
     std::vector<std::vector<std::uint8_t>> frames,
     std::function<void(std::expected<void, std::string>)> callback,
-    UploadBudget budget) {
+    UploadBudget budget,
+    net::HttpProxy proxy) {
     if (loop == nullptr) {
         if (callback) {
             callback(std::unexpected(std::string("Highway upload requires an EventLoop")));
@@ -239,6 +296,7 @@ void detail::uploadWithBudget(
     job->deadline = UploadJob::Clock::now() + budget.total;
     job->loop = loop;
     job->endpoint = endpoint;
+    job->proxy = std::move(proxy);
     job->frames = std::move(frames);
     job->callback = std::move(callback);
     loop->runInLoop([job] { job->postCurrent(); });

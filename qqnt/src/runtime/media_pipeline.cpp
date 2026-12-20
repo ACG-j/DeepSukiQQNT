@@ -93,7 +93,7 @@ void prepareOutboundSegments(
                         next();
                     });
                 }
-            });
+            }, session->httpProxy());
             return;
         }
         if (seg.kind == protocol::SegmentKind::Forward && seg.preparedElems.empty()) {

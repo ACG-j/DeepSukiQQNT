@@ -4,6 +4,7 @@ module;
 module deepsuki.qqnt.onebot11.action_group_web;
 import std;
 import deepsuki.qqnt.net.async_http;
+import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.onebot11.action_params;
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.qzone;
@@ -252,7 +253,8 @@ void getGroupNotice(
     ActionCompletion finish) {
     const std::uint64_t groupId = getJsonU64(params, "group_id");
     if (groupId == 0) { finish(errResp(10002, "Missing 'group_id'")); return; }
-    withQunCredentials(client, finish, [groupId](auto* loop, std::string cookie, std::int32_t bkn, ActionCompletion done) {
+    const auto proxy = client.session() ? client.session()->httpProxy() : net::HttpProxy{};
+    withQunCredentials(client, finish, [groupId, proxy](auto* loop, std::string cookie, std::int32_t bkn, ActionCompletion done) {
         const std::string url =
             "https://web.qun.qq.com/cgi-bin/announce/get_t_list?bkn=" + std::to_string(bkn) +
             "&qid=" + std::to_string(groupId) + "&ft=23&s=-1&n=20";
@@ -270,7 +272,7 @@ void getGroupNotice(
                 auto notices = parseGroupNoticeJson(root);
                 if (!notices.has_value()) { done(errResp(10003, notices.error())); return; }
                 done(okResp(std::move(*notices)));
-            });
+            }, proxy);
     });
 }
 
@@ -289,8 +291,9 @@ void sendGroupNotice(
     const int confirmRequired = getJsonI64(params, "confirm_required", 1) != 0 ? 1 : 0;
     const int showEditCard = getJsonI64(params, "is_show_edit_card", 1) != 0 ? 1 : 0;
     const int tipWindow = getJsonI64(params, "tip_window_type", 0) != 0 ? 1 : 0;
+    const auto proxy = client.session() ? client.session()->httpProxy() : net::HttpProxy{};
     withQunCredentials(client, finish,
-        [groupId, content, pinned, type, confirmRequired, showEditCard, tipWindow](
+        [groupId, content, pinned, type, confirmRequired, showEditCard, tipWindow, proxy](
             auto* loop, std::string cookie, std::int32_t bkn, ActionCompletion done) {
             const nlohmann::json settings = {
                 {"is_show_edit_card", showEditCard},
@@ -326,7 +329,7 @@ void sendGroupNotice(
                         return;
                     }
                     done(okResp(nullptr));
-                });
+                }, proxy);
         });
 }
 
@@ -342,8 +345,9 @@ void getGroupHonorInfo(
         return;
     }
     const int queryType = honorTypeCode(type).value_or(1);
+    const auto proxy = client.session() ? client.session()->httpProxy() : net::HttpProxy{};
     withQunCredentials(client, finish,
-        [groupId, type = std::move(type), queryType](auto* loop, std::string cookie, std::int32_t, ActionCompletion done) {
+        [groupId, type = std::move(type), queryType, proxy](auto* loop, std::string cookie, std::int32_t, ActionCompletion done) {
             const std::string url =
                 "https://qun.qq.com/interactive/honorlist?gc=" + std::to_string(groupId) +
                 "&type=" + std::to_string(queryType);
@@ -360,7 +364,7 @@ void getGroupHonorInfo(
                     auto parsed = parseGroupHonorHtml(groupId, type, response->body);
                     if (!parsed.has_value()) { done(errResp(10003, parsed.error())); return; }
                     done(okResp(std::move(*parsed)));
-                });
+                }, proxy);
         });
 }
 

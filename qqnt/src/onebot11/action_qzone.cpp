@@ -27,7 +27,7 @@ void listQzoneContent(
         finish(errResp(10002, "Missing album_id")); return;
     }
     client.fetchCookies({"qzone.qq.com", "user.qzone.qq.com", "h5.qzone.qq.com"},
-        [finish = std::move(finish), action, hostUin, params, selfUin = client.session()->uin(), loop = client.session()->eventLoop()](auto cookies) {
+        [finish = std::move(finish), action, hostUin, params, selfUin = client.session()->uin(), loop = client.session()->eventLoop(), proxy = client.session()->httpProxy()](auto cookies) {
             if (!cookies.has_value()) { finish(errResp(10003, cookies.error())); return; }
             const auto key = cookies->find("qzone.qq.com");
             const std::string pskey = key == cookies->end() ? std::string{} : key->second;
@@ -62,7 +62,7 @@ void listQzoneContent(
                     finish(errResp(10003, "QZone rejected the request (code " + std::to_string(result["code"].get<int>()) + ")")); return;
                 }
                 finish(okResp({{"status", page->status}, {"body", page->body}}));
-            });
+            }, proxy);
         });
 }
 
@@ -148,7 +148,7 @@ void mutateQzoneContent(
             endpoint += "cgi_del_photo"; form["topicId"] = album; form["lloc"] = photo;
         }
     }
-    client.fetchCookies({"qzone.qq.com"}, [finish = std::move(finish), self, endpoint, action, content, visibility, zoneImages = std::move(zoneImages), form = std::move(form), loop = client.session()->eventLoop()](auto cookies) mutable {
+    client.fetchCookies({"qzone.qq.com"}, [finish = std::move(finish), self, endpoint, action, content, visibility, zoneImages = std::move(zoneImages), form = std::move(form), loop = client.session()->eventLoop(), proxy = client.session()->httpProxy()](auto cookies) mutable {
         if (!cookies) { finish(errResp(10003, cookies.error())); return; }
         const auto it = cookies->find("qzone.qq.com");
         if (it == cookies->end() || it->second.empty()) { finish(errResp(10003, "qzone p_skey cookie was not returned")); return; }
@@ -180,9 +180,9 @@ void mutateQzoneContent(
         };
         if (action == "qzone_publish") {
             protocol::qzonePublish(loop, self, it->second, content.empty() ? " " : content,
-                                   std::move(zoneImages), visibility, std::move(complete));
+                                   std::move(zoneImages), visibility, std::move(complete), {}, proxy);
         } else {
-            protocol::qzoneHttpPost(loop, url, self, it->second, std::move(form), std::move(complete));
+            protocol::qzoneHttpPost(loop, url, self, it->second, std::move(form), std::move(complete), proxy);
         }
     });
 }

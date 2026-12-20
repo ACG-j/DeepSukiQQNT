@@ -103,7 +103,8 @@ void SessionRequests::uploadHighway(HighwayUploadRequest request,
         loop,
         *endpoint,
         std::move(frames),
-        std::move(callback));
+        std::move(callback),
+        net::HttpProxy{config.transport.msf.proxyHost, config.transport.msf.proxyPort});
 }
 
 } // namespace deepsuki::qqnt::session::detail

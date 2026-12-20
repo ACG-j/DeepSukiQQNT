@@ -19,6 +19,7 @@ void asyncHttp(
     std::unordered_map<std::string, std::string> headers,
     std::string body,
     std::size_t maxBodyBytes,
-    std::function<void(std::expected<AsyncHttpResponse, std::string>)> callback);
+    std::function<void(std::expected<AsyncHttpResponse, std::string>)> callback,
+    HttpProxy proxy = {});
 
 } // namespace deepsuki::qqnt::net

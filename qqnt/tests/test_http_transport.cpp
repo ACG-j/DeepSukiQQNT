@@ -19,6 +19,7 @@
 import deepsuki.qqnt.highway.upload_budget;
 import deepsuki.qqnt.net.async_http;
 import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_proxy;
 import deepsuki.qqnt.net.http_response_reader;
 
 using namespace deepsuki::qqnt;
@@ -159,4 +160,128 @@ TEST_CASE("Highway bounds quiet uploads and advances after each acknowledgement"
         CHECK(received->load() == 1);
     }
     CHECK(count->load() == 1);
+}
+
+TEST_CASE("HTTP proxy CONNECT helper validates requests and responses", "[http-transport]") {
+    const auto req = net::detail::buildConnectRequest("multimedia.nt.qq.com.cn", 80);
+    REQUIRE(req.has_value());
+    CHECK(*req == "CONNECT multimedia.nt.qq.com.cn:80 HTTP/1.1\r\nHost: multimedia.nt.qq.com.cn:80\r\n\r\n");
+
+    const auto ipv6Req = net::detail::buildConnectRequest("::1", 443);
+    REQUIRE(ipv6Req.has_value());
+    CHECK(*ipv6Req == "CONNECT [::1]:443 HTTP/1.1\r\nHost: [::1]:443\r\n\r\n");
+
+    CHECK_FALSE(net::detail::buildConnectRequest("", 80).has_value());
+    CHECK_FALSE(net::detail::buildConnectRequest("example.com", 0).has_value());
+    CHECK_FALSE(net::detail::buildConnectRequest("bad host\r\nX: 1", 80).has_value());
+
+    const std::string reply = "HTTP/1.0 200 Connection established\r\nProxy-Agent: test\r\n\r\nabc";
+    for (std::size_t split = 0; split < reply.size(); ++split) {
+        net::detail::HttpProxyHandshake handshake;
+        auto first = handshake.feed(std::string_view(reply).substr(0, split));
+        REQUIRE(first.has_value());
+        if (first->has_value()) {
+            CHECK(split >= reply.find("\r\n\r\n") + 4);
+            continue;
+        }
+        auto second = handshake.feed(std::string_view(reply).substr(split));
+        REQUIRE(second.has_value());
+        REQUIRE(second->has_value());
+        CHECK(**second == "abc");
+    }
+
+    net::detail::HttpProxyHandshake rejected;
+    const auto err = rejected.feed("HTTP/1.1 403 Forbidden\r\n\r\n");
+    REQUIRE_FALSE(err.has_value());
+    CHECK(err.error().find("403") != std::string::npos);
+
+    net::detail::HttpProxyHandshake oversized;
+    CHECK_FALSE(oversized.feed(std::string(net::detail::HttpProxyHandshake::kMaxHeaderBytes + 1, 'x')).has_value());
+}
+
+TEST_CASE("asyncHttp and Highway tunnel through HTTP CONNECT proxy", "[http-transport]") {
+    bool reject = false;
+    SECTION("proxy allows tunnel") {}
+    SECTION("proxy rejects CONNECT") { reject = true; }
+
+    trantor::EventLoopThread thread;
+    thread.run();
+    auto connects = std::make_shared<std::atomic<int>>(0);
+    auto lastTarget = std::make_shared<std::string>();
+    auto targetHits = std::make_shared<std::atomic<int>>(0);
+
+    trantor::TcpServer proxy(thread.getLoop(), trantor::InetAddress("127.0.0.1", 0), "ProxyTest", true, false);
+    proxy.setRecvMessageCallback([connects, lastTarget, targetHits, reject](
+                                     const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* buffer) {
+        const std::string_view chunk(buffer->peek(), buffer->readableBytes());
+        if (!conn->hasContext()) {
+            const auto end = chunk.find("\r\n\r\n");
+            if (end == std::string_view::npos) return;
+            const auto lineEnd = chunk.find("\r\n");
+            const std::string firstLine(chunk.substr(0, lineEnd));
+            buffer->retrieve(end + 4);
+            ++*connects;
+            *lastTarget = firstLine;
+            if (reject) {
+                conn->send(std::string("HTTP/1.1 403 Forbidden\r\n\r\n"));
+                conn->shutdown();
+                return;
+            }
+            conn->setContext(std::make_shared<std::string>());
+            conn->send(std::string("HTTP/1.1 200 Connection established\r\n\r\n"));
+            if (buffer->readableBytes() == 0) return;
+        }
+        auto& req = *conn->getContext<std::string>();
+        req.append(buffer->peek(), buffer->readableBytes());
+        buffer->retrieveAll();
+        const auto end = req.find("\r\n\r\n");
+        if (end == std::string::npos) return;
+        if (req.starts_with("GET ")) {
+            ++*targetHits;
+            req.clear();
+            conn->send(std::string("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"));
+            conn->shutdown();
+        } else if (req.size() - (end + 4) >= 1) {
+            ++*targetHits;
+            req.clear();
+            const std::string ack = "(" + std::string(8, '\0') + ")";
+            conn->send("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n" + ack);
+            conn->shutdown();
+        }
+    });
+    proxy.start();
+    const net::HttpProxy proxyCfg{"127.0.0.1", proxy.address().toPort()};
+
+    auto httpPromise = std::make_shared<std::promise<std::expected<net::AsyncHttpResponse, std::string>>>();
+    auto httpFuture = httpPromise->get_future();
+    net::asyncHttp(thread.getLoop(), "GET", "http://example.invalid:8088/test", {}, {}, 64,
+        [httpPromise](auto value) { httpPromise->set_value(std::move(value)); }, proxyCfg);
+    REQUIRE(httpFuture.wait_for(5s) == std::future_status::ready);
+    const auto httpRes = httpFuture.get();
+
+    auto hwPromise = std::make_shared<std::promise<std::expected<void, std::string>>>();
+    auto hwFuture = hwPromise->get_future();
+    highway::detail::uploadWithBudget(
+        thread.getLoop(), {"http", "multimedia.invalid", 80, "/cgi-bin/httpconn"}, {{1}, {2}},
+        [hwPromise](auto value) { hwPromise->set_value(std::move(value)); },
+        {2s, 4s}, proxyCfg);
+    REQUIRE(hwFuture.wait_for(5s) == std::future_status::ready);
+    const auto hwRes = hwFuture.get();
+
+    proxy.stop();
+    if (reject) {
+        REQUIRE_FALSE(httpRes.has_value());
+        CHECK(httpRes.error().find("403") != std::string::npos);
+        REQUIRE_FALSE(hwRes.has_value());
+        CHECK(hwRes.error().find("403") != std::string::npos);
+        CHECK(targetHits->load() == 0);
+    } else {
+        REQUIRE(httpRes.has_value());
+        CHECK(httpRes->status == 200);
+        CHECK(httpRes->body == "ok");
+        REQUIRE(hwRes.has_value());
+        CHECK(connects->load() == 3);
+        CHECK(targetHits->load() == 3);
+        CHECK(*lastTarget == "CONNECT multimedia.invalid:80 HTTP/1.1");
+    }
 }

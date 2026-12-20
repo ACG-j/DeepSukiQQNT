@@ -196,11 +196,11 @@ void detail::uploadRich(
                     return;
                 }
                 sendUpload(protocol::describeImage(std::move(*coverBytes), "cover.jpg"));
-            });
+            }, session->httpProxy());
             return;
         }
         sendUpload(std::move(thumb));
-    });
+    }, session->httpProxy());
 }
 
 void uploadGroupFileBytes(

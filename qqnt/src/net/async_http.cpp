@@ -8,6 +8,7 @@ module;
 module deepsuki.qqnt.net.async_http;
 import std;
 import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_proxy;
 import deepsuki.qqnt.net.http_response_reader;
 
 namespace deepsuki::qqnt::net {
@@ -17,9 +18,13 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
     trantor::EventLoop* loop{nullptr};
     std::string method;
     ParsedEndpointUrl endpoint;
+    HttpProxy proxy;
     std::unordered_map<std::string, std::string> headers;
     std::string requestBody;
     detail::HttpResponseReader reader;
+    detail::HttpProxyHandshake proxyHandshake;
+    bool proxyHandshakePending{false};
+    bool requestSent{false};
 
     std::function<void(std::expected<AsyncHttpResponse, std::string>)> callback;
     std::shared_ptr<trantor::TcpClient> client;
@@ -47,22 +52,103 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
         }
     }
 
-    void onBytes(trantor::MsgBuffer* msg) {
+    void feedResponseBytes(std::string_view bytes, bool eof) {
+        if (settled) {
+            return;
+        }
+        auto result = reader.feed(bytes, eof);
+        if (!result) finish(std::unexpected(std::move(result.error())));
+        else if (*result) finish(std::move(**result));
+    }
+
+    void sendRequest(const trantor::TcpConnectionPtr& conn) {
+        if (settled || requestSent || !conn || !conn->connected()) {
+            return;
+        }
+        requestSent = true;
+        std::ostringstream req;
+        const std::string path = endpoint.path.empty() ? "/" : endpoint.path;
+        req << method << " " << path << " HTTP/1.1\r\n";
+        const auto host = endpoint.host.find(':') == std::string::npos
+            ? endpoint.host : "[" + endpoint.host + "]";
+        req << "Host: " << host << ":" << endpoint.port << "\r\n";
+        req << "Connection: close\r\n";
+        req << "Accept-Encoding: identity\r\n";
+        bool hasLengthHeader = false;
+        for (const auto& [name, value] : headers) {
+            if (toLowerAscii(name) == "content-length") {
+                hasLengthHeader = true;
+            }
+            req << name << ": " << value << "\r\n";
+        }
+        if (!hasLengthHeader) {
+            req << "Content-Length: " << requestBody.size() << "\r\n";
+        }
+        req << "\r\n";
+        conn->send(req.str());
+        if (!settled && conn->connected() && !requestBody.empty()) {
+            conn->send(requestBody);
+        }
+    }
+
+    void onBytes(const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* msg) {
         if (settled) {
             if (msg) msg->retrieveAll();
             return;
         }
-        const auto bytes = msg ? std::string_view(msg->peek(), msg->readableBytes()) : std::string_view{};
-        auto result = reader.feed(bytes, !msg);
-        if (msg) msg->retrieveAll();
-        if (!result) finish(std::unexpected(std::move(result.error())));
-        else if (*result) finish(std::move(**result));
+        std::string owned;
+        if (msg) {
+            owned.assign(msg->peek(), msg->readableBytes());
+            msg->retrieveAll();
+        }
+        if (proxyHandshakePending) {
+            auto result = proxyHandshake.feed(owned, !msg);
+            if (!result) {
+                finish(std::unexpected("HTTP: " + result.error()));
+                return;
+            }
+            if (!*result) {
+                return;
+            }
+            proxyHandshakePending = false;
+            if (!conn || !conn->connected()) {
+                finish(std::unexpected(std::string("HTTP proxy closed tunnel before request")));
+                return;
+            }
+            if (endpoint.scheme == "https") {
+                if (!(**result).empty()) {
+                    finish(std::unexpected(std::string("HTTP proxy sent unexpected bytes before TLS handshake")));
+                    return;
+                }
+                auto self = shared_from_this();
+                conn->startEncryption(
+                    trantor::TLSPolicy::defaultClientPolicy(endpoint.host),
+                    false,
+                    [self](const trantor::TcpConnectionPtr& upgraded) {
+                        if (self->settled) {
+                            return;
+                        }
+                        if (!upgraded || !upgraded->connected()) {
+                            self->finish(std::unexpected(std::string("HTTP TLS handshake over proxy failed")));
+                            return;
+                        }
+                        self->sendRequest(upgraded);
+                    });
+                return;
+            }
+            sendRequest(conn);
+            if (!settled && !(**result).empty()) {
+                feedResponseBytes(**result, false);
+            }
+            return;
+        }
+        feedResponseBytes(owned, !msg);
     }
 
     void connectTo(const trantor::InetAddress& address) {
         auto self = shared_from_this();
         client = std::make_shared<trantor::TcpClient>(loop, address, "AsyncHttp");
-        if (endpoint.scheme == "https") {
+        if (endpoint.scheme == "https" && !proxy.enabled()) {
             client->enableSSL(trantor::TLSPolicy::defaultClientPolicy(endpoint.host));
         }
         client->setConnectionCallback([self](const trantor::TcpConnectionPtr& conn) {
@@ -70,40 +156,29 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
                 return;
             }
             if (!conn || !conn->connected()) {
-                self->onBytes(nullptr);
+                self->onBytes(conn, nullptr);
                 return;
             }
-            std::ostringstream req;
-            const std::string path = self->endpoint.path.empty() ? "/" : self->endpoint.path;
-            req << self->method << " " << path << " HTTP/1.1\r\n";
-            const auto host = self->endpoint.host.find(':') == std::string::npos
-                ? self->endpoint.host : "[" + self->endpoint.host + "]";
-            req << "Host: " << host << ":" << self->endpoint.port << "\r\n";
-            req << "Connection: close\r\n";
-            req << "Accept-Encoding: identity\r\n";
-            bool hasLengthHeader = false;
-            for (const auto& [name, value] : self->headers) {
-                if (toLowerAscii(name) == "content-length") {
-                    hasLengthHeader = true;
+            if (self->proxy.enabled() && !self->requestSent && !self->proxyHandshakePending) {
+                auto req = detail::buildConnectRequest(self->endpoint.host, self->endpoint.port);
+                if (!req) {
+                    self->finish(std::unexpected("HTTP: " + req.error()));
+                    return;
                 }
-                req << name << ": " << value << "\r\n";
+                self->proxyHandshakePending = true;
+                self->proxyHandshake = {};
+                conn->send(*req);
+                return;
             }
-            if (!hasLengthHeader) {
-                req << "Content-Length: " << self->requestBody.size() << "\r\n";
-            }
-            req << "\r\n";
-            conn->send(req.str());
-            if (!self->settled && conn->connected() && !self->requestBody.empty()) {
-                conn->send(self->requestBody);
-            }
+            self->sendRequest(conn);
         });
         client->setConnectionErrorCallback([self]() {
             if (!self->settled) {
                 self->finish(std::unexpected(std::string("HTTP connection failed")));
             }
         });
-        client->setMessageCallback([self](const trantor::TcpConnectionPtr&, trantor::MsgBuffer* msg) {
-            self->onBytes(msg);
+        client->setMessageCallback([self](const trantor::TcpConnectionPtr& conn, trantor::MsgBuffer* msg) {
+            self->onBytes(conn, msg);
         });
         client->connect();
     }
@@ -111,8 +186,10 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
     void start() {
         const std::uint16_t port = endpoint.port == 0 ? (endpoint.scheme == "https" ? 443 : 80) : endpoint.port;
         endpoint.port = port;
-        const bool ipv6 = endpoint.host.find(':') != std::string::npos;
-        const trantor::InetAddress numeric(endpoint.host, port, ipv6);
+        const std::string& dialHost = proxy.enabled() ? proxy.host : endpoint.host;
+        const std::uint16_t dialPort = proxy.enabled() ? proxy.port : port;
+        const bool ipv6 = dialHost.find(':') != std::string::npos;
+        const trantor::InetAddress numeric(dialHost, dialPort, ipv6);
         if (!numeric.isUnspecified()) {
             connectTo(numeric);
             return;
@@ -124,8 +201,8 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
         }
         auto self = shared_from_this();
         resolver->resolve(
-            endpoint.host,
-            trantor::Resolver::ResolverResultsCallback([self, port](const std::vector<trantor::InetAddress>& addresses) {
+            dialHost,
+            trantor::Resolver::ResolverResultsCallback([self, dialPort](const std::vector<trantor::InetAddress>& addresses) {
                 if (self->settled) {
                     return;
                 }
@@ -147,7 +224,7 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
                     self->finish(std::unexpected(std::string("HTTP DNS resolution failed")));
                     return;
                 }
-                self->connectTo(trantor::InetAddress(selected->toIp(), port, selected->isIpV6()));
+                self->connectTo(trantor::InetAddress(selected->toIp(), dialPort, selected->isIpV6()));
             }));
     }
 };
@@ -161,7 +238,8 @@ void asyncHttp(
     std::unordered_map<std::string, std::string> headers,
     std::string body,
     std::size_t maxBodyBytes,
-    std::function<void(std::expected<AsyncHttpResponse, std::string>)> callback) {
+    std::function<void(std::expected<AsyncHttpResponse, std::string>)> callback,
+    HttpProxy proxy) {
     if (loop == nullptr) {
         if (callback) {
             callback(std::unexpected(std::string("HTTP request requires an EventLoop")));
@@ -179,6 +257,7 @@ void asyncHttp(
     job->loop = loop;
     job->method = std::move(method);
     job->endpoint = std::move(*endpoint);
+    job->proxy = std::move(proxy);
     job->headers = std::move(headers);
     job->requestBody = std::move(body);
     job->callback = std::move(callback);

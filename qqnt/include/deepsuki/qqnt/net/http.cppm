@@ -22,6 +22,13 @@ struct ParsedEndpointUrl {
     std::string path{"/"};
 };
 
+struct HttpProxy {
+    std::string host;
+    uint16_t port{0};
+
+    [[nodiscard]] bool enabled() const noexcept { return !host.empty() && port != 0; }
+};
+
 [[nodiscard]] std::string toLowerAscii(std::string_view sv);
 [[nodiscard]] std::string trimAscii(std::string_view sv);
 [[nodiscard]] std::string urlDecode(std::string_view in);

@@ -65,7 +65,7 @@ void uploadFile(
                                           }
                                           finish(okResp({{"file_id", *id}}));
                                       });
-                              });
+                              }, client.session()->httpProxy());
             return;
         }
     }
@@ -348,7 +348,7 @@ void downloadFile(
             auto saved = saveDownloadedBytes(bytes, std::move(name));
             if (!saved.has_value()) { finish(errResp(10003, saved.error())); return; }
             finish(okResp({{"file", std::move(*saved)}}));
-        });
+        }, client.session()->httpProxy());
 }
 
 void mutateGroupFiles(

@@ -9,6 +9,7 @@ module;
 #include <vector>
 
 export module deepsuki.qqnt.protocol.qzone;
+import deepsuki.qqnt.net.http;
 
 export namespace deepsuki::qqnt::protocol {
 
@@ -42,6 +43,10 @@ struct QzoneHttpResult {
 void qzoneHttpPost(trantor::EventLoop* loop, std::string url, std::uint64_t uin,
     std::string pskey, std::map<std::string, std::string> fields,
     std::function<void(std::expected<QzoneHttpResult, std::string>)> callback);
+void qzoneHttpPost(trantor::EventLoop* loop, std::string url, std::uint64_t uin,
+    std::string pskey, std::map<std::string, std::string> fields,
+    std::function<void(std::expected<QzoneHttpResult, std::string>)> callback,
+    net::HttpProxy proxy);
 
 struct QzoneUploadedImage {
     std::string richval;
@@ -57,7 +62,8 @@ using QzonePostTransport = std::function<void(trantor::EventLoop*, std::string, 
 void qzonePublish(trantor::EventLoop* loop, std::uint64_t uin, std::string pskey,
     std::string content, std::vector<std::string> base64Images, std::string visibility,
     std::function<void(std::expected<QzoneHttpResult, std::string>)> callback,
-    QzonePostTransport transport = {});
+    QzonePostTransport transport = {},
+    net::HttpProxy proxy = {});
 
 // The group feed request schema is not yet verified.
 inline constexpr std::string_view kQunFeedsSchemaGap =
@@ -67,6 +73,7 @@ void qzoneHttpGet(
     trantor::EventLoop* loop,
     std::string url,
     std::map<std::string, std::string> cookies,
-    std::function<void(std::expected<QzoneHttpResult, std::string>)> callback);
+    std::function<void(std::expected<QzoneHttpResult, std::string>)> callback,
+    net::HttpProxy proxy = {});
 
 } // namespace deepsuki::qqnt::protocol

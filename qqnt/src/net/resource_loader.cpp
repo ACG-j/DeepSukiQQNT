@@ -163,7 +163,8 @@ ResourceResult decodeResourceBase64(std::string_view input) {
 }
 
 void loadResource(trantor::EventLoop* loop, const std::string& ref,
-                  std::function<void(ResourceResult)> callback) {
+                  std::function<void(ResourceResult)> callback,
+                  HttpProxy proxy) {
     if (ref.rfind("base64://", 0) == 0) {
         auto decoded = decodeResourceBase64(std::string_view(ref).substr(9));
         if (decoded && decoded->empty()) callback(std::unexpected(std::string("base64 resource is empty")));
@@ -176,7 +177,7 @@ void loadResource(trantor::EventLoop* loop, const std::string& ref,
             else if (response->status < 200 || response->status >= 300)
                 callback(std::unexpected("resource HTTP status " + std::to_string(response->status)));
             else callback(std::vector<std::uint8_t>(response->body.begin(), response->body.end()));
-        });
+        }, std::move(proxy));
         return;
     }
     if (!loop) { callback(std::unexpected(std::string("event loop is unavailable"))); return; }
