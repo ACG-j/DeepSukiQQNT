@@ -152,7 +152,7 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
         app["logs"].clear()
         app["logs"].append({"time": 100, "time_ms": 100500, "level": "info", "source": "qsign", "message": "new"})
         mock_entries = {"items": [{"time": 100, "level": "info", "source": "qqnt", "message": "old"}]}
-        with mock.patch.object(module, "management_action", new_callable=mock.AsyncMock, return_value=mock_entries):
+        with mock.patch.object(module.upstream, "management_action", new_callable=mock.AsyncMock, return_value=mock_entries):
             response = await self.client.get("/api/logs")
             payload = await response.json()
         self.assertTrue(payload["qqnt_available"])
@@ -246,7 +246,7 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
 
         try:
             lock.execute("BEGIN IMMEDIATE")
-            with mock.patch.object(module, "persist_event", watched):
+            with mock.patch.object(module.upstream, "persist_event", watched):
                 await self.event_ws.send_json(self.message_fixture(2, 101))
                 await asyncio.wait_for(active.wait(), timeout=2)
                 self.assertIsNone(db.execute("SELECT id FROM messages WHERE sequence=101").fetchone())
@@ -512,8 +512,9 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
 
     async def test_remote_qqnt_loopback_signer_is_not_misidentified(self):
         app = self.client.server.app
-        with mock.patch.object(module, "MANAGEMENT_URL", "http://qqnt:6098"), \
-             mock.patch.object(module, "management_action", new_callable=mock.AsyncMock,
+        cfg = module.SimpleNamespace(**{**vars(app["cfg"]), "management_url": "http://qqnt:6098"})
+        with mock.patch.dict(app, {"cfg": cfg}), \
+             mock.patch.object(module.upstream, "management_action", new_callable=mock.AsyncMock,
                                return_value={"sign_url": "http://127.0.0.1:18080/sign"}):
             self.assertEqual(await module.qqnt_sign_health(app), "unknown")
 
@@ -779,12 +780,12 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
                 captured["kwargs"] = kwargs
                 return None
 
-        original = module.MEDIA_PROXY
+        original = module.media.MEDIA_PROXY
         try:
-            module.MEDIA_PROXY = "http://flclash:7890"
+            module.media.MEDIA_PROXY = "http://flclash:7890"
             module.media_request({"http": FakeSession()}, "https://q1.qlogo.cn/g?b=qq&nk=10001&s=100")
         finally:
-            module.MEDIA_PROXY = original
+            module.media.MEDIA_PROXY = original
         self.assertEqual(captured["kwargs"]["allow_redirects"], False)
         self.assertEqual(captured["kwargs"]["timeout"], module.MEDIA_TIMEOUT)
         self.assertEqual(captured["kwargs"]["proxy"], "http://flclash:7890")

@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, Save } from "lucide-react";
-import { api } from "../api/endpoints";
-import { describeError } from "../api/client";
-import { useResource } from "../hooks/useResource";
-import { normalizeConfig } from "../utils/endpoints";
-import { Button, Input } from "./Controls";
-import { useToast } from "./Toast";
-import { SecretField } from "./SecretField";
-import { ErrorState, SkeletonRows } from "./States";
-import { Panel } from "./Ui";
+import { api } from "../../api/endpoints";
+import { describeError } from "../../api/client";
+import { Button, Input } from "../../components/Controls";
+import { SecretField } from "../../components/SecretField";
+import { ErrorState, SkeletonRows } from "../../components/States";
+import { useToast } from "../../components/Toast";
+import { Panel } from "../../components/Ui";
+import { useResource } from "../../hooks/useResource";
+import { normalizeConfig } from "../../utils/endpoints";
 
 export function QSignConnection() {
   const config = useResource((signal) => api.managementConfig(signal), []);

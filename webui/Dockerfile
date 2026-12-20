@@ -13,7 +13,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt && useradd --system --uid 10001 --home /data webui && mkdir /data && chown webui:webui /data
-COPY server.py console_log.py qsign_install.py qsign_download.py ./
+COPY server.py auth.py storage.py segments.py media.py upstream.py conversations.py qzone.py console_log.py qsign_install.py qsign_download.py ./
 COPY src/data/faces.json ./faces.json
 COPY --from=frontend /src/dist ./dist
 USER webui

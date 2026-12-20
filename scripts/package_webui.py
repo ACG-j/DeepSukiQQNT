@@ -9,9 +9,11 @@ RELEASE = ROOT / "release"
 FILES = (
     ".dockerignore", "Dockerfile", "README.md", "compose.yaml",
     "compose.qqnt-network.yaml", "package.json", "package-lock.json",
-    "requirements.txt", "server.py", "qsign_install.py", "qsign_download.py", "tsconfig.json", "vite.config.ts", "index.html",
+    "requirements.txt", "server.py", "auth.py", "storage.py", "segments.py", "media.py",
+    "upstream.py", "conversations.py", "qzone.py", "console_log.py",
+    "qsign_install.py", "qsign_download.py", "tsconfig.json", "vite.config.ts", "index.html",
 )
-DIRECTORIES = ("dist", "src", "static")
+DIRECTORIES = ("dist", "src")
 
 
 def main():
