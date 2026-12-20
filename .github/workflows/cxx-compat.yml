@@ -1,8 +1,20 @@
 name: QQNT C++ compatibility
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'vcpkg.json'
+      - '.github/vcpkg-triplets/arm64-mingw-static-release.cmake'
+      - '.github/actions/windows-vcpkg/**'
+      - 'scripts/setup_windows_arm_gcc.ps1'
+      - 'scripts/prepare_windows_vcpkg_cache.ps1'
+      - 'scripts/mingw_abi.ps1'
+      - '.github/workflows/cxx-compat.yml'
   pull_request:
     paths:
+      - '.github/actions/package-qqnt/**'
+      - '.github/workflows/release.yml'
       - 'CMakeLists.txt'
       - 'mcpp.toml'
       - 'qqnt/**'
@@ -21,17 +33,23 @@ on:
       - '.github/workflows/cxx-compat.yml'
       - '.github/actions/windows-vcpkg/**'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      package:
+        description: Pack and verify the binaries from this build
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: cxx-compat-${{ github.ref }}
-  cancel-in-progress: true
+  group: cxx-compat-${{ inputs.package && 'package' || 'ci' }}-${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.package }}
 
 jobs:
   linux:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !inputs.package
     name: g++ C++26 modules (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     container: debian:sid-slim
@@ -95,7 +113,7 @@ jobs:
           ctest --test-dir build/qqnt-ci --no-tests=error --output-on-failure --timeout 90 -E '^qsign_auth$'
 
   windows:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !inputs.package
     name: MinGW g++ C++26 modules (Windows x64)
     runs-on: windows-latest
     timeout-minutes: 60
@@ -144,7 +162,7 @@ jobs:
     env:
       CC: gcc
       CXX: g++
-      FULL_SUITE: ${{ github.event_name == 'workflow_dispatch' }}
+      FULL_SUITE: ${{ github.event_name == 'workflow_dispatch' && !inputs.package }}
       VCPKG_TRIPLET: arm64-mingw-static-release
     steps:
       - uses: actions/checkout@v4
@@ -176,3 +194,8 @@ jobs:
           $suite = @()
           if ($env:FULL_SUITE -ne 'true') { $suite += '--integration-only' }
           python scripts/run_windows_arm64_ctest.py --triplet $env:VCPKG_TRIPLET --vcpkg-root $env:VCPKG_ROOT @suite
+
+      - uses: ./.github/actions/package-qqnt
+        if: inputs.package
+        with:
+          artifact: windows-arm64

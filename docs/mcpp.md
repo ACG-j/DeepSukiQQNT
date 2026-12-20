@@ -1,6 +1,6 @@
 # 使用 mcpp 开发 DeepSukiQQNT
 
-命名模块开发优先使用 mcpp 和 mcppls。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；Docker 和手动候选包优先由 mcpp 编译 QQNT，CMake 保留给第三方库、兼容性检查、Windows ARM64 和标签发布。
+命名模块开发优先使用 mcpp 和 mcppls。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；Linux 双架构及 Windows x64 的 CI、候选包和标签发布使用 mcpp 编译 QQNT，CMake 保留给第三方库、兼容性检查和 Windows ARM64。
 
 ## 构建、运行与测试
 
@@ -13,9 +13,9 @@ python3 scripts/prepare_mcpp.py --trantor  # 校验源包，安装到 build/mcpp
 mcpp build --release --strict -j auto
 ```
 
-已有 Trantor 时去掉 `--trantor`。显式前缀优先；项目内默认前缀只供原生 Linux GNU 使用。新增文件、更新依赖或切换分支后，运行 `python3 scripts/prepare_mcpp.py` 即可重新扫描，不编译业务代码，也不运行测试。该脚本不会修改用户级编辑器配置。
+已有 Trantor 和 SKP_Silk_SDK 时去掉 `--trantor`。显式前缀优先；项目内默认前缀只供原生 Linux GNU 使用。新增文件、更新依赖或切换分支后，运行 `python3 scripts/prepare_mcpp.py` 即可重新扫描，不编译业务代码，也不运行测试。该脚本不会修改用户级编辑器配置。
 
-`mcpp.toml` 管理 `nlohmann.json` 和仅供测试的 `compat.catch2`。另行准备 OpenSSL、zlib、c-ares 和 Trantor，使用同一套目标 ABI。不要在 mcpp 前缀中混入其他版本的 Catch2 或 JSON 头，避免遮蔽包内头。CMake 仍用自己的 `find_package`。
+`mcpp.toml` 管理 `nlohmann.json` 和仅供测试的 `compat.catch2`。另行准备 OpenSSL、zlib、c-ares、Trantor 和 SKP_Silk_SDK，使用同一套目标 ABI。不要在 mcpp 前缀中混入其他版本的 Catch2 或 JSON 头，避免遮蔽包内头。CMake 仍用自己的 `find_package`。
 
 `DEEPSUKI_MCPP_PREFIX` 接受一个或多个以分号分隔的安装前缀（每个前缀下使用 `include/`、`lib/` 或 `lib64/`），可复用已安装的开发库：
 
@@ -57,12 +57,15 @@ python3 scripts/test_mcpp_abi.py build/mcpp.jsonl  # 仅原生 Linux GNU
 
 `-j auto` 由 mcpp 按 CPU 和可用内存安排任务。Linux 与 Windows x64 的任务摘要从当次报告列出主构建耗时，扫描和计时数据完整时再列出接口导入链。CI 只复用 mcpp 的依赖、索引和编译缓存，不直接复用整个 `target/`。
 
-PR 写入的缓存只供同一 PR 复用。`main` 上构建配置或依赖脚本改变时，相关工作流会预热默认分支缓存，普通业务合并不重复跑整套 CI。工具链更新或缓存过期后，可在 `main` 手动运行：
+[Release](../.github/workflows/release.yml) 直接调用日常构建工作流，手动候选与标签发布没有单独的后端选项。每个任务只编译一次 QQNT，在同一任务里复制并检查本次构建的程序，解包后运行回环测试。不要直接分发 `target/` 里的程序。
 
-- **Warm Windows dependencies**：只安装 Windows ARM64 / x64 的 vcpkg 依赖。ARM64 兼容性检查和 Windows 发布构建按 triplet、工具链和实际包 ABI 计划复用。即使 Actions 精确命中也要执行 `vcpkg install`；看摘要里的 `Restored N package(s)` 和安装耗时判断效果。
-- **QQNT mcpp**：为 Linux 两种架构和 Windows x64 构建并运行手动检查。Windows x64 的静态 Trantor 只在 UCRT64 软件包指纹、源码 SHA-256 和构建脚本全部匹配时跳过编译。发布不从 PR 读取缓存。
+| 目标 | 开发 CI 和 Release 共用的构建及缓存 |
+| --- | --- |
+| Linux x64、ARM64 | [QQNT mcpp](../.github/workflows/mcpp.yml)：Ubuntu 24.04、原生 GCC、系统 glibc，静态链接 GCC 运行库和核心依赖。mcpp 缓存按架构及工具环境隔离，Trantor 和 SILK 共用原生依赖缓存。只从打包副本移除 RPATH。 |
+| Windows x64 | 同一 mcpp 工作流，使用 MSYS2 UCRT64 的 GCC 和静态库，不走 vcpkg。Trantor 和 SILK 分别缓存，只在软件包指纹、源码摘要及构建脚本一致时复用。 |
+| Windows ARM64 | [QQNT C++ compatibility](../.github/workflows/cxx-compat.yml)：原生 GCC、CMake、Ninja。仅此目标使用 vcpkg，按 triplet、工具链和实际 ABI 计划缓存。看任务摘要的 `Restored N package(s)` 判断实际复用数。 |
 
-手动运行 Release 可以选择 `mcpp` 或 `cmake`。Windows ARM64 和标签发布仍走原生 CMake。两条路径共用 vcpkg、Trantor、包检查与解包回环。Linux 打包指定系统 glibc，静态链接 GCC 运行库，只移除产物副本的构建 RPATH。不能直接分发日常 `target/` 里的程序。
+GitHub 将 PR 缓存限定在该 PR。`main` 上构建输入改变时，日常 CI 写入默认分支缓存，后续 PR 和发布可读取。工具链更新或缓存过期后，可手动在 `main` 运行对应 CI。缓存未命中时从源码构建，不从其他 PR 取可执行文件。没有独立预热工作流。
 
 ## mcpp 原生依赖评估
 

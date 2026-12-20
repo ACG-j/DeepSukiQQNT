@@ -15,7 +15,8 @@ bin/mcpp self config --mirror GLOBAL
 
 # mcpp maps implicit managed GCC to musl on ARM64. Present the native distro
 # GCC (also used for Trantor) as a compiler tree with its host runtime.
-if [ "$(uname -m)" = aarch64 ]; then
+arch=$(uname -m)
+if [ "$arch" = aarch64 ] || [ "${2:-}" = --native ]; then
     # The build.mcpp host sub-build does not inherit the target sysroot flag.
     # Configure both in this isolated CI/image home, never in the user's home.
     # Debian splits the kernel UAPI across two include roots. Expose only
@@ -24,9 +25,9 @@ if [ "$(uname -m)" = aarch64 ]; then
     ln -s /usr/include/linux /usr/include/asm-generic "/usr/include/$(${CXX:-g++} -print-multiarch)/asm" native/uapi/
     cat >> config.toml <<CONFIG
 
-[target.aarch64-linux-gnu]
+[target.${arch}-linux-gnu]
 sysroot = "glibc@system"
-[target.aarch64-linux-gnu.layers]
+[target.${arch}-linux-gnu.layers]
 kernel-abi = { path = "$PWD/native/uapi" }
 CONFIG
     mkdir -p native/bin native/lib64
