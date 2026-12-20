@@ -130,58 +130,21 @@ jobs:
           path: vcpkg-cache
           key: vcpkg-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', '.github/vcpkg-triplets/*.cmake') }}
 
-      - name: Checkout vcpkg
+      - name: Install C/C++ dependencies (Windows)
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/windows-vcpkg
+        with:
+          triplet: ${{ matrix.triplet }}
+
+      - name: Bootstrap vcpkg and install C/C++ dependencies (Linux)
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           git clone --depth 1 --branch 2026.01.16 https://github.com/microsoft/vcpkg.git build/vcpkg
           test "$(git -C build/vcpkg rev-parse HEAD)" = "66c0373dc7fca549e5803087b9487edfe3aca0a1"
-
-      - name: Bootstrap vcpkg (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: .\build\vcpkg\bootstrap-vcpkg.bat -disableMetrics
-
-      - name: Bootstrap vcpkg (Linux)
-        if: runner.os == 'Linux'
-        run: ./build/vcpkg/bootstrap-vcpkg.sh -disableMetrics
-
-      - name: Prepare vcpkg cache
-        shell: bash
-        run: |
+          ./build/vcpkg/bootstrap-vcpkg.sh -disableMetrics
           mkdir -p vcpkg-cache
-          echo "VCPKG_ROOT=${GITHUB_WORKSPACE}/build/vcpkg" >> "$GITHUB_ENV"
-
-      - name: Resolve Windows vcpkg package ABIs
-        if: runner.os == 'Windows'
-        id: windows-vcpkg
-        shell: pwsh
-        run: ./scripts/prepare_windows_vcpkg_cache.ps1 -Triplet '${{ matrix.triplet }}'
-
-      - name: Cache vcpkg (Windows)
-        if: runner.os == 'Windows'
-        uses: actions/cache@v4
-        with:
-          path: vcpkg-cache
-          # An updated ABI plan gets a new immutable key; vcpkg validates fallback archives.
-          key: vcpkg-release-v2-${{ matrix.triplet }}-${{ steps.windows-vcpkg.outputs.toolchain }}-${{ steps.windows-vcpkg.outputs.plan }}
-          restore-keys: |
-            vcpkg-release-v2-${{ matrix.triplet }}-${{ steps.windows-vcpkg.outputs.toolchain }}-
-
-      - name: Install C/C++ dependencies (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $env:Path = $env:DEEPSUKI_VCPKG_PATH
-          $triplet = '${{ matrix.triplet }}'
-          .\build\vcpkg\vcpkg.exe install --triplet $triplet --host-triplet $triplet --x-abi-tools-use-exact-versions
-          if ($LASTEXITCODE -ne 0) {
-            Get-Content 'build/vcpkg/buildtrees/*/*-out.log' -Tail 12 -ErrorAction SilentlyContinue
-            exit 1
-          }
-
-      - name: Install C/C++ dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: ./build/vcpkg/vcpkg install --triplet "${{ matrix.triplet }}"
+          ./build/vcpkg/vcpkg install --triplet "${{ matrix.triplet }}"
 
       - name: Build and package
         shell: bash
