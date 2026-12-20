@@ -55,7 +55,7 @@ def run(report: Path) -> None:
     prefix_dirs.extend(launch_env.get('LD_LIBRARY_PATH', '').split(os.pathsep))
     system_dirs = ['/usr/local/lib', f'/usr/lib/{triple}', '/usr/lib64', '/usr/lib']
     search_dirs = dict.fromkeys(path for path in prefix_dirs + system_dirs if path)
-    libraries = ['-ltrantor', '-lssl', '-lcrypto', '-lcares', '-lz', '-pthread']
+    libraries = ['-ltrantor', '-lSKP_Silk_SDK', '-lssl', '-lcrypto', '-lcares', '-lz', '-pthread']
 
     if os.getenv('DEEPSUKI_MCPP_DISTRIBUTE'):
         libraries.extend(['-static-libstdc++', '-static-libgcc'])

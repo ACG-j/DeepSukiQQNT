@@ -6,6 +6,13 @@ find_package(Trantor CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(ZLIB REQUIRED)
 find_package(c-ares CONFIG REQUIRED)
+find_path(SILK_SDK_INCLUDE_DIR silk/SKP_Silk_SDK_API.h REQUIRED)
+find_library(SILK_SDK_LIBRARY NAMES SKP_Silk_SDK REQUIRED)
+add_library(SKP::SilkSDK STATIC IMPORTED)
+set_target_properties(SKP::SilkSDK PROPERTIES
+    IMPORTED_LOCATION "${SILK_SDK_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${SILK_SDK_INCLUDE_DIR}"
+)
 
 option(DEEPSUKI_QQNT_BUILD_TESTS "Build qqnt tests" ${DEEPSUKI_BUILD_TESTS})
 option(DEEPSUKI_QQNT_BUILD_CATCH2 "Also build the Catch2 suite" ON)
@@ -80,6 +87,8 @@ add_library(deepsuki_qqnt STATIC
     src/protocol/social_ops.cpp
     src/protocol/message_codec.cpp
     src/protocol/rich_media.cpp
+    src/protocol/wav_codec.cpp
+    src/protocol/silk_codec.cpp
     src/protocol/group_fs.cpp
     src/protocol/group_fs_ack.cpp
     src/protocol/long_msg.cpp
@@ -273,6 +282,7 @@ target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
           include/deepsuki/qqnt/protocol/system_services.cppm
           include/deepsuki/qqnt/protocol/social_ops.cppm
           include/deepsuki/qqnt/protocol/rich_media.cppm
+          include/deepsuki/qqnt/protocol/audio_codec.cppm
           include/deepsuki/qqnt/protocol/qzone.cppm
           include/deepsuki/qqnt/protocol/oidb.cppm
           include/deepsuki/qqnt/protocol/contact_services.cppm
@@ -320,6 +330,7 @@ target_link_libraries(deepsuki_qqnt PUBLIC
     nlohmann_json::nlohmann_json
     ZLIB::ZLIB
 )
+target_link_libraries(deepsuki_qqnt PRIVATE SKP::SilkSDK)
 
 if(MINGW)
     # Trantor 1.5.28 exports a Windows 7 baseline; QQNT targets Windows 10.
@@ -495,6 +506,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS AND DEEPSUKI_QQNT_BUILD_CATCH2)
         tests/test_wtlogin_exchange.cpp
         tests/test_long_msg.cpp
         tests/test_media_stack.cpp
+        tests/test_audio_codec.cpp
         tests/test_resource_loader.cpp
         tests/test_highway.cpp
         tests/test_qzone.cpp

@@ -7,6 +7,7 @@ on:
       - 'build.mcpp'
       - 'qqnt/**'
       - 'scripts/build_release.py'
+      - 'scripts/build_silk.py'
       - 'scripts/qqnt_version.py'
       - 'scripts/test_release_version.py'
       - 'scripts/*mcpp*'
@@ -75,7 +76,7 @@ jobs:
           # Restored xlings state can mark a missing package index as fresh.
           if [ -d "$RUNNER_TEMP/mcpp/registry/data/xpkgs" ]; then mcpp index update; fi
           python3 scripts/qqnt_version.py check
-          PYTHONPATH=scripts python3 -c 'from prepare_mcpp import install_trantor; install_trantor()'
+          PYTHONPATH=scripts python3 -c 'from prepare_mcpp import install_trantor, install_silk; install_trantor(); install_silk()'
       - name: Build QQNT once and verify the C ABI and CLI integrations
         run: |
           report="$RUNNER_TEMP/build.jsonl"
@@ -160,6 +161,14 @@ jobs:
             "-DC-ARES_INCLUDE_DIRS=$prefix/include" "-DC-ARES_LIBRARIES=$prefix/lib/libcares.a"
           cmake --build build/trantor-mcpp-windows -j3
           cmake --install build/trantor-mcpp-windows
+          $silk = python -c 'from scripts.build_silk import fetch_silk; print(fetch_silk().as_posix())' |
+            Select-Object -Last 1
+          cmake -S $silk -B build/silk-mcpp-windows -G Ninja `
+            "-DCMAKE_C_COMPILER=$prefix/bin/gcc.exe" `
+            "-DCMAKE_INSTALL_PREFIX=$install" -DCMAKE_INSTALL_LIBDIR=lib `
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/silk-mcpp-windows -j3
+          cmake --install build/silk-mcpp-windows
           "DEEPSUKI_MCPP_PREFIX=$install;$prefix" >> $env:GITHUB_ENV
       - name: Build both CLIs, audit PE imports and run loopback integration
         run: |

@@ -7,10 +7,15 @@ import subprocess
 import sys
 
 from build_release import ROOT, fetch_trantor
+from build_silk import build_silk
 
 
 def run(*args):
     subprocess.run(args, cwd=ROOT, check=True)
+
+
+def install_silk():
+    build_silk(ROOT / 'build/mcpp-silk', ROOT / 'build/mcpp-deps')
 
 
 def install_trantor():
@@ -31,6 +36,7 @@ if __name__ == '__main__':
         if not sys.platform.startswith('linux') or os.getenv('DEEPSUKI_MCPP_PREFIX'):
             parser.error('--trantor requires native Linux with no explicit dependency prefix')
         install_trantor()
+        install_silk()
     # Unlike emit, build also initializes a pristine mcpp home. Configure-only
     # includes dev-dependencies, tests and the CLI entry points in the database.
     run('mcpp', 'build', '--strict', '--configure-only')

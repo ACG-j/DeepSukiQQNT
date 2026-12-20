@@ -1,6 +1,7 @@
 module deepsuki.qqnt.protocol.rich_media;
 import std;
 import deepsuki.qqnt.crypto.hash;
+import deepsuki.qqnt.protocol.audio_codec;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
@@ -27,32 +28,15 @@ bool startsWith(std::span<const std::uint8_t> data, std::string_view text) {
 }
 
 std::uint32_t silkSeconds(std::span<const std::uint8_t> payload) {
-    std::size_t pos = 0;
-    if (!payload.empty() && payload[0] == 0x02) {
-        ++pos;
+    return silkDurationSeconds(payload);
+}
+
+std::string replaceExtension(std::string name, std::string_view newExt) {
+    const auto dot = name.rfind('.');
+    if (dot == std::string::npos) {
+        return name + "." + std::string(newExt);
     }
-    constexpr std::string_view kHeader = "#!SILK_V3";
-    if (!startsWith(payload.subspan(pos), kHeader)) {
-        return 0;
-    }
-    pos += kHeader.size();
-    if (pos < payload.size() && payload[pos] == '\n') {
-        ++pos;
-    }
-    std::uint32_t frames = 0;
-    while (pos + 2 <= payload.size() && frames < 100000) {
-        const std::uint32_t len = (static_cast<std::uint32_t>(payload[pos]) << 8) | payload[pos + 1];
-        pos += 2;
-        if (len == 0 || pos + len > payload.size()) {
-            break;
-        }
-        pos += len;
-        ++frames;
-    }
-    if (frames == 0) {
-        return 1;
-    }
-    return std::max<std::uint32_t>(1, (frames * 20U + 999U) / 1000U);
+    return name.substr(0, dot + 1) + std::string(newExt);
 }
 
 void fillHashes(RichMediaFile& file) {
@@ -176,8 +160,19 @@ std::expected<AudioProbe, std::string> probeAudio(std::span<const std::uint8_t> 
         probe.durationSeconds = 1;
         return probe;
     }
+    if (isWavPayload(bytes)) {
+        auto pcm = parseWavToPcm(bytes);
+        if (!pcm.has_value()) {
+            return std::unexpected(pcm.error());
+        }
+        probe.wav = true;
+        probe.extension = "wav";
+        const std::uint64_t ms = (static_cast<std::uint64_t>(pcm->samples.size()) * 1000ULL) / pcm->sampleRate;
+        probe.durationSeconds = std::max<std::uint32_t>(1, static_cast<std::uint32_t>((ms + 999ULL) / 1000ULL));
+        return probe;
+    }
     return std::unexpected(
-        std::string("record must already be SILK or AMR; external transcoding is required and was not performed"));
+        std::string("record must be SILK, AMR, or RIFF/WAVE; external transcoding is required for other formats"));
 }
 
 RichMediaFile describeImage(std::vector<std::uint8_t> bytes, std::string fileName) {
@@ -213,10 +208,20 @@ std::expected<RichMediaFile, std::string> describeRecord(std::vector<std::uint8_
         return std::unexpected(probed.error());
     }
     RichMediaFile file;
-    file.bytes = std::move(bytes);
+    if (probed->wav) {
+        auto encoded = transcodeWavToSilk(bytes);
+        if (!encoded.has_value()) {
+            return std::unexpected(encoded.error());
+        }
+        file.bytes = std::move(*encoded);
+        file.durationSeconds = silkDurationSeconds(file.bytes);
+        file.fileName = fileName.empty() ? "voice.silk" : replaceExtension(std::move(fileName), "silk");
+    } else {
+        file.bytes = std::move(bytes);
+        file.durationSeconds = probed->durationSeconds;
+        file.fileName = fileName.empty() ? ("voice." + probed->extension) : std::move(fileName);
+    }
     file.typeCode = 3;
-    file.durationSeconds = probed->durationSeconds;
-    file.fileName = fileName.empty() ? ("voice." + probed->extension) : std::move(fileName);
     fillHashes(file);
     return file;
 }
