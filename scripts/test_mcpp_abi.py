@@ -29,8 +29,14 @@ def run(report: Path) -> None:
         raise ValueError('expected a release build report')
     triple = config['triple']
     host = platform.machine().lower()
-    if sys.platform != 'linux' or host not in {'x86_64', 'aarch64'} or triple != f'{host}-linux-gnu':
-        raise ValueError(f'expected native Linux x64 or ARM64, got host {sys.platform}/{host}, target {triple}')
+    if sys.platform == 'linux' and host in {'x86_64', 'aarch64'}:
+        expected_triple = f'{host}-linux-gnu'
+    elif sys.platform == 'win32' and host in {'arm64', 'aarch64'}:
+        expected_triple = 'aarch64-windows-gnu'
+    else:
+        raise ValueError(f'unsupported native ABI consumer host {sys.platform}/{host}, target {triple}')
+    if triple != expected_triple:
+        raise ValueError(f'expected {expected_triple}, got target {triple}')
 
     artifacts = {item['name']: item for item in data['artifacts']}
     static = artifacts['deepsuki_qqnt']
@@ -53,17 +59,29 @@ def run(report: Path) -> None:
     prefixes = os.getenv('DEEPSUKI_MCPP_PREFIX') or str(ROOT / 'build/mcpp-deps')
     prefix_dirs = [str(Path(p) / lib) for p in prefixes.split(';') if p for lib in ('lib', 'lib64')]
     prefix_dirs.extend(launch_env.get('LD_LIBRARY_PATH', '').split(os.pathsep))
-    system_dirs = ['/usr/local/lib', f'/usr/lib/{triple}', '/usr/lib64', '/usr/lib']
+    windows = sys.platform == 'win32'
+    system_dirs = [] if windows else ['/usr/local/lib', f'/usr/lib/{triple}', '/usr/lib64', '/usr/lib']
     search_dirs = dict.fromkeys(path for path in prefix_dirs + system_dirs if path)
-    libraries = ['-ltrantor', '-lSKP_Silk_SDK', '-lssl', '-lcrypto', '-lcares', '-lz', '-pthread']
-
-    if os.getenv('DEEPSUKI_MCPP_DISTRIBUTE'):
-        libraries.extend(['-static-libstdc++', '-static-libgcc'])
+    libraries = ['-ltrantor', '-lSKP_Silk_SDK', '-lssl', '-lcrypto', '-lcares']
+    zlib_name = 'z'
+    for directory in search_dirs:
+        if (Path(directory) / 'libzlib.a').is_file():
+            zlib_name = 'zlib'
+            break
+        if (Path(directory) / 'libzs.a').is_file():
+            zlib_name = 'zs'
+            break
+    libraries.append(f'-l{zlib_name}')
+    if windows:
+        libraries.extend(['-lws2_32', '-liphlpapi', '-lrpcrt4', '-lcrypt32', '-lsecur32', '-lbcrypt', '-ladvapi32'])
+    else:
+        libraries.append('-pthread')
+        libraries.extend(['-static-libstdc++', '-static-libgcc'] if os.getenv('DEEPSUKI_MCPP_DISTRIBUTE') else [])
 
     with tempfile.TemporaryDirectory(prefix='qqnt-mcpp-abi-') as tmp:
         work = Path(tmp)
         obj = work / 'native_consumer.o'
-        exe = work / 'qqnt_c_consumer'
+        exe = work / ('qqnt_c_consumer.exe' if windows else 'qqnt_c_consumer')
         subprocess.run([
             cc['program'], *cc['args'], '-std=c17', '-Wall', '-Wextra', '-pedantic-errors', '-Werror',
             '-I', str(ROOT / 'qqnt/include'), '-c', str(ROOT / 'qqnt/tests/native_consumer.c'), '-o', str(obj),
@@ -71,10 +89,9 @@ def run(report: Path) -> None:
         subprocess.run([
             linker['program'], *linker['args'], str(obj), str(archive),
             *(f'-L{path}' for path in search_dirs),
-            *(f'-Wl,-rpath,{path}' for path in search_dirs),
-            # Like mcpp, use transitive RPATH for the private loader. The
-            # distribution's OpenSSL may itself need system shared libraries.
-            '-Wl,--disable-new-dtags', *libraries, '-o', str(exe),
+            *(() if windows else (f'-Wl,-rpath,{path}' for path in search_dirs)),
+            *([] if windows else ['-Wl,--disable-new-dtags']),
+            *libraries, '-o', str(exe),
         ], cwd=work, check=True)
         subprocess.run([str(exe)], cwd=work, env=os.environ | launch_env, check=True, timeout=15)
     print(f'PASS: pure C17 QQNT consumer against the mcpp static archive ({triple})')

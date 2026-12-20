@@ -30,9 +30,10 @@
 
 ## 开发环境与 mcpp 主构建切换
 
-- [x] 删除独立 Windows 预热工作流。Release 调用日常原生 CI，Linux 双架构和 Windows x64 从 mcpp 报告打包，Windows ARM64 从 CTest 构建目录打包。[合入 SILK 前的候选构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50588702339) 四目标通过，发布步骤跳过。
+- [x] 删除独立 Windows 预热工作流。Release 调用日常原生 CI，四个目标统一从 mcpp 报告打包。[合入 SILK 前的候选构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50588702339) 四目标通过，发布步骤跳过。
 - [ ] 将 #66 的 SILK 依赖接入共用构建流程，验证四个原生目标。
-- [ ] 核对 Release 对 `main` 开发 CI 的 mcpp、Trantor 和 ARM64 vcpkg 缓存恢复；只复用依赖，不复用其他引用的可执行文件。Windows 已有恢复记录，Linux 两架构待主分支写入新键后验证。
+- [ ] Windows ARM64 迁移到 mcpp `aarch64-windows-gnu`：代码和打包已改为 mcpp；旧 CMake/vcpkg 路径已有历史验收，但当前 mcpp bundle、Arm GCC、缓存命中率和完整回环仍待真实 ARM runner 验证。
+- [ ] 核对 Release 对 `main` 开发 CI 的 mcpp、Trantor 和 ARM64 依赖缓存恢复；只复用依赖，不复用其他引用的可执行文件。mcpp 业务 unit cache 已改为按提交滚动保存，待主分支实跑验证。
 - [x] [PR #57](https://github.com/xiaojiang233/DeepSukiQQNT/pull/57) `37b5638` [三平台 mcpp](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487993911) 和 Windows ARM64 原生检查通过。Linux x64、Windows x64 均命中 mcpp 缓存，主构建分别为 2m46s、4m14s；仅 Linux x64 编译 Catch2，206 通过、1 项外部签名跳过。
 
 - [x] 真实 Neovim 工作区：`python3 scripts/prepare_mcpp.py --trantor` 补齐开发依赖。离线模型来源 `mcpp`，264 个自有 C++ 单元与 CMake 一致（53 个模块接口/分区）。`qqnt.cppm` 诊断 0，`std` BMI 构建成功，从 `rich_media_requests.cpp` 定义跳转到 `saturating_u32.cppm:10`。
@@ -209,7 +210,7 @@
 - [x] Linux ARM64 候选包原生验证。两轮各 15 例通过，解压的主程序 SHA-256 两轮一致。复核 ELF AArch64，两个 Linux 目标均只依赖 libc 和加载器，最高所需 GLIBC 符号版本为 2.38。
 - [x] Windows x86-64 主程序候选包原生验证。两轮 GCC 16.2 解包测试各 13 通过、2 项 POSIX 信号测试跳过，PE 架构和依赖检查通过。
 - [ ] Windows x86-64 一键运行包原生验证。两轮均核对归档 CRC、内置 Python、WebUI、启动脚本和主程序与独立包逐字节一致。尚未实际双击启动或复测回滚。
-- [x] Windows ARM64 候选包原生验证。使用实验版原生 GCC 17.0.0 和静态运行时，[跨模块异常和线程探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 及完整原生回归通过。两轮解包测试各 13 通过、2 项 POSIX 信号测试跳过。复核 PE 为 ARM64，无编译器或第三方运行库依赖。
+- [x] Windows ARM64 候选包原生验证（旧 CMake/vcpkg 路径历史记录）。使用实验版原生 GCC 17.0.0 和静态运行时，[跨模块异常和线程探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 及完整原生回归通过。两轮解包测试各 13 通过、2 项 POSIX 信号测试跳过。复核 PE 为 ARM64，无编译器或第三方运行库依赖；该记录不替代当前 mcpp 迁移后的 ARM64 验证。
 - [ ] Docker 构建、启动与回滚验证；确认复用配置不会重置设备标识。
 - [ ] 分别运行 ASan/UBSan 和 TSan，复测断连、并发取消和退出；对照第 0 节构建指标与运行性能，解释回退。
   - Linux x86-64 GCC 16.2.1 下 `-O0` 分别启用 `-fsanitize=address,undefined` 和 `-fsanitize=thread`，`53c8f10` 的完整 CTest 各 212 通过、跳过外部签名 1 项；[两个 CLI 的构建复测](build-baseline.md#统一-c26-模块后的复测) 已完成，新增[协议迁移前后消息回环对照](build-baseline.md#消息协议模块迁移前后的回环对照)，不代表真实网络或全部运行路径。未隔离并发压测的连接超时尚未定位，保留此项。

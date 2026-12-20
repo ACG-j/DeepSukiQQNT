@@ -5,12 +5,11 @@ inputs:
     description: Native platform name
     required: true
   report:
-    description: JSONL from the current mcpp build (except Windows ARM64)
+    description: JSONL from the current mcpp build
     default: ''
 runs:
   using: composite
   steps:
-    # The native ARM64 CMake job already runs this probe before compiling QQNT.
     - name: Verify C++26 module linkage, exceptions and threads
       if: inputs.artifact != 'windows-arm64'
       shell: bash
@@ -66,19 +65,12 @@ runs:
           python -c 'from scripts.build_silk import SILK_COMMIT, SILK_SHA256; print("silk=" + SILK_COMMIT, SILK_SHA256)'
           "$CXX" --version
           "$CXX" -dumpmachine
-          cmake --version
-          if [[ "$ARTIFACT" == windows-arm64 ]]; then
-            echo "backend=cmake"
-            echo "triplet=$VCPKG_TRIPLET"
-            echo "arm-gcc=$ARM_GCC_ARCHIVE"
-            git -C build/vcpkg rev-parse HEAD
-            ./build/vcpkg/vcpkg list
-          else
-            echo "backend=mcpp"
-            mcpp --version
-            cat mcpp.lock
-            cat "$RUNNER_TEMP/qqnt-packages.txt"
-          fi
+          if command -v cmake >/dev/null 2>&1; then cmake --version; fi
+          echo "backend=mcpp"
+          mcpp --version
+          mcpp self env --format json
+          cat mcpp.lock
+          if [[ -f "$RUNNER_TEMP/qqnt-packages.txt" ]]; then cat "$RUNNER_TEMP/qqnt-packages.txt"; fi
           if [[ "$ARTIFACT" == windows-x64 ]]; then
             node --version
             sha256sum webui/package-lock.json

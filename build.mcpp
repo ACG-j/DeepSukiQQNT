@@ -77,7 +77,7 @@ int main() {
     mcpp::link_lib("crypto");
     if (windows) {
         link_windows_archive(library_dirs, {"libcares_static.a", "libcares.a"}, "cares");
-        link_windows_archive(library_dirs, {"libzs.a", "libz.a"}, "z");
+        link_windows_archive(library_dirs, {"libzs.a", "libz.a", "libzlib.a"}, "z");
     } else {
         mcpp::link_lib("cares");
         mcpp::link_lib("z");
