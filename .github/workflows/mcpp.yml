@@ -346,6 +346,9 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           ./scripts/install_mcpp.ps1
+      - name: Verify native ARM64 mcpp
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           if ((mcpp --version) -notmatch 'mcpp') { throw 'mcpp did not start on Windows ARM64' }
           mcpp self env --format json
       - uses: ./.github/actions/windows-vcpkg
