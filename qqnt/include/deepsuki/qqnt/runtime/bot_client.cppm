@@ -243,6 +243,10 @@ public:
         protocol::RecallNudgeRequest request,
         std::function<void(std::expected<void, std::string>)> callback);
 
+    void setSelfLongNick(
+        std::string longNick,
+        std::function<void(std::expected<void, std::string>)> callback);
+
     void fetchRKeys(
         std::function<void(std::expected<std::vector<protocol::RKeyEntry>, std::string>)> callback);
 

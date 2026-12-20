@@ -8,6 +8,7 @@ import deepsuki.qqnt.onebot11.action_account;
 import deepsuki.qqnt.onebot11.action_contacts;
 import deepsuki.qqnt.onebot11.action_files;
 import deepsuki.qqnt.onebot11.action_group;
+import deepsuki.qqnt.onebot11.action_group_web;
 import deepsuki.qqnt.onebot11.action_history;
 import deepsuki.qqnt.onebot11.action_interactions;
 import deepsuki.qqnt.onebot11.action_media;
@@ -97,6 +98,9 @@ void ActionRouter::invokeAction(
     if (action == "get_friend_list") {
         return getFriendList(*impl_->client, params, std::move(finish));
     }
+    if (action == "get_friends_with_category") {
+        return getFriendsWithCategory(*impl_->client, params, std::move(finish));
+    }
     if (action == "get_group_list") {
         return getGroupList(*impl_->client, params, std::move(finish));
     }
@@ -166,6 +170,9 @@ void ActionRouter::invokeAction(
     if (action == "set_online_status") {
         return setOnlineStatus(*impl_->client, params, std::move(finish));
     }
+    if (action == "set_self_longnick") {
+        return setSelfLongNick(*impl_->client, params, std::move(finish));
+    }
     if (action == "upload_group_file" || action == "upload_private_file") {
         return uploadFile(*impl_->client, action, params, std::move(finish));
     }
@@ -185,6 +192,15 @@ void ActionRouter::invokeAction(
     }
     if (action == "get_group_system_msg") {
         return getGroupSystemMsg(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_group_notice" || action == "_get_group_notice") {
+        return getGroupNotice(*impl_->client, params, std::move(finish));
+    }
+    if (action == "send_group_notice" || action == "_send_group_notice") {
+        return sendGroupNotice(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_group_honor_info") {
+        return getGroupHonorInfo(*impl_->client, params, std::move(finish));
     }
     if (action == "delete_friend") {
         return deleteFriend(*impl_->client, params, std::move(finish));
@@ -215,6 +231,9 @@ void ActionRouter::invokeAction(
     }
     if (action == "get_file") {
         return getFile(*impl_->client, params, std::move(finish));
+    }
+    if (action == "download_file") {
+        return downloadFile(*impl_->client, params, std::move(finish));
     }
     if (action == "delete_group_file" || action == "create_group_file_folder" || action == "delete_group_folder") {
         return mutateGroupFiles(*impl_->client, action, params, std::move(finish));

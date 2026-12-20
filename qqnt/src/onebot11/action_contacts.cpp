@@ -63,6 +63,65 @@ void getFriendList(
         });
 }
 
+void getFriendsWithCategory(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const bool noCache = getJsonBool(params, "no_cache", false);
+    client.fetchFriends(
+        noCache,
+        [&client, finish = std::move(finish)](
+            std::expected<std::vector<protocol::BotFriend>, std::string> res) {
+            if (!res.has_value()) {
+                finish(errResp(10003, res.error()));
+                return;
+            }
+            auto categories = client.contacts().friendCategories();
+            std::sort(categories.begin(), categories.end(),
+                      [](const auto& a, const auto& b) {
+                          return a.sortId != b.sortId ? a.sortId < b.sortId : a.id < b.id;
+                      });
+            std::unordered_map<std::int32_t, nlohmann::json> grouped;
+            std::vector<std::int32_t> order;
+            for (const auto& cat : categories) {
+                order.push_back(cat.id);
+                grouped[cat.id] = {
+                    {"categoryId", cat.id},
+                    {"categoryName", cat.name},
+                    {"categoryMbCount", cat.memberCount},
+                    {"onlineCount", 0},
+                    {"buddyList", nlohmann::json::array()},
+                };
+            }
+            for (const auto& f : *res) {
+                auto [it, inserted] = grouped.try_emplace(f.categoryId, nlohmann::json{
+                    {"categoryId", f.categoryId},
+                    {"categoryName", f.categoryId == 0 ? "我的好友" : std::to_string(f.categoryId)},
+                    {"categoryMbCount", 0},
+                    {"onlineCount", 0},
+                    {"buddyList", nlohmann::json::array()},
+                });
+                if (inserted) order.push_back(f.categoryId);
+                it->second["buddyList"].push_back({
+                    {"user_id", f.uin},
+                    {"nickname", f.nickname},
+                    {"remark", f.remark},
+                    {"qid", f.qid},
+                    {"longNick", f.signature},
+                    {"sex", genderToOb11(f.gender)},
+                    {"age", f.age},
+                });
+            }
+            nlohmann::json arr = nlohmann::json::array();
+            for (const auto id : order) {
+                auto& entry = grouped[id];
+                entry["categoryMbCount"] = entry["buddyList"].size();
+                arr.push_back(std::move(entry));
+            }
+            finish(okResp(std::move(arr)));
+        });
+}
+
 void getGroupList(
     runtime::BotClient& client,
     const nlohmann::json& params,

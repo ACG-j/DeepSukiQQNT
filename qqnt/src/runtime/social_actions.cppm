@@ -75,6 +75,10 @@ public:
         bool isPin,
         std::function<void(std::expected<void, std::string>)> callback);
 
+    void setSelfLongNick(
+        std::string longNick,
+        std::function<void(std::expected<void, std::string>)> callback);
+
 private:
     // Contact state and session are shared; pending lookups hold only weak references.
     std::shared_ptr<ContactDirectory> directory_;

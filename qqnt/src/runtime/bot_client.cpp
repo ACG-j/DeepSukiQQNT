@@ -321,6 +321,10 @@ void BotClient::setPinFriend(std::uint64_t userUin, bool isPin, Completion<void>
     impl_->social.setPinFriend(userUin, isPin, std::move(callback));
 }
 
+void BotClient::setSelfLongNick(std::string longNick, Completion<void> callback) {
+    impl_->social.setSelfLongNick(std::move(longNick), std::move(callback));
+}
+
 void BotClient::fetchRKeys(Completion<std::vector<protocol::RKeyEntry>> callback) {
     impl_->media->fetchRKeys(std::move(callback));
 }

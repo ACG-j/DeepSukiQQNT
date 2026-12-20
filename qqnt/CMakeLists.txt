@@ -143,6 +143,7 @@ add_library(deepsuki_qqnt STATIC
     src/onebot11/action_contacts.cpp
     src/onebot11/action_files.cpp
     src/onebot11/action_group.cpp
+    src/onebot11/action_group_web.cpp
     src/onebot11/action_history.cpp
     src/onebot11/action_interactions.cpp
     src/onebot11/action_media.cpp
@@ -216,6 +217,7 @@ target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
           src/onebot11/action_contacts.cppm
           src/onebot11/action_files.cppm
           src/onebot11/action_group.cppm
+          src/onebot11/action_group_web.cppm
           src/onebot11/action_history.cppm
           src/onebot11/action_interactions.cppm
           src/onebot11/action_media.cppm
@@ -482,6 +484,7 @@ if(DEEPSUKI_QQNT_BUILD_TESTS AND DEEPSUKI_QQNT_BUILD_CATCH2)
         tests/test_bot_client_messaging.cpp
         tests/test_cq_codec.cpp
         tests/test_onebot_actions.cpp
+        tests/test_onebot_actions_ext.cpp
         tests/test_onebot_transport.cpp
         tests/test_onebot_reverse_ws.cpp
         tests/test_onebot_management.cpp

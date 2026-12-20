@@ -59,4 +59,16 @@ TEST_CASE("social and rkey oidb commands match the verified service ids") {
     REQUIRE(ocr.has_value());
     CHECK(ocr->command == 0xe07);
     CHECK(ocr->service == 0);
+
+    auto longNick = protocol::decodeOidb(protocol::buildSetSelfLongNickOidb(123456, "hello"));
+    REQUIRE(longNick.has_value());
+    CHECK(longNick->command == 0x112a);
+    CHECK(longNick->service == 2);
+    CHECK(longNick->body.size() > 6);
+
+    auto clearedNick = protocol::decodeOidb(protocol::buildSetSelfLongNickOidb(123456, ""));
+    REQUIRE(clearedNick.has_value());
+    CHECK(clearedNick->command == 0x112a);
+    CHECK(clearedNick->service == 2);
+    CHECK(clearedNick->body.size() < longNick->body.size());
 }

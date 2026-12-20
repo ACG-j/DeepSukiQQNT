@@ -231,4 +231,16 @@ void SocialActions::setPinFriend(
         std::move(callback));
 }
 
+void SocialActions::setSelfLongNick(
+    std::string longNick,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    const std::uint64_t selfUin = directory_->session ? directory_->session->uin() : 0;
+    dispatchTypedSso(
+        directory_->session,
+        "OidbSvcTrpcTcp.0x112a_2",
+        protocol::buildSetSelfLongNickOidb(selfUin, longNick),
+        protocol::parseSetSelfLongNickOidb,
+        std::move(callback));
+}
+
 }  // namespace deepsuki::qqnt::runtime::detail

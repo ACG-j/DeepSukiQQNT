@@ -101,4 +101,23 @@ void setOnlineStatus(
     });
 }
 
+void setSelfLongNick(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const nlohmann::json* field = nullptr;
+    if (params.is_object()) {
+        if (params.contains("longNick")) field = &params.at("longNick");
+        else if (params.contains("long_nick")) field = &params.at("long_nick");
+    }
+    if (!field || !field->is_string()) {
+        finish(errResp(10002, "Missing string parameter 'longNick'"));
+        return;
+    }
+    client.setSelfLongNick(field->get<std::string>(), [finish = std::move(finish)](auto res) {
+        if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+        finish(okResp(nullptr));
+    });
+}
+
 } // namespace deepsuki::qqnt::onebot11
