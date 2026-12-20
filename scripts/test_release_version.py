@@ -12,9 +12,10 @@ import unittest
 from unittest.mock import patch
 
 if __package__:
-    from . import build_release, qqnt_version
+    from . import build_release, build_silk, qqnt_version
 else:
     import build_release
+    import build_silk
     import qqnt_version
 
 
@@ -197,7 +198,7 @@ class ReleaseVersionTests(unittest.TestCase):
         # Exercise direct execution against a disposable repository, not this checkout.
         scripts = self.root / "scripts"
         scripts.mkdir()
-        for module in (qqnt_version, build_release):
+        for module in (qqnt_version, build_release, build_silk):
             shutil.copyfile(module.__file__, scripts / Path(module.__file__).name)
         self.write_versions("0.3.0")
         before = self.snapshot()
