@@ -329,6 +329,8 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           ./scripts/setup_windows_arm_gcc.ps1
+      - name: Verify native Arm GCC
+        run: |
           if ($env:RUNNER_ARCH -ne 'ARM64') { throw 'Expected a native Windows ARM64 runner' }
           if ((g++ -dumpmachine) -ne 'aarch64-w64-mingw32') { throw 'Wrong GCC target' }
           g++ --version
