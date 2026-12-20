@@ -16,7 +16,7 @@ import { LoginPage } from "../pages/LoginPage";
 import { MessagesPage } from "../pages/messages/MessagesPage";
 import { ContactsPage } from "../pages/ContactsPage";
 import { NetworkPage } from "../pages/network/NetworkPage";
-import { QSignPage } from "../pages/QSignPage";
+import { QSignPage } from "../pages/qsign/QSignPage";
 import { QZonePage } from "../pages/qzone/QZonePage";
 import { LogsPage } from "../pages/LogsPage";
 import { SettingsPage } from "../pages/SettingsPage";
