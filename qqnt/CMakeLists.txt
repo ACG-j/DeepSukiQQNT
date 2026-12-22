@@ -90,6 +90,7 @@ add_library(deepsuki_qqnt STATIC
     src/protocol/rich_media.cpp
     src/protocol/wav_codec.cpp
     src/protocol/silk_codec.cpp
+    src/protocol/ftn_url.cpp
     src/protocol/group_fs.cpp
     src/protocol/group_fs_ack.cpp
     src/protocol/long_msg.cpp
