@@ -30,13 +30,14 @@ def run(report: Path) -> None:
     triple = config['triple']
     host = platform.machine().lower()
     if sys.platform == 'linux' and host in {'x86_64', 'aarch64'}:
-        expected_triple = f'{host}-linux-gnu'
+        native_targets = (f'{host}-linux-gnu',)
     elif sys.platform == 'win32' and host in {'arm64', 'aarch64'}:
-        expected_triple = 'aarch64-windows-gnu'
+        # mcpp can report the requested target or the native GCC -dumpmachine name.
+        native_targets = ('aarch64-windows-gnu', 'aarch64-w64-mingw32')
     else:
         raise ValueError(f'unsupported native ABI consumer host {sys.platform}/{host}, target {triple}')
-    if triple != expected_triple:
-        raise ValueError(f'expected {expected_triple}, got target {triple}')
+    if triple not in native_targets:
+        raise ValueError(f"expected {' or '.join(native_targets)}, got target {triple}")
 
     artifacts = {item['name']: item for item in data['artifacts']}
     static = artifacts['deepsuki_qqnt']
@@ -48,7 +49,7 @@ def run(report: Path) -> None:
     # g++ (and its libstdc++) can be older than the one that built the archive.
     contract_path = Path(config['outputDir']) / 'mcpp-contract.json'
     contract = json.loads(contract_path.read_text(encoding='utf-8'))
-    if contract['dialect'] != 'gnu' or contract['target'] != triple:
+    if contract['dialect'] != 'gnu' or contract['target'] not in native_targets:
         raise ValueError(f'wrong GNU toolchain contract for {triple}: {contract_path}')
     cc = contract['compile']['c']
     linker = contract['link']
@@ -73,7 +74,7 @@ def run(report: Path) -> None:
             break
     libraries.append(f'-l{zlib_name}')
     if windows:
-        libraries.extend(['-lws2_32', '-liphlpapi', '-lrpcrt4', '-lcrypt32', '-lsecur32', '-lbcrypt', '-ladvapi32'])
+        libraries.extend(['-static', '-lws2_32', '-liphlpapi', '-lrpcrt4', '-lcrypt32', '-lsecur32', '-lbcrypt', '-ladvapi32'])
     else:
         libraries.append('-pthread')
         libraries.extend(['-static-libstdc++', '-static-libgcc'] if os.getenv('DEEPSUKI_MCPP_DISTRIBUTE') else [])

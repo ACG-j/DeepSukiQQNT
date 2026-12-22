@@ -317,6 +317,7 @@ jobs:
       CXX: g++
       FULL_SUITE: ${{ github.event_name == 'workflow_dispatch' && !inputs.package }}
       VCPKG_TRIPLET: arm64-mingw-static-release
+      MCPP_TARGET: aarch64-windows-gnu
     defaults:
       run:
         shell: pwsh
@@ -380,12 +381,7 @@ jobs:
           if (-not (Test-Path "$deps/lib/libtrantor.a")) { throw 'Missing mcpp Trantor prefix' }
           "MCPP_TOOLCHAIN=path:$gccRoot" >> $env:GITHUB_ENV
           "DEEPSUKI_MCPP_PREFIX=$deps;$vcpkg" >> $env:GITHUB_ENV
-          "MCPP_TARGET=aarch64-windows-gnu" >> $env:GITHUB_ENV
           "MCPP_BUILD_RECORD=$env:RUNNER_TEMP/mcpp-windows-arm64-record.ndjson" >> $env:GITHUB_ENV
-          "ARM_GCC_PREFIX=$gccRoot" >> $env:GITHUB_ENV
-          g++ -dumpmachine
-          mcpp self env --format=json --target="$env:MCPP_TARGET"
-          mcpp toolchain list
       - uses: actions/cache/restore@v4
         id: mcpp-arm-cache
         with:
@@ -415,11 +411,10 @@ jobs:
               assert_windows_binary(Path(artifacts[name]['path']), 'windows-arm64')
           '@ | python - $report
           python scripts/report_mcpp_build.py $report $env:MCPP_BUILD_RECORD >> $env:GITHUB_STEP_SUMMARY
-      - name: Check the C ABI and CLI integrations
-        run: |
-          $report = Join-Path $env:RUNNER_TEMP 'mcpp-windows-arm64-build.jsonl'
-          python scripts/test_mcpp_abi.py $report
-          python scripts/test_mcpp_integration.py $report
+      - name: Compile, link and run the native ARM64 C17 consumer
+        run: python scripts/test_mcpp_abi.py "$env:RUNNER_TEMP/mcpp-windows-arm64-build.jsonl"
+      - name: Run CLI integrations
+        run: python scripts/test_mcpp_integration.py "$env:RUNNER_TEMP/mcpp-windows-arm64-build.jsonl"
       - name: Run the full mcpp test suite
         if: env.FULL_SUITE == 'true'
         run: mcpp test --target="$env:MCPP_TARGET" --profile release --timeout 90 --strict

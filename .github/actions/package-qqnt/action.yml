@@ -68,7 +68,15 @@ runs:
           if command -v cmake >/dev/null 2>&1; then cmake --version; fi
           echo "backend=mcpp"
           mcpp --version
-          mcpp self env --format json
+          if [[ "$ARTIFACT" == windows-arm64 ]]; then
+            mcpp self env --format=json --target="$MCPP_TARGET"
+            echo "arm-gcc=$ARM_GCC_ARCHIVE"
+            echo "triplet=$VCPKG_TRIPLET"
+            git -C build/vcpkg rev-parse HEAD
+            ./build/vcpkg/vcpkg list
+          else
+            mcpp self env --format json
+          fi
           cat mcpp.lock
           if [[ -f "$RUNNER_TEMP/qqnt-packages.txt" ]]; then cat "$RUNNER_TEMP/qqnt-packages.txt"; fi
           if [[ "$ARTIFACT" == windows-x64 ]]; then

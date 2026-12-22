@@ -32,6 +32,7 @@
 
 - [x] 删除独立 Windows 预热工作流。Release 调用日常原生 CI，四个目标统一从 mcpp 报告打包。[合入 SILK 前的候选构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50588702339) 四目标通过，发布步骤跳过。
 - [ ] 将 #66 的 SILK 依赖接入共用构建流程，验证四个原生目标。
+- [ ] 修复 Windows ARM64 C ABI 检查：识别 MinGW 目标别名，独立执行 C17 消费者，避免 CLI 测试覆盖失败。待原生编译、链接、运行和候选包回环验证。
 - [ ] Windows ARM64 迁移到 mcpp `aarch64-windows-gnu`：代码和打包已改为 mcpp；旧 CMake/vcpkg 路径已有历史验收，但当前 mcpp bundle、Arm GCC、缓存命中率和完整回环仍待真实 ARM runner 验证。
 - [ ] 核对 Release 对 `main` 开发 CI 的 mcpp、Trantor 和 ARM64 依赖缓存恢复；只复用依赖，不复用其他引用的可执行文件。mcpp 业务 unit cache 已改为按提交滚动保存，待主分支实跑验证。
 - [x] [PR #57](https://github.com/xiaojiang233/DeepSukiQQNT/pull/57) `37b5638` [三平台 mcpp](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50487993911) 和 Windows ARM64 原生检查通过。Linux x64、Windows x64 均命中 mcpp 缓存，主构建分别为 2m46s、4m14s；仅 Linux x64 编译 Catch2，206 通过、1 项外部签名跳过。
