@@ -45,6 +45,6 @@ ctest --test-dir build/cxx26 --output-on-failure --no-tests=error
 
 ## 候选包与回滚
 
-[发布流程](../.github/workflows/release.yml) 直接调用[日常构建工作流](mcpp.md#构建缓存与候选包)：Linux 两架构和 Windows x64 用 mcpp，Windows ARM64 用 CMake 和 vcpkg。四个原生目标均运行模块探针并检查运行时依赖。主程序打包后解压到临时目录，用解压出的可执行文件运行 `--help` 和配置、管理接口、OneBot 消息回环测试。Windows 额外校验 PE 架构，不能依赖编译器目录里的 DLL。分支手动运行只生成候选，不创建 Release；只有版本标签且所有目标构建通过才进入发布任务。
+[发布流程](../.github/workflows/release.yml) 直接调用[日常构建工作流](mcpp.md#构建缓存与候选包)：Linux 两架构和 Windows x64/ARM64 全部用 mcpp，Windows ARM64 的第三方静态依赖暂由同 ABI vcpkg 提供。Linux 和 Windows x64 运行独立模块探针；Windows ARM64 由 Arm GCC 的模块消费者探针和 mcpp 主构建完成模块链路验证，并检查运行时依赖。主程序打包后解压到临时目录，用解压出的可执行文件运行 `--help` 和配置、管理接口、OneBot 消息回环测试。Windows 额外校验 PE 架构，不能依赖编译器目录里的 DLL。分支手动运行只生成候选，不创建 Release；只有版本标签且所有目标构建通过才进入发布任务。
 
 放行前按[清单](modernization.md#6-发布前验收)复核临时配置、重复启动、打包、性能及原生回归。未验证的目标不能视为已支持。回滚使用之前验收且校验通过的整套二进制或镜像；源码回退到对应提交后用其构建文档从空目录重建。不覆盖已有配置和设备标识。

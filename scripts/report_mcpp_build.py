@@ -4,12 +4,38 @@
 from collections import Counter
 from graphlib import TopologicalSorter
 import json
+import os
 from pathlib import Path
 import sys
 
 
-def summarize(report):
+def record_summary(record):
+    if not record or not record.is_file():
+        return
+    edges = []
+    cached_units = 0
+    for line in record.read_text(encoding='utf-8').splitlines():
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if row.get('cached') is True:
+            cached_units += int(row.get('units', 0) or 0)
+            continue
+        # mcpp emits one edge row per compile. Do not rely on a relative
+        # output prefix: Windows records use absolute paths and separators.
+        if 'output' in row and ('ms' in row or 'started_ms' in row or 'served' in row):
+            edges.append(row)
+    if not edges and not cached_units:
+        return
+    hits = sum(row.get('served') is True for row in edges)
+    total = len(edges) + cached_units
+    print(f'\n#### Incremental unit cache\n\nUnits: **{total}** · hits: **{hits + cached_units}** · compiled: **{len(edges) - hits}** · hit rate: **{(hits + cached_units) / total:.1%}**')
+
+
+def summarize(report, record=None):
     result = json.loads(report.read_text(encoding='utf-8').splitlines()[-1])['data']
+    record_summary(record)
     seconds = (result['finishedAt'] - result['startedAt']) / 1000
     print(f"### mcpp {result['configuration']['triple']} ({result['configuration']['profile']})")
     print(f'\nBuild: **{seconds:.2f} s** (excludes test suite and dependency setup).')
@@ -53,4 +79,7 @@ def summarize(report):
 
 
 if __name__ == '__main__':
-    summarize(Path(sys.argv[1]))
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
+    record = Path(sys.argv[2]) if len(sys.argv) > 2 else (Path(os.environ['MCPP_BUILD_RECORD']) if os.getenv('MCPP_BUILD_RECORD') else None)
+    summarize(Path(sys.argv[1]), record)

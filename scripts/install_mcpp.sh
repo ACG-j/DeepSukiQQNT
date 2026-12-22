@@ -4,10 +4,15 @@ set -eu
 mkdir -p "$1"
 cd "$1"
 url=https://github.com/mcpp-community/mcpp/releases/latest/download
-archive="mcpp-linux-$(uname -m).tar.gz"
+archive=mcpp-openkal-bundle.tar.gz
 curl -fsSLO --retry 3 "$url/$archive"
 curl -fsSLO --retry 3 "$url/$archive.sha256"
-sha256sum -c "$archive.sha256"
+expected=$(awk '{print $1}' "$archive.sha256")
+actual=$(sha256sum "$archive" | cut -d' ' -f1)
+test "$expected" = "$actual" || {
+    echo "mcpp bundle SHA-256 mismatch: expected $expected, got $actual" >&2
+    exit 1
+}
 tar xzf "$archive" --strip-components=1
 rm "$archive" "$archive.sha256"
 bin/mcpp --version

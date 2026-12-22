@@ -14,7 +14,16 @@ on:
       - 'scripts/build_mcpp_trantor.ps1'
       - 'scripts/build_release.py'
       - 'scripts/build_silk.py'
+      - 'scripts/report_mcpp_build.py'
+      - 'scripts/test_mcpp_abi.py'
+      - 'scripts/test_mcpp_integration.py'
       - 'scripts/mingw_abi.ps1'
+      - 'scripts/setup_windows_arm_gcc.ps1'
+      - 'scripts/prepare_windows_vcpkg_cache.ps1'
+      - 'vcpkg.json'
+      - '.github/vcpkg-triplets/**'
+      - '.github/actions/windows-vcpkg/**'
+      - 'scripts/prepare_windows_arm64_mcpp.py'
       - '.github/workflows/mcpp.yml'
   pull_request:
     paths:
@@ -25,10 +34,19 @@ on:
       - 'qqnt/**'
       - 'scripts/build_release.py'
       - 'scripts/build_silk.py'
+      - 'scripts/report_mcpp_build.py'
+      - 'scripts/test_mcpp_abi.py'
+      - 'scripts/test_mcpp_integration.py'
       - 'scripts/qqnt_version.py'
       - 'scripts/test_release_version.py'
       - 'scripts/*mcpp*'
       - 'scripts/mingw_abi.ps1'
+      - 'scripts/setup_windows_arm_gcc.ps1'
+      - 'scripts/prepare_windows_vcpkg_cache.ps1'
+      - 'vcpkg.json'
+      - '.github/vcpkg-triplets/**'
+      - '.github/actions/windows-vcpkg/**'
+      - 'scripts/prepare_windows_arm64_mcpp.py'
       - 'scripts/module_probe/**'
       - '.github/workflows/mcpp.yml'
   workflow_dispatch:
@@ -83,7 +101,8 @@ jobs:
           echo "id=$( ("$RUNNER_TEMP/mcpp/bin/mcpp" --version; cat "$RUNNER_TEMP/qqnt-packages.txt") | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "trantor=$(python3 -c 'from scripts.build_release import TRANTOR_SHA256; print(TRANTOR_SHA256)')" >> "$GITHUB_OUTPUT"
       # Cache mcpp's content-checked units, not target/, local configuration or logs.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: mcpp-cache
         with:
           path: |
             ${{ runner.temp }}/mcpp/registry
@@ -92,8 +111,9 @@ jobs:
             ${{ runner.temp }}/mcpp/indices
             ${{ runner.temp }}/mcpp/xpkgs
             ${{ runner.temp }}/mcpp/build-cache
-          key: mcpp-native-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}
+          key: mcpp-native-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}-${{ github.sha }}
           restore-keys: |
+            mcpp-native-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}-
             mcpp-native-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-
       - uses: actions/cache@v4
         id: native-deps
@@ -119,8 +139,9 @@ jobs:
       - name: Build QQNT and report module timings
         run: |
           report="$RUNNER_TEMP/build.jsonl"
+          export MCPP_BUILD_RECORD="$RUNNER_TEMP/mcpp-build-record.ndjson"
           mcpp build --release --strict -j auto --message-format json > "$report" || { tail -1 "$report"; exit 1; }
-          python3 scripts/report_mcpp_build.py "$report" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/report_mcpp_build.py "$report" "$MCPP_BUILD_RECORD" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the C ABI and CLI integrations
         run: |
           report="$RUNNER_TEMP/build.jsonl"
@@ -135,6 +156,17 @@ jobs:
           python3 scripts/test_release_version.py
           python3 scripts/check_mcpp_modules.py
 
+      - uses: actions/cache/save@v4
+        if: success() && steps.mcpp-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ runner.temp }}/mcpp/registry
+            !${{ runner.temp }}/mcpp/registry/bin
+            !${{ runner.temp }}/mcpp/registry/logs
+            ${{ runner.temp }}/mcpp/indices
+            ${{ runner.temp }}/mcpp/xpkgs
+            ${{ runner.temp }}/mcpp/build-cache
+          key: ${{ steps.mcpp-cache.outputs.cache-primary-key }}
       - uses: ./.github/actions/package-qqnt
         if: inputs.package
         with:
@@ -166,6 +198,7 @@ jobs:
             mingw-w64-ucrt-x86_64-zlib
             mingw-w64-ucrt-x86_64-c-ares
       - name: Verify official mcpp archive and select the UCRT64 compiler
+        id: windows-x64-tools
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           if ($env:RUNNER_ARCH -ne 'X64') { throw 'Expected a native Windows x64 runner' }
@@ -187,21 +220,24 @@ jobs:
           $install = "$($env:RUNNER_TEMP.Replace('\', '/'))/qqnt-trantor"
           $silkInstall = "$($env:RUNNER_TEMP.Replace('\', '/'))/qqnt-silk"
           "UCRT64_ABI=$abi" >> $env:GITHUB_ENV
+          "abi=$abi" >> $env:GITHUB_OUTPUT
           "TRANTOR_SHA=$source" >> $env:GITHUB_ENV
           "TRANTOR_PREFIX=$install" >> $env:GITHUB_ENV
           "SILK_SHA=$silkSha" >> $env:GITHUB_ENV
           "SILK_PREFIX=$silkInstall" >> $env:GITHUB_ENV
           "DEEPSUKI_MCPP_PREFIX=$install;$silkInstall;$prefix" >> $env:GITHUB_ENV
           ./scripts/install_mcpp.ps1
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: mcpp-win-cache
         with:
           path: |
-            ${{ env.MCPP_ROOT }}/indices
-            ${{ env.MCPP_ROOT }}/build-cache
-            ${{ env.MCPP_ROOT }}/xpkgs
-          key: mcpp-win-x64-${{ env.MCPP_ID }}-${{ env.UCRT64_ABI }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}
+            ${{ runner.temp }}/mcpp-openkal/indices
+            ${{ runner.temp }}/mcpp-openkal/build-cache
+            ${{ runner.temp }}/mcpp-openkal/xpkgs
+          key: mcpp-win-x64-${{ steps.windows-x64-tools.outputs.id }}-${{ steps.windows-x64-tools.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}-${{ github.sha }}
           restore-keys: |
-            mcpp-win-x64-${{ env.MCPP_ID }}-${{ env.UCRT64_ABI }}-
+            mcpp-win-x64-${{ steps.windows-x64-tools.outputs.id }}-${{ steps.windows-x64-tools.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}-
+            mcpp-win-x64-${{ steps.windows-x64-tools.outputs.id }}-${{ steps.windows-x64-tools.outputs.abi }}-
       - uses: actions/cache@v4
         id: trantor
         with:
@@ -234,6 +270,7 @@ jobs:
           $env:NO_PROXY = '127.0.0.1,localhost'
           $env:PYTHONUTF8 = '1'
           $report = Join-Path $env:RUNNER_TEMP 'mcpp-windows-build.jsonl'
+          $env:MCPP_BUILD_RECORD = Join-Path $env:RUNNER_TEMP 'mcpp-windows-build-record.ndjson'
           $PSNativeCommandUseErrorActionPreference = $false
           mcpp build --release --strict -j auto --message-format json > $report
           if ($LASTEXITCODE -ne 0) { Get-Content $report; exit 1 }
@@ -250,14 +287,152 @@ jobs:
               path = Path(artifacts[name]['path'])
               assert_windows_binary(path, 'windows-x64')
           '@ | python - $report
-          python scripts/report_mcpp_build.py $report >> $env:GITHUB_STEP_SUMMARY
+          python scripts/report_mcpp_build.py $report $env:MCPP_BUILD_RECORD >> $env:GITHUB_STEP_SUMMARY
       - name: Run CLI integrations
         run: |
           $env:NO_PROXY = '127.0.0.1,localhost'
           $env:PYTHONUTF8 = '1'
           python scripts/test_mcpp_integration.py "$env:RUNNER_TEMP/mcpp-windows-build.jsonl"
+      - uses: actions/cache/save@v4
+        if: success() && steps.mcpp-win-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ runner.temp }}/mcpp-openkal/indices
+            ${{ runner.temp }}/mcpp-openkal/build-cache
+            ${{ runner.temp }}/mcpp-openkal/xpkgs
+          key: ${{ steps.mcpp-win-cache.outputs.cache-primary-key }}
       - uses: ./.github/actions/package-qqnt
         if: inputs.package
         with:
           artifact: windows-x64
           report: ${{ runner.temp }}/mcpp-windows-build.jsonl
+
+
+  windows-arm64:
+    name: mcpp C++26 (Windows ARM64, Arm GCC)
+    runs-on: windows-11-arm
+    timeout-minutes: 180
+    env:
+      CC: gcc
+      CXX: g++
+      FULL_SUITE: ${{ github.event_name == 'workflow_dispatch' && !inputs.package }}
+      VCPKG_TRIPLET: arm64-mingw-static-release
+      MCPP_TARGET: aarch64-windows-gnu
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select native Arm GCC
+        id: arm-gcc
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          ./scripts/setup_windows_arm_gcc.ps1
+      - name: Verify native Arm GCC
+        run: |
+          if ($env:RUNNER_ARCH -ne 'ARM64') { throw 'Expected a native Windows ARM64 runner' }
+          if ((g++ -dumpmachine) -ne 'aarch64-w64-mingw32') { throw 'Wrong GCC target' }
+          g++ --version
+      - name: Fingerprint native Arm GCC
+        id: arm-abi
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $abi = ./scripts/mingw_abi.ps1 -Architecture arm64
+          "DEEPSUKI_MINGW_ABI=$abi" >> $env:GITHUB_ENV
+          "abi=$abi" >> $env:GITHUB_OUTPUT
+      - name: Install the native ARM64 mcpp bundle
+        id: arm-mcpp-install
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          ./scripts/install_mcpp.ps1
+      - name: Verify native ARM64 mcpp
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((mcpp --version) -notmatch 'mcpp') { throw 'mcpp did not start on Windows ARM64' }
+          mcpp self env --format json
+      - uses: ./.github/actions/windows-vcpkg
+        with:
+          triplet: ${{ env.VCPKG_TRIPLET }}
+          tests: ${{ env.FULL_SUITE }}
+      - uses: actions/cache/restore@v4
+        id: arm-deps
+        with:
+          path: build/windows-arm64-mcpp
+          key: qqnt-arm64-mcpp-deps-${{ steps.arm-abi.outputs.abi }}-${{ hashFiles('scripts/build_release.py', 'scripts/build_silk.py', 'scripts/prepare_windows_arm64_mcpp.py', 'vcpkg.json', '.github/vcpkg-triplets/**') }}
+          restore-keys: |
+            qqnt-arm64-mcpp-deps-${{ steps.arm-abi.outputs.abi }}-
+      - name: Build static Trantor and SILK for mcpp
+        if: steps.arm-deps.outputs.cache-hit != 'true'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python scripts/prepare_windows_arm64_mcpp.py --triplet $env:VCPKG_TRIPLET --vcpkg-root $env:VCPKG_ROOT
+      - name: Select the shared ARM ABI and mcpp dependency prefixes
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $gcc = (Get-Command g++.exe -CommandType Application | Select-Object -First 1).Source
+          $gccRoot = Split-Path (Split-Path $gcc -Parent) -Parent
+          $deps = Join-Path $env:GITHUB_WORKSPACE 'build/windows-arm64-mcpp/deps'
+          $vcpkg = Join-Path $env:GITHUB_WORKSPACE "vcpkg_installed/$env:VCPKG_TRIPLET"
+          $gccRoot = $gccRoot.Replace('\', '/')
+          $deps = $deps.Replace('\', '/')
+          $vcpkg = $vcpkg.Replace('\', '/')
+          if (-not (Test-Path "$deps/lib/libtrantor.a")) { throw 'Missing mcpp Trantor prefix' }
+          "MCPP_TOOLCHAIN=path:$gccRoot" >> $env:GITHUB_ENV
+          "DEEPSUKI_MCPP_PREFIX=$deps;$vcpkg" >> $env:GITHUB_ENV
+          "MCPP_BUILD_RECORD=$env:RUNNER_TEMP/mcpp-windows-arm64-record.ndjson" >> $env:GITHUB_ENV
+      - uses: actions/cache/restore@v4
+        id: mcpp-arm-cache
+        with:
+          path: |
+            ${{ runner.temp }}/mcpp-openkal/indices
+            ${{ runner.temp }}/mcpp-openkal/build-cache
+            ${{ runner.temp }}/mcpp-openkal/xpkgs
+          key: mcpp-win-arm64-${{ steps.arm-mcpp-install.outputs.id }}-${{ steps.arm-abi.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'scripts/build_release.py', 'scripts/build_silk.py') }}-${{ github.sha }}
+          restore-keys: |
+            mcpp-win-arm64-${{ steps.arm-mcpp-install.outputs.id }}-${{ steps.arm-abi.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'scripts/build_release.py', 'scripts/build_silk.py') }}-
+            mcpp-win-arm64-${{ steps.arm-mcpp-install.outputs.id }}-${{ steps.arm-abi.outputs.abi }}-
+      - name: Build QQNT with native ARM64 mcpp and record cache hits
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $report = Join-Path $env:RUNNER_TEMP 'mcpp-windows-arm64-build.jsonl'
+          mcpp build --target="$env:MCPP_TARGET" --release --strict -j auto --message-format json > $report
+          if ($LASTEXITCODE -ne 0) { Get-Content $report; exit 1 }
+          $PSNativeCommandUseErrorActionPreference = $true
+          @'
+          import json
+          from pathlib import Path
+          import sys
+          from scripts.build_release import assert_windows_binary
+          report = Path(sys.argv[1]).read_text(encoding='utf-8').splitlines()
+          artifacts = {item['name']: item for item in json.loads(report[-1])['data']['artifacts']}
+          for name in ('qqnt_onebot', 'qqnt_probe'):
+              assert_windows_binary(Path(artifacts[name]['path']), 'windows-arm64')
+          '@ | python - $report
+          python scripts/report_mcpp_build.py $report $env:MCPP_BUILD_RECORD >> $env:GITHUB_STEP_SUMMARY
+      - name: Compile, link and run the native ARM64 C17 consumer
+        run: python scripts/test_mcpp_abi.py "$env:RUNNER_TEMP/mcpp-windows-arm64-build.jsonl"
+      - name: Run CLI integrations
+        run: python scripts/test_mcpp_integration.py "$env:RUNNER_TEMP/mcpp-windows-arm64-build.jsonl"
+      - name: Run the full mcpp test suite
+        if: env.FULL_SUITE == 'true'
+        run: mcpp test --target="$env:MCPP_TARGET" --profile release --timeout 90 --strict
+      - uses: actions/cache/save@v4
+        if: success() && steps.mcpp-arm-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ runner.temp }}/mcpp-openkal/indices
+            ${{ runner.temp }}/mcpp-openkal/build-cache
+            ${{ runner.temp }}/mcpp-openkal/xpkgs
+          key: ${{ steps.mcpp-arm-cache.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v4
+        if: success() && steps.arm-deps.outputs.cache-hit != 'true'
+        with:
+          path: build/windows-arm64-mcpp
+          key: ${{ steps.arm-deps.outputs.cache-primary-key }}
+      - uses: ./.github/actions/package-qqnt
+        if: inputs.package
+        with:
+          artifact: windows-arm64
+          report: ${{ runner.temp }}/mcpp-windows-arm64-build.jsonl

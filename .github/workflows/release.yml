@@ -55,17 +55,11 @@ jobs:
     with:
       package: true
 
-  windows-arm64:
-    needs: preflight
-    uses: ./.github/workflows/cxx-compat.yml
-    with:
-      package: true
-
   publish:
     permissions:
       contents: write
     name: Publish GitHub Release
-    needs: [mcpp, windows-arm64]
+    needs: [mcpp]
     if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
     concurrency: qqnt-release-publish
     runs-on: ubuntu-24.04

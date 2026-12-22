@@ -256,19 +256,15 @@ def test_archive(archive: Path, artifact: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifact", required=True)
-    parser.add_argument("--report", help="mcpp JSONL from this job (except Windows ARM64)")
+    parser.add_argument("--report", help="mcpp JSONL from this job")
     args = parser.parse_args()
     check_version()
     windows = args.artifact.startswith("windows-")
     binary = ROOT / "build" / "package" / ("qqnt_onebot.exe" if windows else "qqnt_onebot")
-    if args.artifact == "windows-arm64":
-        binary.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / "build/windows-arm64-ci/qqnt/qqnt/qqnt_onebot.exe", binary)
-    else:
-        from mcpp_binary import copy_binary
-        if not args.report:
-            parser.error("--report is required for an mcpp target")
-        copy_binary(Path(args.report).read_bytes(), binary)
+    from mcpp_binary import copy_binary
+    if not args.report:
+        parser.error("--report is required for an mcpp target")
+    copy_binary(Path(args.report).read_bytes(), binary)
     if windows:
         run(["strip", "--strip-all", str(binary)])
     archive = pack(binary, args.artifact)

@@ -1,22 +1,29 @@
-# Install the verified Windows x64 host tool for subsequent Actions steps.
+# Install the official portable mcpp bundle for the current Windows host.
+# The openkal bundle contains the native Windows x64 and ARM64 runners; mcpp.exe
+# selects the runner and image that match this machine.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-$archive = 'mcpp-windows-x86_64.zip'
+
 $base = 'https://github.com/mcpp-community/mcpp/releases/latest/download'
-$zip = Join-Path $env:RUNNER_TEMP $archive
-Invoke-WebRequest "$base/$archive" -OutFile $zip -MaximumRetryCount 3
-Invoke-WebRequest "$base/$archive.sha256" -OutFile "$zip.sha256" -MaximumRetryCount 3
-$checksum = (Get-Content "$zip.sha256" -Raw).Trim()
-if ($checksum -notmatch '^([a-f0-9]{64})\s+\*?mcpp-windows-x86_64\.zip$' -or
-    (Get-FileHash $zip -Algorithm SHA256).Hash -ne $Matches[1]) {
-  throw 'mcpp archive SHA-256 mismatch or invalid checksum file'
+$archive = Join-Path $env:RUNNER_TEMP 'mcpp-openkal-bundle.tar.gz'
+$checksumFile = "$archive.sha256"
+Invoke-WebRequest "$base/mcpp-openkal-bundle.tar.gz" -OutFile $archive -MaximumRetryCount 3
+Invoke-WebRequest "$base/mcpp-openkal-bundle.tar.gz.sha256" -OutFile $checksumFile -MaximumRetryCount 3
+$expected = (Get-Content $checksumFile -Raw).Trim().Split()[0]
+$actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($expected -notmatch '^[a-f0-9]{64}$' -or $actual -ne $expected) {
+  throw "mcpp bundle SHA-256 mismatch: expected $expected, got $actual"
 }
-$destination = Join-Path $env:RUNNER_TEMP 'mcpp-win'
-Expand-Archive -LiteralPath $zip -DestinationPath $destination
-$mcpp = @(Get-Item "$destination/*/bin/mcpp.exe")
-if ($mcpp.Count -ne 1) { throw 'Expected one official mcpp executable' }
-$mcpp[0].DirectoryName >> $env:GITHUB_PATH
-& $mcpp[0].FullName --version
-& $mcpp[0].FullName self config --mirror GLOBAL
-"MCPP_ROOT=$($mcpp[0].Directory.Parent.FullName)" >> $env:GITHUB_ENV
-"MCPP_ID=$((Get-FileHash $zip -Algorithm SHA256).Hash)" >> $env:GITHUB_ENV
+
+$destination = Join-Path $env:RUNNER_TEMP 'mcpp-openkal'
+New-Item -ItemType Directory -Force -Path $destination | Out-Null
+& tar.exe -xzf $archive -C $destination --strip-components=1
+if ($LASTEXITCODE -ne 0) { throw 'Unable to extract the mcpp openkal bundle' }
+$mcpp = Join-Path $destination 'bin/mcpp.exe'
+if (-not (Test-Path -LiteralPath $mcpp -PathType Leaf)) { throw "Missing mcpp launcher: $mcpp" }
+(Join-Path $destination 'bin') >> $env:GITHUB_PATH
+"MCPP_ROOT=$destination" >> $env:GITHUB_ENV
+"MCPP_ID=$actual" >> $env:GITHUB_ENV
+if ($env:GITHUB_OUTPUT) { "id=$actual" >> $env:GITHUB_OUTPUT }
+& $mcpp --version
+& $mcpp self config --mirror GLOBAL

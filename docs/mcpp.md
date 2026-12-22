@@ -1,6 +1,6 @@
 # 使用 mcpp 开发 DeepSukiQQNT
 
-命名模块开发优先使用 mcpp 和 mcppls。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；Linux 双架构及 Windows x64 的 CI、候选包和标签发布使用 mcpp 编译 QQNT，CMake 保留给第三方库、兼容性检查和 Windows ARM64。
+命名模块开发优先使用 mcpp 和 mcppls。`mcpp` 直接编译 `qqnt/src`、`qqnt_onebot` 和 `qqnt_probe`，不调用 CMake 构建主程序。两套构建共用源码，分别写入 `target/` 和 `build/`；Linux 双架构及 Windows x64/ARM64 的 CI、候选包和标签发布使用 mcpp 编译 QQNT，CMake 只保留给第三方库和本地兼容入口。
 
 ## 构建、运行与测试
 
@@ -38,7 +38,7 @@ mcpp test --profile release --timeout 90              # 运行原有 Catch2 套�
 
 `mcpp test` 从开发依赖构建 Catch2（含 `main`），并把现有 C++ 测试链接为一个 Catch2 程序。它不会运行 CTest 的 Python 集成测试。真实签名服务测试默认跳过，不要在普通开发测试中设置 `DEEPSUKI_TEST_QSIGN_URL`。这套开发产物使用所选工具链与依赖前缀，不当作正式 Release 包。
 
-[mcpp PR 检查](../.github/workflows/mcpp.yml) 在 Linux x64、ARM64 和 Windows x64 上构建两个 CLI，执行 probe、config、management、onebot_message 四组 Python 集成测试。最后一组仅用本地模拟签名和 MSF 对端。Linux 另用真正的 C17 消费者链接本次静态库；日常 Catch2 和模块增量探针只在 Linux x64 跑，手动运行可增加 ARM64 Catch2。Windows x64 检查 PE 架构和 DLL 导入。Windows ARM64 保留原生 GCC + CTest，普通 PR 只构建纯 C 消费者和两个 CLI，运行 C 接口和四组集成测试；含 Catch2 的完整 CMake 矩阵由 `QQNT C++ compatibility` 手动触发。
+[mcpp PR 检查](../.github/workflows/mcpp.yml) 在 Linux x64、ARM64 和 Windows x64 上构建两个 CLI，执行 probe、config、management、onebot_message 四组 Python 集成测试。最后一组仅用本地模拟签名和 MSF 对端。Linux 另用真正的 C17 消费者链接本次静态库；日常 Catch2 和模块增量探针只在 Linux x64 跑，手动运行可增加 ARM64 Catch2。Windows x64 检查 PE 架构和 DLL 导入。Windows ARM64 使用原生 mcpp + 可验证的 Arm MinGW GCC 17 快照，普通 PR 构建纯 C 消费者和两个 CLI，运行 C 接口和四组集成测试；手动运行工作流执行完整 mcpp 测试，打包流程执行 ABI、集成和解包回环验证。
 
 用以下命令复现：
 
@@ -46,7 +46,7 @@ mcpp test --profile release --timeout 90              # 运行原有 Catch2 套�
 mkdir -p build
 mcpp build --release --strict --message-format json > build/mcpp.jsonl &&
   python3 scripts/test_mcpp_integration.py build/mcpp.jsonl
-python3 scripts/test_mcpp_abi.py build/mcpp.jsonl  # 仅原生 Linux GNU
+python3 scripts/test_mcpp_abi.py build/mcpp.jsonl  # 原生 Linux GNU 或 Windows ARM64 GNU
 ```
 
 脚本只使用本次构建报告里的程序路径和启动环境，不从 `target/` 猜测版本或架构。报告包含本机路径，不提交。
@@ -55,7 +55,7 @@ python3 scripts/test_mcpp_abi.py build/mcpp.jsonl  # 仅原生 Linux GNU
 
 ## 构建缓存与候选包
 
-`-j auto` 由 mcpp 按 CPU 和可用内存安排任务。Linux 与 Windows x64 的任务摘要从当次报告列出主构建耗时，扫描和计时数据完整时再列出接口导入链。CI 只复用 mcpp 的依赖、索引和编译缓存，不直接复用整个 `target/`。
+`-j auto` 由 mcpp 按 CPU 和可用内存安排任务。各目标的任务摘要从当次报告列出主构建耗时、unit cache 命中数和重编译数；扫描和计时数据完整时再列出接口导入链。CI 只复用 mcpp 的依赖、索引和内容寻址编译缓存，不直接复用整个 `target/`。
 
 [Release](../.github/workflows/release.yml) 直接调用日常构建工作流，手动候选与标签发布没有单独的后端选项。每个任务只编译一次 QQNT，在同一任务里复制并检查本次构建的程序，解包后运行回环测试。不要直接分发 `target/` 里的程序。
 
@@ -63,7 +63,7 @@ python3 scripts/test_mcpp_abi.py build/mcpp.jsonl  # 仅原生 Linux GNU
 | --- | --- |
 | Linux x64、ARM64 | [QQNT mcpp](../.github/workflows/mcpp.yml)：Ubuntu 24.04、原生 GCC、系统 glibc，静态链接 GCC 运行库和核心依赖。mcpp 缓存按架构及工具环境隔离，Trantor 和 SILK 共用原生依赖缓存。只从打包副本移除 RPATH。 |
 | Windows x64 | 同一 mcpp 工作流，使用 MSYS2 UCRT64 的 GCC 和静态库，不走 vcpkg。Trantor 和 SILK 分别缓存，只在软件包指纹、源码摘要及构建脚本一致时复用。 |
-| Windows ARM64 | [QQNT C++ compatibility](../.github/workflows/cxx-compat.yml)：原生 GCC、CMake、Ninja。仅此目标使用 vcpkg，按 triplet、工具链和实际 ABI 计划缓存。看任务摘要的 `Restored N package(s)` 判断实际复用数。 |
+| Windows ARM64 | [QQNT mcpp](../.github/workflows/mcpp.yml)：原生 Windows ARM64 mcpp bundle + Arm GCC 17，目标为 `aarch64-windows-gnu`；Trantor/SILK 用同一 GCC 生成前缀，OpenSSL、zlib、c-ares 等静态目标库暂由 ABI 对齐的 vcpkg 提供。mcpp 编译单元缓存按 mcpp bundle、GCC ABI、配置和提交滚动保存。 |
 
 GitHub 将 PR 缓存限定在该 PR。`main` 上构建输入改变时，日常 CI 写入默认分支缓存，后续 PR 和发布可读取。工具链更新或缓存过期后，可手动在 `main` 运行对应 CI。缓存未命中时从源码构建，不从其他 PR 取可执行文件。没有独立预热工作流。
 
