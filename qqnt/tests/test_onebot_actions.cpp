@@ -142,6 +142,7 @@ TEST_CASE("OneBot actions read a private message in string format and reject gro
     CHECK(data.at("message_id") == id);
     CHECK(data.at("real_id") == 42);
     CHECK(data.at("sender").at("user_id") == 20001);
+    CHECK(data.at("user_id") == 20001);
     CHECK(data.at("message") == "&#91;fixture&#93; &amp; text");
     CHECK(data.at("raw_message") == data.at("message"));
     CHECK_FALSE(data.contains("group_id"));
