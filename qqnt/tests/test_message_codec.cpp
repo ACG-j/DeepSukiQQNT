@@ -194,3 +194,66 @@ TEST_CASE("Message codec decodes group TransElem(24) files and private NotOnline
     CHECK(privMsg.segments[0].fileSize == 512);
     CHECK(privMsg.segments[0].fileHash == "crc-hash-xyz");
 }
+
+TEST_CASE("Message codec decodes 0x211 (529) private file msgContent and drops receipts") {
+    auto build529Push = [&](uint32_t subType, uint32_t fileType, uint32_t subcmd, uint32_t downloadFlag,
+                            bool includeRichTextDup = false) {
+        ProtoWriter file;
+        file.varintField(1, fileType);
+        file.stringField(3, "c2c-uuid-529");
+        file.bytesField(4, std::vector<uint8_t>(16, 0x33));
+        file.stringField(5, "demo.zip");
+        file.varintField(6, 2048);
+        if (subcmd != 0) file.varintField(9, subcmd);
+        if (downloadFlag != 0) file.varintField(12, downloadFlag);
+        file.stringField(57, "hash-529");
+
+        ProtoWriter fileExtra;
+        fileExtra.bytesField(1, file.data());
+
+        ProtoWriter push;
+        push.nestedField(1, [&](ProtoWriter& cm) {
+            cm.nestedField(1, [](ProtoWriter& rh) {
+                rh.varintField(1, 777);
+                rh.varintField(5, 10001);
+            });
+            cm.nestedField(2, [&](ProtoWriter& ch) {
+                ch.varintField(1, 529);
+                ch.varintField(2, subType);
+            });
+            cm.nestedField(3, [&](ProtoWriter& b) {
+                if (includeRichTextDup) {
+                    b.nestedField(1, [&](ProtoWriter& rt) {
+                        rt.bytesField(3, file.data());
+                    });
+                }
+                b.bytesField(2, fileExtra.data());
+            });
+        });
+        return push.data();
+    };
+
+    const auto ev = protocol::parseMsgPush(build529Push(4, 0, 1, 0), 10001);
+    REQUIRE(ev.has_value());
+    REQUIRE(std::holds_alternative<protocol::BotMessage>(*ev));
+    const auto& msg = std::get<protocol::BotMessage>(*ev);
+    CHECK(msg.chatType == protocol::ChatType::Private);
+    CHECK(msg.peerUin == 777);
+    REQUIRE(msg.segments.size() == 1);
+    CHECK(msg.segments[0].kind == protocol::SegmentKind::File);
+    CHECK(msg.segments[0].fileId == "c2c-uuid-529");
+    CHECK(msg.segments[0].fileName == "demo.zip");
+    CHECK(msg.segments[0].fileSize == 2048);
+    CHECK(msg.segments[0].fileHash == "hash-529");
+    CHECK(msg.segments[0].fileMd5 == "33333333333333333333333333333333");
+
+    // Duplicate in both richText.notOnlineFile and body.msgContent emits one segment.
+    const auto dupEv = protocol::parseMsgPush(build529Push(4, 0, 1, 0, true), 10001);
+    REQUIRE(dupEv.has_value());
+    CHECK(std::get<protocol::BotMessage>(*dupEv).segments.size() == 1);
+
+    // Receipts and dataline subtype 7 are ignored.
+    CHECK_FALSE(protocol::parseMsgPush(build529Push(4, 0, 1, 2), 10001).has_value());
+    CHECK_FALSE(protocol::parseMsgPush(build529Push(4, 1, 2, 0), 10001).has_value());
+    CHECK_FALSE(protocol::parseMsgPush(build529Push(7, 0, 1, 0), 10001).has_value());
+}

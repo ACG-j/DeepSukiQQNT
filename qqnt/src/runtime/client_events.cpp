@@ -188,6 +188,8 @@ void ClientEvents::handlePushPacket(codec::SsoResponse packet) {
     }
     auto& parsed = parsedPacket.event;
     if (!parsed.has_value()) {
+        notify(&BotClientCallbacks::onDiagnostic, std::string("warn"),
+               "MsgPush dropped: " + parsed.error());
         return;
     }
 
