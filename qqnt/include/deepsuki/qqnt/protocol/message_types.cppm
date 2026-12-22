@@ -73,6 +73,7 @@ struct MessageSegment {
     std::string fileName;
     std::string fileMd5;
     std::string fileSha1;
+    std::string fileHash;
     std::string url;
     std::uint64_t fileSize{0};
     std::uint32_t width{0};

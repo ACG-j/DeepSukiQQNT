@@ -68,6 +68,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./deploy/qqnt/data:/data
+      - "${QQNT_FILES_DIR:-./deploy/qqnt/files}:/files"
     tmpfs:
       - /tmp:rw,nosuid,nodev,mode=1777,size=64m
     healthcheck:

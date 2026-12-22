@@ -2,6 +2,7 @@ module deepsuki.qqnt.protocol.group_fs;
 import std;
 import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.protocol.contact_fs_oidb_reply;
+import deepsuki.qqnt.protocol.ftn_url;
 import deepsuki.qqnt.protocol.oidb;
 import deepsuki.qqnt.protocol.proto_fields;
 
@@ -230,13 +231,7 @@ std::expected<PrivateFileDownloadInfo, std::string> parseOfflineFileDownloadOidb
         return std::unexpected("offline file download rejected (" + std::to_string(ret) + "): " + state);
     }
     if (!downloadDns.empty() && !downloadUrlBytes.empty()) {
-        static constexpr char kHex[] = "0123456789ABCDEF";
-        std::string hex(downloadUrlBytes.size() * 2, '0');
-        for (std::size_t i = 0; i < downloadUrlBytes.size(); ++i) {
-            hex[i * 2] = kHex[downloadUrlBytes[i] >> 4];
-            hex[i * 2 + 1] = kHex[downloadUrlBytes[i] & 0x0f];
-        }
-        out.url = "https://" + downloadDns + "/ftn_handler/" + hex + "/?fname=" + out.fileName;
+        out.url = ftn_url::formatFtnDownloadUrl(downloadDns, downloadUrlBytes, out.fileName);
         return out;
     }
     if (!server.empty() && !rawPath.empty()) {

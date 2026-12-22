@@ -73,6 +73,70 @@ ParsedTextResvAttr parseTextResvAttr(std::span<const std::uint8_t> data) {
     return attr;
 }
 
+std::optional<MessageSegment> parseGroupFileTransElem(std::span<const std::uint8_t> subSpan) {
+    std::uint32_t elemType = 0;
+    std::span<const std::uint8_t> elemValue;
+    visitFields(subSpan, [&](ProtoReader& tr, std::uint32_t tf, ProtoWireType twt) {
+        if (tf == 1 && twt == Wire::Varint) {
+            (void)tr.readU32(elemType);
+        } else if (tf == 2 && twt == Wire::LengthDelimited) {
+            (void)tr.readBytes(elemValue);
+        } else {
+            (void)tr.skipField(twt);
+        }
+    });
+    if (elemType != 24 || elemValue.size() < 3) {
+        return std::nullopt;
+    }
+    const std::size_t protoLen =
+        (static_cast<std::size_t>(elemValue.at(1)) << 8U) | static_cast<std::size_t>(elemValue.at(2));
+    if (protoLen == 0 || 3U + protoLen > elemValue.size()) {
+        return std::nullopt;
+    }
+    MessageSegment seg;
+    seg.kind = SegmentKind::File;
+    std::string outerName;
+    visitFields(elemValue.subspan(3, protoLen), [&](ProtoReader& er, std::uint32_t ef, ProtoWireType ewt) {
+        if (ef == 2 && ewt == Wire::LengthDelimited) {
+            (void)er.readString(outerName);
+        } else if (ef == 7 && ewt == Wire::LengthDelimited) {
+            std::span<const std::uint8_t> inner;
+            if (!er.readBytes(inner)) return;
+            visitFields(inner, [&](ProtoReader& ir, std::uint32_t inf, ProtoWireType iwt) {
+                if (inf != 2 || iwt != Wire::LengthDelimited) {
+                    (void)ir.skipField(iwt);
+                    return;
+                }
+                std::span<const std::uint8_t> info;
+                if (!ir.readBytes(info)) return;
+                std::vector<std::uint8_t> md5Bytes;
+                visitFields(info, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
+                    if (ff == 1 && fwt == Wire::Varint) (void)fr.readU32(seg.busiType);
+                    else if (ff == 2 && fwt == Wire::LengthDelimited) (void)fr.readString(seg.fileId);
+                    else if (ff == 3 && fwt == Wire::Varint) (void)fr.readU64(seg.fileSize);
+                    else if (ff == 4 && fwt == Wire::LengthDelimited) (void)fr.readString(seg.fileName);
+                    else if (ff == 8 && fwt == Wire::LengthDelimited) (void)fr.readBytesVec(md5Bytes);
+                    else (void)fr.skipField(fwt);
+                });
+                if (md5Bytes.size() == 16) {
+                    seg.fileMd5 = bytesToHexLower(md5Bytes);
+                } else if (!md5Bytes.empty()) {
+                    seg.fileMd5 = bytesToUtf8(md5Bytes);
+                }
+            });
+        } else {
+            (void)er.skipField(ewt);
+        }
+    });
+    if (seg.fileName.empty()) {
+        seg.fileName = std::move(outerName);
+    }
+    if (seg.fileId.empty()) {
+        return std::nullopt;
+    }
+    return seg;
+}
+
 }  // namespace
 
 std::optional<MessageSegment> parseSingleElem(std::span<const std::uint8_t> elemBytes, std::uint32_t& outCommonServiceType, std::uint32_t& outCommonBusiType) {
@@ -133,6 +197,10 @@ std::optional<MessageSegment> parseSingleElem(std::span<const std::uint8_t> elem
             result = MessageSegment::makeFace(index, false, false);
         } else if (field == 4) {  // NotOnlineImage
             result = parseOfflineImage(subSpan);
+        } else if (field == 5) {  // TransElem (group file upload notice)
+            if (auto fileSeg = parseGroupFileTransElem(subSpan)) {
+                result = std::move(fileSeg);
+            }
         } else if (field == 6) {  // MarketFace
             result = parseMarketFace(subSpan);
         } else if (field == 8) {  // CustomFace

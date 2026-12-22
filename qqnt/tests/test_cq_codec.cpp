@@ -35,3 +35,20 @@ TEST_CASE("CQ codec converts array and CQ-string messages bidirectionally with p
     REQUIRE(fromJson->size() == 5);
     CHECK((*fromJson)[1].targetUin == 12345);
 }
+
+TEST_CASE("CQ codec includes file_hash in file array segments") {
+    protocol::MessageSegment seg;
+    seg.kind = protocol::SegmentKind::File;
+    seg.fileId = "offline-uuid-1";
+    seg.fileName = "notes.txt";
+    seg.fileSize = 512;
+    seg.fileHash = "crc-hash-xyz";
+    const auto arr = onebot11::segmentsToJsonArray({seg});
+    REQUIRE(arr.size() == 1);
+    CHECK(arr[0].at("type") == "file");
+    const auto& data = arr[0].at("data");
+    CHECK(data.at("file") == "offline-uuid-1");
+    CHECK(data.at("name") == "notes.txt");
+    CHECK(data.at("file_size") == "512");
+    CHECK(data.at("file_hash") == "crc-hash-xyz");
+}

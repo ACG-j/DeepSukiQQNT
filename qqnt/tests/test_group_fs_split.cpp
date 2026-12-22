@@ -56,7 +56,11 @@ TEST_CASE("Group FS tickets distinguish transfer key fields and download host pr
 
     const auto secure = parseGroupFileDownloadOidb(fromHex("08d60d100222161a142a05706c61696e32030abc006a06736563757265"), "a b");
     REQUIRE(secure.has_value());
-    CHECK(*secure == "https://secure/ftn_handler/0ABC00/?fname=a b");
+    CHECK(*secure == "https://secure/ftn_handler/0ABC00/?fname=a%20b");
+    const auto special = parseGroupFileDownloadOidb(
+        fromHex("08d60d100222161a142a05706c61696e32030abc006a06736563757265"), "中文&a+b#1.pdf");
+    REQUIRE(special.has_value());
+    CHECK(*special == "https://secure/ftn_handler/0ABC00/?fname=%E4%B8%AD%E6%96%87%26a%2Bb%231.pdf");
     const auto fallback = parseGroupFileDownloadOidb(fromHex("08d60d1002220e1a0c2a05706c61696e32030abc00"), "x");
     REQUIRE(fallback.has_value());
     CHECK(*fallback == "https://plain/ftn_handler/0ABC00/?fname=x");
@@ -193,6 +197,18 @@ TEST_CASE("Offline FS download (0xe37_1200) parses both ftn_handler and direct U
     }));
     REQUIRE(direct.has_value());
     CHECK(direct->url == "http://1.2.3.4:8080/ftn?a=1&isthumb=0");
+
+    // Offline ftn_handler URL also percent-encodes file name query values
+    const auto ftnEncoded = parseOfflineFileDownloadOidb(buildReply([](ProtoWriter& res) {
+        ProtoWriter dl;
+        dl.bytesField(8, fromHex("ab12"));
+        dl.stringField(11, "dl.qq.com");
+        ProtoWriter extra;
+        extra.bytesField(102, dl.data());
+        res.bytesField(120, extra.data());
+    }), "unused");
+    REQUIRE(ftnEncoded.has_value());
+    CHECK(ftnEncoded->url == "https://dl.qq.com/ftn_handler/AB12/?fname=notes.pdf");
 
     // Rejected reply
     ProtoWriter errInner;

@@ -26,6 +26,7 @@ qsign/data/
 qsign/logs/
 qsign/qsign.pid
 deploy/qqnt/data/
+deploy/qqnt/files/
 deploy/qsign/data/
 deploy/qsign/logs/
 .env

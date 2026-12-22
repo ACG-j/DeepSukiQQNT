@@ -39,13 +39,18 @@ void uploadGroupFileBytes(
     std::vector<std::uint8_t> bytes,
     std::function<void(std::expected<std::string, std::string>)> callback);
 
+struct PrivateFileUploadResult {
+    protocol::SendMessageResult sent;
+    std::string fileId;
+};
+
 void uploadPrivateFileBytes(
     const std::shared_ptr<session::BotSession>& session,
     std::uint64_t peerUin,
     std::string peerUid,
     std::string fileName,
     std::vector<std::uint8_t> bytes,
-    std::function<void(std::expected<protocol::SendMessageResult, std::string>)> callback);
+    std::function<void(std::expected<PrivateFileUploadResult, std::string>)> callback);
 
 void uploadAvatarBytes(
     const std::shared_ptr<session::BotSession>& session,

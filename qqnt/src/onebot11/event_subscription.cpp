@@ -195,13 +195,22 @@ void EventSubscription::onMessage(const protocol::BotMessage& msg, int64_t messa
                 {"file", {{"id", seg.fileId}, {"name", seg.fileName}, {"size", seg.fileSize}, {"busid", seg.busiType}}},
             });
         } else {
+            nlohmann::json fileObj = {
+                {"id", seg.fileId},
+                {"name", seg.fileName},
+                {"size", seg.fileSize},
+                {"url", seg.url},
+            };
+            if (!seg.fileHash.empty()) {
+                fileObj["file_hash"] = seg.fileHash;
+            }
             broadcastEvent({
                 {"time", static_cast<int64_t>(msg.timestamp ? msg.timestamp : std::time(nullptr))},
                 {"self_id", meta.selfId()},
                 {"post_type", "notice"},
                 {"notice_type", "offline_file"},
                 {"user_id", msg.senderUin},
-                {"file", {{"id", seg.fileId}, {"name", seg.fileName}, {"size", seg.fileSize}, {"url", seg.url}}},
+                {"file", std::move(fileObj)},
             });
         }
     }

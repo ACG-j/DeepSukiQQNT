@@ -214,6 +214,8 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const std::uint8
                     (void)fr.readString(seg.fileName);
                 } else if (ff == 6 && fwt == Wire::Varint) {
                     (void)fr.readU64(seg.fileSize);
+                } else if (ff == 57 && fwt == Wire::LengthDelimited) {
+                    (void)fr.readString(seg.fileHash);
                 } else {
                     (void)fr.skipField(fwt);
                 }

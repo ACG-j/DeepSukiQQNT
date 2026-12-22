@@ -75,6 +75,9 @@ nlohmann::json segmentToJson(const protocol::MessageSegment& seg) {
             if (seg.fileSize != 0) {
                 data["file_size"] = std::to_string(seg.fileSize);
             }
+            if (!seg.fileHash.empty()) {
+                data["file_hash"] = seg.fileHash;
+            }
             return {{"type", "file"}, {"data", std::move(data)}};
         }
         case protocol::SegmentKind::MarketFace:

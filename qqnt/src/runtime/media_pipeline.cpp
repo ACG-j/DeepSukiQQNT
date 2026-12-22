@@ -84,12 +84,14 @@ void prepareOutboundSegments(
                         next();
                     });
                 } else {
-                    uploadPrivateFileBytes(session, peerUin, peerUid, name, std::move(*bytes), [=](auto sent) {
+                    uploadPrivateFileBytes(session, peerUin, peerUid, name, std::move(*bytes), [=, &seg](auto sent) mutable {
                         if (!sent.has_value()) {
                             callback(std::unexpected(sent.error()));
                             return;
                         }
-                        state->alreadySent = *sent;
+                        seg.fileId = sent->fileId;
+                        seg.fileName = name;
+                        state->alreadySent = sent->sent;
                         next();
                     });
                 }
