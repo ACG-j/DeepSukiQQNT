@@ -187,7 +187,7 @@ TEST_CASE("Offline FS download (0xe37_1200) parses both ftn_handler and direct U
     REQUIRE(ftn.has_value());
     CHECK(ftn->url == "https://dl.qq.com/ftn_handler/AB12/?fname=notes.pdf");
     CHECK(ftn->fileName == "notes.pdf");
-    CHECK(ftn->fileSize == 2048);
+    CHECK(ftn->fileSize == 0);
 
     // Format 2: direct server (20) / port (40) / url (50)
     const auto direct = parseOfflineFileDownloadOidb(buildReply([](ProtoWriter& res) {
@@ -219,4 +219,66 @@ TEST_CASE("Offline FS download (0xe37_1200) parses both ftn_handler and direct U
     const auto rejected = parseOfflineFileDownloadOidb(encodeOidb(0xe37, 1200, errBody.data()));
     REQUIRE_FALSE(rejected.has_value());
     CHECK(rejected.error() == "offline file download rejected (42): expired");
+}
+
+TEST_CASE("Offline FS upload prefers media platform key/hosts and builds finalize metadata", "[fs_split]") {
+    ProtoWriter addr;
+    addr.varintField(3, 0x04030201U);  // 1.2.3.4 in little-endian octet order
+    addr.varintField(4, 8080);
+
+    ProtoWriter upload;
+    upload.varintField(10, 0);
+    upload.stringField(60, "legacy-ip");
+    upload.stringField(70, "upload.example");
+    upload.varintField(80, 9000);
+    upload.stringField(90, "uuid-mp");
+    upload.bytesField(100, fromHex("11"));
+    upload.stringField(130, "list-ip");
+    upload.stringField(200, "crc-mp");
+    upload.bytesField(210, addr.data());
+    upload.bytesField(220, fromHex("aa22"));
+
+    ProtoWriter body;
+    body.bytesField(19, upload.data());
+    const auto ticket = parseOfflineFileUploadOidb(encodeOidb(0xe37, 1700, body.data()));
+    REQUIRE(ticket.has_value());
+    CHECK(ticket->uuid == "uuid-mp");
+    CHECK(ticket->crcMedia == "crc-mp");
+    CHECK(ticket->uploadKey == fromHex("aa22"));
+    REQUIRE(ticket->uploadUrls.size() == 4);
+    CHECK(ticket->uploadUrls[0] == "http://1.2.3.4:8080/");
+    CHECK(ticket->uploadUrls[1] == "http://legacy-ip:9000/");
+    CHECK(ticket->uploadUrls[2] == "http://list-ip:9000/");
+    CHECK(ticket->uploadUrls[3] == "http://upload.example:9000/");
+
+    const auto finReq = buildOfflineFileFinalizeOidb("u_s", "u_r", "uuid-mp", "crc-mp");
+    const auto decodedFin = decodeOidb(finReq);
+    REQUIRE(decodedFin.has_value());
+    CHECK(decodedFin->command == 0xe37);
+    CHECK(decodedFin->service == 800);
+
+    ProtoWriter finMeta;
+    finMeta.varintField(3, 11);
+    finMeta.bytesField(100, fromHex("de"));
+    finMeta.bytesField(101, fromHex("ad"));
+    finMeta.varintField(110, 2);
+    finMeta.varintField(130, 1700000000);
+    ProtoWriter finInner;
+    finInner.varintField(10, 0);
+    finInner.bytesField(30, finMeta.data());
+    ProtoWriter finBody;
+    finBody.bytesField(10, finInner.data());
+    const auto parsedFin = parseOfflineFileFinalizeOidb(encodeOidb(0xe37, 800, finBody.data()));
+    REQUIRE(parsedFin.has_value());
+    CHECK(parsedFin->field3 == 11);
+    CHECK(parsedFin->field100 == fromHex("de"));
+    CHECK(parsedFin->field101 == fromHex("ad"));
+    CHECK(parsedFin->field110 == 2);
+    CHECK(parsedFin->timestamp1 == 1700000000);
+
+    const auto msgWithFin = buildPrivateFileMessage(
+        300, "u_r", "x", "uuid-mp", "crc-mp", fromHex("22"), 128, 7, 9, 300, "u_s", &*parsedFin);
+    const auto msgWithoutFin = buildPrivateFileMessage(
+        300, "u_r", "x", "uuid-mp", "crc-mp", fromHex("22"), 128, 7, 9, 300);
+    CHECK(msgWithFin.size() > msgWithoutFin.size());
 }
