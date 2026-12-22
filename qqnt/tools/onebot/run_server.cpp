@@ -1,4 +1,5 @@
 #include <atomic>
+#include <filesystem>
 #include <trantor/net/EventLoopThread.h>
 
 #include "options.hpp"
@@ -9,6 +10,7 @@
 #include "process_stop.hpp"
 #include "server_lifecycle.hpp"
 
+import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.logging.event_log;
 
 namespace deepsuki::qqnt::cli::onebot {
@@ -22,6 +24,13 @@ int runServer(ServerCliOptions& opt, bool consoleTty) {
 
     auto botSession = std::make_shared<session::BotSession>(loop, std::move(prepared.config));
     auto botClient = std::make_shared<runtime::BotClient>(botSession);
+    if (!opt.keystorePath.empty()) {
+        const auto parent = std::filesystem::path(opt.keystorePath).parent_path();
+        const auto statePath = (parent.empty() ? std::filesystem::path(".") : parent) / "message_id.state";
+        if (auto ok = botClient->messageStore().setStateFile(statePath.string()); !ok) {
+            logging::console().warn("message_id", ok.error());
+        }
+    }
     auto managementLog = std::make_shared<logging::EventLog>();
     botClient->setSukiCommandEnabled(opt.sukiCommand);
     if (!opt.configuredEndpoints) opt.endpoints.push_back({"default", "http_ws", opt.ob11});

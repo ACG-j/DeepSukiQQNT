@@ -316,29 +316,48 @@ void uploadPrivateFileBytes(
             const auto crcMedia = ticket->crcMedia;
             const auto fileSize = bytes.size();
             auto sendMsg = [session, peerUin, peerUid, fileName, md510, fileUuid, crcMedia, fileSize, callback]() {
-                const auto now = static_cast<std::uint32_t>(std::time(nullptr));
-                const std::uint64_t clientSeq = nextFileClientSequence();
-                const std::uint32_t random = nextRandomU32();
-                auto msg = protocol::buildPrivateFileMessage(
-                    peerUin, peerUid, fileName, fileUuid, crcMedia, md510, fileSize, clientSeq, random, now + 7 * 24 * 3600);
-                detail::sendMediaRequest(session, "MessageSvc.PbSendMsg", std::move(msg), [callback, fileUuid](auto sent) {
-                    if (!sent.has_value()) {
-                        callback(std::unexpected(sent.error()));
-                        return;
-                    }
-                    auto parsed = protocol::parseSendMsgResponse(*sent);
-                    if (!parsed.has_value()) {
-                        callback(std::unexpected(parsed.error()));
-                        return;
-                    }
-                    if (parsed->result != 0) {
-                        callback(std::unexpected(
-                            "PbSendMsg rejected with result " + std::to_string(parsed->result) +
-                            (parsed->errorMessage.empty() ? "" : ": " + parsed->errorMessage)));
-                        return;
-                    }
-                    callback(PrivateFileUploadResult{.sent = std::move(*parsed), .fileId = fileUuid});
-                });
+                const auto senderUid = session->uid();
+                auto finalizePayload = protocol::buildOfflineFileFinalizeOidb(
+                    senderUid, peerUid, fileUuid, crcMedia);
+                detail::sendMediaRequest(
+                    session, "OidbSvcTrpcTcp.0xe37_800", std::move(finalizePayload),
+                    [session, peerUin, peerUid, senderUid, fileName, md510, fileUuid, crcMedia, fileSize, callback](
+                        auto finBody) {
+                        if (!finBody.has_value()) {
+                            callback(std::unexpected(finBody.error()));
+                            return;
+                        }
+                        auto finMeta = protocol::parseOfflineFileFinalizeOidb(*finBody);
+                        if (!finMeta.has_value()) {
+                            callback(std::unexpected(finMeta.error()));
+                            return;
+                        }
+                        const auto now = static_cast<std::uint32_t>(std::time(nullptr));
+                        const std::uint64_t clientSeq = nextFileClientSequence();
+                        const std::uint32_t random = nextRandomU32();
+                        auto msg = protocol::buildPrivateFileMessage(
+                            peerUin, peerUid, fileName, fileUuid, crcMedia, md510, fileSize,
+                            clientSeq, random, now + 7 * 24 * 3600, senderUid, &*finMeta);
+                        detail::sendMediaRequest(
+                            session, "MessageSvc.PbSendMsg", std::move(msg), [callback, fileUuid](auto sent) {
+                                if (!sent.has_value()) {
+                                    callback(std::unexpected(sent.error()));
+                                    return;
+                                }
+                                auto parsed = protocol::parseSendMsgResponse(*sent);
+                                if (!parsed.has_value()) {
+                                    callback(std::unexpected(parsed.error()));
+                                    return;
+                                }
+                                if (parsed->result != 0) {
+                                    callback(std::unexpected(
+                                        "PbSendMsg rejected with result " + std::to_string(parsed->result) +
+                                        (parsed->errorMessage.empty() ? "" : ": " + parsed->errorMessage)));
+                                    return;
+                                }
+                                callback(PrivateFileUploadResult{.sent = std::move(*parsed), .fileId = fileUuid});
+                            });
+                    });
             };
             if (ticket->exists) {
                 sendMsg();
@@ -352,16 +371,23 @@ void uploadPrivateFileBytes(
                 std::string host;
                 std::uint32_t port = 80;
                 if (!ticket.uploadUrls.empty()) {
-                    auto url = ticket.uploadUrls.front();
-                    if (url.rfind("http://", 0) == 0) url.erase(0, 7);
+                    std::string_view url = ticket.uploadUrls.front();
+                    if (url.starts_with("http://")) url.remove_prefix(7);
+                    if (const auto slash = url.find('/'); slash != std::string_view::npos) {
+                        url = url.substr(0, slash);
+                    }
                     const auto colon = url.rfind(':');
-                    if (colon != std::string::npos) {
-                        host = url.substr(0, colon);
-                        try {
-                            port = static_cast<std::uint32_t>(std::stoul(url.substr(colon + 1)));
-                        } catch (...) {
-                            port = 80;
+                    if (colon != std::string_view::npos) {
+                        host = std::string(url.substr(0, colon));
+                        const auto portView = url.substr(colon + 1);
+                        std::uint32_t parsedPort = 0;
+                        const auto [ptr, ec] = std::from_chars(
+                            portView.data(), portView.data() + portView.size(), parsedPort);
+                        if (ec == std::errc{} && ptr == portView.data() + portView.size() && parsedPort != 0) {
+                            port = parsedPort;
                         }
+                    } else {
+                        host = std::string(url);
                     }
                 }
                 auto ext = protocol::buildFileUploadExt(

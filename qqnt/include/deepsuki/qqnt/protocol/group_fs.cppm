@@ -57,6 +57,14 @@ struct OfflineUploadTicket {
     std::vector<std::string> uploadUrls;
 };
 
+struct OfflineFileFinalizeMetadata {
+    std::uint32_t field3{0};
+    std::vector<std::uint8_t> field100;
+    std::vector<std::uint8_t> field101;
+    std::uint32_t field110{0};
+    std::uint32_t timestamp1{0};
+};
+
 struct PrivateFileDownloadInfo {
     std::string url;
     std::string fileName;
@@ -171,6 +179,15 @@ struct PrivateFileDownloadInfo {
     std::span<const std::uint8_t> payload,
     std::string_view fallbackFileName = {});
 
+[[nodiscard]] std::vector<std::uint8_t> buildOfflineFileFinalizeOidb(
+    std::string_view senderUid,
+    std::string_view receiverUid,
+    std::string_view fileUuid,
+    std::string_view fileHash);
+
+[[nodiscard]] std::expected<OfflineFileFinalizeMetadata, std::string> parseOfflineFileFinalizeOidb(
+    std::span<const std::uint8_t> payload);
+
 [[nodiscard]] std::vector<std::uint8_t> buildPrivateFileMessage(
     std::uint64_t peerUin,
     std::string_view peerUid,
@@ -181,6 +198,8 @@ struct PrivateFileDownloadInfo {
     std::uint64_t fileSize,
     std::uint64_t clientSequence,
     std::uint32_t random,
-    std::uint32_t expireTime);
+    std::uint32_t expireTime,
+    std::string_view senderUid = {},
+    const OfflineFileFinalizeMetadata* finalize = nullptr);
 
 } // namespace deepsuki::qqnt::protocol

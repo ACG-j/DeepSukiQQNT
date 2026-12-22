@@ -73,6 +73,8 @@ void getMessage(
     };
     if (isGroup) {
         data["group_id"] = rec->peerUin;
+    } else {
+        data["user_id"] = rec->peerUin;
     }
     finish(okResp(std::move(data)));
 }

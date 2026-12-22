@@ -57,6 +57,41 @@ void mergeImageSegment(MessageSegment& dst, const MessageSegment& ntv2) {
     dst.busiType = ntv2.busiType;
 }
 
+std::optional<MessageSegment> parseNotOnlineFile(std::span<const std::uint8_t> fileSpan) {
+    MessageSegment seg;
+    seg.kind = SegmentKind::File;
+    std::uint32_t fileType = 0;
+    std::uint32_t subcmd = 0;
+    std::uint32_t downloadFlag = 0;
+    std::vector<std::uint8_t> md5Bytes;
+    visitFields(fileSpan, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
+        if (ff == 1 && fwt == Wire::Varint) {
+            (void)fr.readU32(fileType);
+        } else if (ff == 3 && fwt == Wire::LengthDelimited) {
+            (void)fr.readString(seg.fileId);
+        } else if (ff == 4 && fwt == Wire::LengthDelimited) {
+            (void)fr.readBytesVec(md5Bytes);
+        } else if (ff == 5 && fwt == Wire::LengthDelimited) {
+            (void)fr.readString(seg.fileName);
+        } else if (ff == 6 && fwt == Wire::Varint) {
+            (void)fr.readU64(seg.fileSize);
+        } else if (ff == 9 && fwt == Wire::Varint) {
+            (void)fr.readU32(subcmd);
+        } else if (ff == 12 && fwt == Wire::Varint) {
+            (void)fr.readU32(downloadFlag);
+        } else if (ff == 57 && fwt == Wire::LengthDelimited) {
+            (void)fr.readString(seg.fileHash);
+        } else {
+            (void)fr.skipField(fwt);
+        }
+    });
+    if (downloadFlag == 2 || (fileType == 1 && subcmd == 2) || seg.fileId.empty()) {
+        return std::nullopt;
+    }
+    seg.fileMd5 = bytesToHexLower(md5Bytes);
+    return seg;
+}
+
 }  // namespace
 
 BotMessage message_detail::parseCommonMessageInternal(std::span<const std::uint8_t> data, std::uint64_t selfUin) {
@@ -164,97 +199,103 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const std::uint8
     }
 
     std::span<const std::uint8_t> richTextSpan;
+    std::span<const std::uint8_t> msgContentSpan;
     visitFields(bodySpan, [&](ProtoReader& br, std::uint32_t bf, ProtoWireType bwt) {
         if (bf == 1 && bwt == Wire::LengthDelimited) {
             (void)br.readBytes(richTextSpan);
+        } else if (bf == 2 && bwt == Wire::LengthDelimited) {
+            (void)br.readBytes(msgContentSpan);
         } else {
             (void)br.skipField(bwt);
         }
     });
 
-    if (richTextSpan.empty()) {
-        return msg;
+    if (!richTextSpan.empty()) {
+        bool pendingLegacyImage = false;
+        visitFields(richTextSpan, [&](ProtoReader& rr, std::uint32_t rf, ProtoWireType rwt) {
+            if (rf == 2 && rwt == Wire::LengthDelimited) {
+                std::span<const std::uint8_t> elemSpan;
+                if (!rr.readBytes(elemSpan)) {
+                    return;
+                }
+                std::uint32_t commonSvc = 0;
+                std::uint32_t commonBusi = 0;
+                auto parsed = parseSingleElem(elemSpan, commonSvc, commonBusi);
+                if (!parsed.has_value()) {
+                    return;
+                }
+                if (commonSvc == 48 && (commonBusi == 10 || commonBusi == 20) && pendingLegacyImage &&
+                    !msg.segments.empty() && msg.segments.back().kind == SegmentKind::Image) {
+                    mergeImageSegment(msg.segments.back(), *parsed);
+                    pendingLegacyImage = false;
+                    return;
+                }
+                pendingLegacyImage = (parsed->kind == SegmentKind::Image && commonSvc == 0);
+                msg.segments.push_back(std::move(*parsed));
+            } else if (rf == 3 && rwt == Wire::LengthDelimited) {  // NotOnlineFile
+                std::span<const std::uint8_t> fileSpan;
+                if (!rr.readBytes(fileSpan)) {
+                    return;
+                }
+                if (auto seg = parseNotOnlineFile(fileSpan)) {
+                    msg.segments.push_back(std::move(*seg));
+                }
+            } else if (rf == 4 && rwt == Wire::LengthDelimited) {  // Ptt
+                std::span<const std::uint8_t> pttSpan;
+                if (!rr.readBytes(pttSpan)) {
+                    return;
+                }
+                MessageSegment seg;
+                seg.kind = SegmentKind::Record;
+                std::vector<std::uint8_t> uuidBytes;
+                std::vector<std::uint8_t> md5Bytes;
+                visitFields(pttSpan, [&](ProtoReader& pr, std::uint32_t pf, ProtoWireType pwt) {
+                    if (pf == 3 && pwt == Wire::LengthDelimited) {
+                        (void)pr.readBytesVec(uuidBytes);
+                    } else if (pf == 4 && pwt == Wire::LengthDelimited) {
+                        (void)pr.readBytesVec(md5Bytes);
+                    } else if (pf == 5 && pwt == Wire::LengthDelimited) {
+                        (void)pr.readString(seg.fileName);
+                    } else if (pf == 6 && pwt == Wire::Varint) {
+                        (void)pr.readU64(seg.fileSize);
+                    } else if (pf == 19 && pwt == Wire::Varint) {
+                        (void)pr.readU32(seg.duration);
+                    } else if (pf == 29 && pwt == Wire::Varint) {
+                        (void)pr.readU32(seg.subType);
+                    } else {
+                        (void)pr.skipField(pwt);
+                    }
+                });
+                seg.fileMd5 = bytesToHexLower(md5Bytes);
+                seg.fileId = !uuidBytes.empty() ? bytesToUtf8(uuidBytes) : seg.fileMd5;
+                msg.segments.push_back(std::move(seg));
+            } else {
+                (void)rr.skipField(rwt);
+            }
+        });
     }
 
-    bool pendingLegacyImage = false;
-    visitFields(richTextSpan, [&](ProtoReader& rr, std::uint32_t rf, ProtoWireType rwt) {
-        if (rf == 2 && rwt == Wire::LengthDelimited) {
-            std::span<const std::uint8_t> elemSpan;
-            if (!rr.readBytes(elemSpan)) {
-                return;
-            }
-            std::uint32_t commonSvc = 0;
-            std::uint32_t commonBusi = 0;
-            auto parsed = parseSingleElem(elemSpan, commonSvc, commonBusi);
-            if (!parsed.has_value()) {
-                return;
-            }
-            if (commonSvc == 48 && (commonBusi == 10 || commonBusi == 20) && pendingLegacyImage &&
-                !msg.segments.empty() && msg.segments.back().kind == SegmentKind::Image) {
-                mergeImageSegment(msg.segments.back(), *parsed);
-                pendingLegacyImage = false;
-                return;
-            }
-            pendingLegacyImage = (parsed->kind == SegmentKind::Image && commonSvc == 0);
-            msg.segments.push_back(std::move(*parsed));
-        } else if (rf == 3 && rwt == Wire::LengthDelimited) {  // NotOnlineFile
-            std::span<const std::uint8_t> fileSpan;
-            if (!rr.readBytes(fileSpan)) {
-                return;
-            }
-            MessageSegment seg;
-            seg.kind = SegmentKind::File;
-            std::vector<std::uint8_t> md5Bytes;
-            visitFields(fileSpan, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
-                if (ff == 3 && fwt == Wire::LengthDelimited) {
-                    (void)fr.readString(seg.fileId);
-                } else if (ff == 4 && fwt == Wire::LengthDelimited) {
-                    (void)fr.readBytesVec(md5Bytes);
-                } else if (ff == 5 && fwt == Wire::LengthDelimited) {
-                    (void)fr.readString(seg.fileName);
-                } else if (ff == 6 && fwt == Wire::Varint) {
-                    (void)fr.readU64(seg.fileSize);
-                } else if (ff == 57 && fwt == Wire::LengthDelimited) {
-                    (void)fr.readString(seg.fileHash);
-                } else {
-                    (void)fr.skipField(fwt);
+    if (!msgContentSpan.empty() &&
+        (msg.contentType == 529 || msg.contentType == 166 || msg.contentType == 141)) {
+        visitFields(msgContentSpan, [&](ProtoReader& mr, std::uint32_t mf, ProtoWireType mwt) {
+            if (mf == 1 && mwt == Wire::LengthDelimited) {  // FileExtra.file (NotOnlineFile)
+                std::span<const std::uint8_t> fileSpan;
+                if (!mr.readBytes(fileSpan)) {
+                    return;
                 }
-            });
-            seg.fileMd5 = bytesToHexLower(md5Bytes);
-            msg.segments.push_back(std::move(seg));
-        } else if (rf == 4 && rwt == Wire::LengthDelimited) {  // Ptt
-            std::span<const std::uint8_t> pttSpan;
-            if (!rr.readBytes(pttSpan)) {
-                return;
-            }
-            MessageSegment seg;
-            seg.kind = SegmentKind::Record;
-            std::vector<std::uint8_t> uuidBytes;
-            std::vector<std::uint8_t> md5Bytes;
-            visitFields(pttSpan, [&](ProtoReader& pr, std::uint32_t pf, ProtoWireType pwt) {
-                if (pf == 3 && pwt == Wire::LengthDelimited) {
-                    (void)pr.readBytesVec(uuidBytes);
-                } else if (pf == 4 && pwt == Wire::LengthDelimited) {
-                    (void)pr.readBytesVec(md5Bytes);
-                } else if (pf == 5 && pwt == Wire::LengthDelimited) {
-                    (void)pr.readString(seg.fileName);
-                } else if (pf == 6 && pwt == Wire::Varint) {
-                    (void)pr.readU64(seg.fileSize);
-                } else if (pf == 19 && pwt == Wire::Varint) {
-                    (void)pr.readU32(seg.duration);
-                } else if (pf == 29 && pwt == Wire::Varint) {
-                    (void)pr.readU32(seg.subType);
-                } else {
-                    (void)pr.skipField(pwt);
+                if (auto seg = parseNotOnlineFile(fileSpan)) {
+                    const bool duplicate = std::ranges::any_of(msg.segments, [&](const MessageSegment& existing) {
+                        return existing.kind == SegmentKind::File && existing.fileId == seg->fileId;
+                    });
+                    if (!duplicate) {
+                        msg.segments.push_back(std::move(*seg));
+                    }
                 }
-            });
-            seg.fileMd5 = bytesToHexLower(md5Bytes);
-            seg.fileId = !uuidBytes.empty() ? bytesToUtf8(uuidBytes) : seg.fileMd5;
-            msg.segments.push_back(std::move(seg));
-        } else {
-            (void)rr.skipField(rwt);
-        }
-    });
+            } else {
+                (void)mr.skipField(mwt);
+            }
+        });
+    }
 
     return msg;
 }

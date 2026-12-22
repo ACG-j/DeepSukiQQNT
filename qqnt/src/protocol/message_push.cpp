@@ -118,6 +118,17 @@ ParsedMsgPushPacket parseMsgPushPacket(
             return parseCommonMessageInternal(commonMsgSpan, selfUin);
         }
 
+        if (contentType == 529) {
+            if (contentSubType == 7) {
+                return std::unexpected("Unsupported 0x211 subtype 7 (dataline)");
+            }
+            auto msg = parseCommonMessageInternal(commonMsgSpan, selfUin);
+            if (msg.segments.empty()) {
+                return std::unexpected("Ignored offline file receipt or empty 0x211 push");
+            }
+            return msg;
+        }
+
         if (contentType == 732) {
             return parse0x2DCNotice(contentSubType, selfUin, msgContent);
         }
