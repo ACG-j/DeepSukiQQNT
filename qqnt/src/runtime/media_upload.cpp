@@ -166,13 +166,26 @@ void detail::uploadRich(
                         callback(std::unexpected(parsed.error()));
                         return;
                     }
-                    if (parsed->uKey.empty()) {
-                        segment.preparedElems = protocol::buildNtv2MessageElems(isGroup, kind, parsed->compatInner, parsed->msgInfo);
-                        segment.fileId = parsed->fileUuid;
+                    auto finish = [isGroup, kind, &segment, callback](const protocol::RichUploadResponse& res) mutable {
+                        if (kind == RichMediaKind::Record && !isGroup) {
+                            auto compat = protocol::extractRecordRichTextCompat(res.compatInner);
+                            if (!compat.has_value()) {
+                                callback(std::unexpected(compat.error()));
+                                return;
+                            }
+                            segment.preparedRichText = std::move(*compat);
+                        } else {
+                            segment.preparedRichText.clear();
+                        }
+                        segment.preparedElems = protocol::buildNtv2MessageElems(isGroup, kind, res.compatInner, res.msgInfo);
+                        segment.fileId = res.fileUuid;
                         callback({});
+                    };
+                    if (parsed->uKey.empty()) {
+                        finish(*parsed);
                         return;
                     }
-                    withHighwaySession(session, [=, &segment, callback = std::move(callback), parsed = std::move(*parsed)](auto ticket) mutable {
+                    withHighwaySession(session, [=, finish = std::move(finish), callback = std::move(callback), parsed = std::move(*parsed)](auto ticket) mutable {
                         if (!ticket.has_value()) {
                             callback(std::unexpected(ticket.error()));
                             return;
@@ -181,15 +194,12 @@ void detail::uploadRich(
                             parsed.fileUuid, parsed.uKey, parsed.fileSha1Hex, parsed.httpUrls, parsed.msgInfo);
                         putHighway(session, *ticket, protocol::richHighwayCommandId(kind, isGroup, false), std::move(ext),
                                    main->bytes, parsed.httpUrls,
-                                   [=, &segment, callback = std::move(callback)](auto put) mutable {
+                                   [=, finish = std::move(finish), callback = std::move(callback)](auto put) mutable {
                                        if (!put.has_value()) {
                                            callback(std::unexpected(put.error()));
                                            return;
                                        }
-                                       segment.preparedElems = protocol::buildNtv2MessageElems(
-                                           isGroup, kind, parsed.compatInner, parsed.msgInfo);
-                                       segment.fileId = parsed.fileUuid;
-                                       callback({});
+                                       finish(parsed);
                                    });
                     });
                 });

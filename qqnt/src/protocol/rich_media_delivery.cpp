@@ -101,7 +101,10 @@ std::vector<std::vector<std::uint8_t>> buildNtv2MessageElems(
     std::span<const std::uint8_t> compatInner,
     std::span<const std::uint8_t> msgInfo) {
     std::vector<std::vector<std::uint8_t>> elems;
-    if (!compatInner.empty()) {
+    // Only images carry NotOnlineImage (field 4) / CustomFace (field 8) compat elements.
+    // Record compatQMsg is a RichText payload (field 4 ptt) appended at RichText level,
+    // and Video compatQMsg is a VideoFile (field 19) rather than an image element.
+    if (kind == RichMediaKind::Image && !compatInner.empty()) {
         ProtoWriter compat;
         compat.bytesField(isGroup ? 8 : 4, compatInner);
         elems.push_back(compat.take());
@@ -125,6 +128,37 @@ std::vector<std::vector<std::uint8_t>> buildNtv2MessageElems(
         true);
     elems.push_back(elem.take());
     return elems;
+}
+
+std::expected<std::vector<std::uint8_t>, std::string> extractRecordRichTextCompat(
+    std::span<const std::uint8_t> compatInner) {
+    if (compatInner.empty()) {
+        return {};
+    }
+    ProtoReader reader(compatInner);
+    std::uint32_t field = 0;
+    std::uint32_t wt = 0;
+    bool hasPtt = false;
+    while (!reader.done() && reader.nextField(field, wt)) {
+        if (field == 4 && wt == proto_fields::Wire::LengthDelimited) {
+            std::span<const std::uint8_t> ptt;
+            if (!reader.readBytes(ptt)) {
+                return std::unexpected(std::string("malformed private voice compatQMsg"));
+            }
+            if (!ptt.empty()) {
+                hasPtt = true;
+            }
+        } else if (!reader.skipField(wt)) {
+            return std::unexpected(std::string("malformed private voice compatQMsg"));
+        }
+    }
+    if (reader.failed()) {
+        return std::unexpected(std::string("malformed private voice compatQMsg"));
+    }
+    if (!hasPtt) {
+        return std::unexpected(std::string("private voice upload returned incomplete compatQMsg (missing RichText.ptt)"));
+    }
+    return std::vector<std::uint8_t>(compatInner.begin(), compatInner.end());
 }
 
 } // namespace deepsuki::qqnt::protocol

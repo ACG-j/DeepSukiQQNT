@@ -245,17 +245,27 @@ std::vector<std::uint8_t> buildSendMsgRequest(
     req.nestedField(
         3,
         [&](ProtoWriter& body) {
-            body.nestedField(
-                1,
-                [&](ProtoWriter& rt) {
-                    for (const auto& seg : segments) {
-                        auto encodedElems = encodeSegmentElems(seg, isGroup);
-                        for (const auto& elemBytes : encodedElems) {
-                            rt.messageField(2, elemBytes);
-                        }
+            ProtoWriter rt;
+            std::size_t recordCount = 0;
+            std::span<const std::uint8_t> voiceCompat;
+            for (const auto& seg : segments) {
+                if (seg.kind == SegmentKind::Record) {
+                    ++recordCount;
+                    if (!seg.preparedRichText.empty()) {
+                        voiceCompat = seg.preparedRichText;
                     }
-                },
-                true);
+                }
+                auto encodedElems = encodeSegmentElems(seg, isGroup);
+                for (const auto& elemBytes : encodedElems) {
+                    rt.messageField(2, elemBytes);
+                }
+            }
+            auto richText = rt.take();
+            // Private voice compatQMsg is a serialized RichText (field 4 ptt plus server extensions).
+            if (!isGroup && recordCount == 1 && !voiceCompat.empty()) {
+                richText.insert(richText.end(), voiceCompat.begin(), voiceCompat.end());
+            }
+            body.messageField(1, richText);
         },
         true);
 

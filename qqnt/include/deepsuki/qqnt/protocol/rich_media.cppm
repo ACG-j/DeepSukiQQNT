@@ -132,6 +132,9 @@ struct RKeyEntry {
     std::span<const std::uint8_t> compatInner,
     std::span<const std::uint8_t> msgInfo);
 
+[[nodiscard]] std::expected<std::vector<std::uint8_t>, std::string> extractRecordRichTextCompat(
+    std::span<const std::uint8_t> compatInner);
+
 [[nodiscard]] std::string upperHex(std::span<const std::uint8_t> bytes);
 [[nodiscard]] std::expected<std::vector<std::uint8_t>, std::string> parseHex(std::string_view hex);
 
