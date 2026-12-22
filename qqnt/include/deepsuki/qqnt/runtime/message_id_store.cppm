@@ -2,6 +2,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <expected>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -40,6 +41,7 @@ class MessageIdStore {
 public:
     explicit MessageIdStore(std::size_t maxEntries = 50000);
 
+    std::expected<void, std::string> setStateFile(std::string path);
     std::int64_t record(const protocol::BotMessage& message);
     void markRecalled(protocol::ChatType chatType, std::uint64_t peerUin, std::uint64_t sequence);
     void markRecalledById(std::int64_t messageId);
@@ -75,9 +77,13 @@ private:
     std::size_t maxEntries_{50000};
     mutable std::mutex mutex_;
     std::int64_t nextId_{1};
+    std::int64_t reservedNextId_{0};
+    std::string stateFile_;
     std::deque<std::int64_t> order_;
     std::unordered_map<std::int64_t, MessageRecord> byId_;
     std::unordered_map<SeqKey, std::int64_t, SeqKeyHash> idBySeq_;
+
+    std::expected<void, std::string> reserveLocked(std::int64_t minNext);
 };
 
 }  // namespace deepsuki::qqnt::runtime

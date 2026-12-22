@@ -387,3 +387,36 @@ TEST_CASE("BotClient answers #suki locally and can be turned off") {
     REQUIRE(destroyPromise2.get_future().wait_for(3s) == std::future_status::ready);
     CHECK(mock.frameError() == "");
 }
+
+TEST_CASE("MessageIdStore persists high-water mark across restarts") {
+    const auto stateFile =
+        std::filesystem::temp_directory_path() /
+        ("deepsuki_msgid_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".state");
+    std::error_code ec;
+    std::filesystem::remove(stateFile, ec);
+
+    protocol::BotMessage msg1;
+    msg1.chatType = protocol::ChatType::Private;
+    msg1.peerUin = 12345;
+    msg1.sequence = 1;
+
+    int64_t firstId = 0;
+    {
+        runtime::MessageIdStore store;
+        REQUIRE(store.setStateFile(stateFile.string()).has_value());
+        firstId = store.record(msg1);
+        CHECK(firstId > 1);
+    }
+
+    int64_t secondId = 0;
+    {
+        runtime::MessageIdStore store2;
+        REQUIRE(store2.setStateFile(stateFile.string()).has_value());
+        protocol::BotMessage msg2 = msg1;
+        msg2.sequence = 2;
+        secondId = store2.record(msg2);
+        CHECK(secondId >= firstId + 1024);
+    }
+
+    std::filesystem::remove(stateFile, ec);
+}

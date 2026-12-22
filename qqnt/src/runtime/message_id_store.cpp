@@ -4,6 +4,20 @@ import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::runtime {
 
+namespace {
+
+constexpr std::int64_t kReserveBlock = 1024;
+constexpr std::int64_t kIdSeedEpoch = 1700000000LL;
+
+std::int64_t initialSeedId() {
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+                         std::chrono::system_clock::now().time_since_epoch())
+                         .count();
+    return std::max<std::int64_t>(1, now - kIdSeedEpoch);
+}
+
+}  // namespace
+
 std::size_t MessageIdStore::SeqKeyHash::operator()(const SeqKey& k) const noexcept {
     const std::size_t h1 = std::hash<std::uint64_t>{}(k.peerUin);
     const std::size_t h2 = std::hash<std::uint64_t>{}(k.sequence);
@@ -12,6 +26,61 @@ std::size_t MessageIdStore::SeqKeyHash::operator()(const SeqKey& k) const noexce
 
 MessageIdStore::MessageIdStore(std::size_t maxEntries)
     : maxEntries_(maxEntries == 0 ? 1 : maxEntries) {}
+
+std::expected<void, std::string> MessageIdStore::reserveLocked(std::int64_t minNext) {
+    const std::int64_t target = minNext + kReserveBlock;
+    const std::filesystem::path statePath(stateFile_);
+    if (const auto parent = statePath.parent_path(); !parent.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(parent, ec);
+        if (ec) {
+            return std::unexpected("failed to create message id state directory: " + ec.message());
+        }
+    }
+    const std::filesystem::path tmpPath = stateFile_ + ".tmp";
+    {
+        std::ofstream out(tmpPath, std::ios::trunc);
+        if (!out) {
+            return std::unexpected("failed to open message id state temp file: " + tmpPath.string());
+        }
+        out << target << '\n';
+        out.flush();
+        if (!out) {
+            return std::unexpected("failed to write message id state temp file: " + tmpPath.string());
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmpPath, statePath, ec);
+    if (ec) {
+        std::filesystem::remove(tmpPath, ec);
+        return std::unexpected("failed to replace message id state file: " + statePath.string());
+    }
+    reservedNextId_ = target;
+    return {};
+}
+
+std::expected<void, std::string> MessageIdStore::setStateFile(std::string path) {
+    std::lock_guard lock(mutex_);
+    if (path.empty()) {
+        stateFile_.clear();
+        reservedNextId_ = 0;
+        return {};
+    }
+    std::int64_t loaded = 0;
+    {
+        std::ifstream in(path);
+        if (in) {
+            std::int64_t value = 0;
+            if (in >> value && value > 0) {
+                loaded = value;
+            }
+        }
+    }
+    const std::int64_t floorId = loaded > 0 ? loaded : initialSeedId();
+    nextId_ = std::max(nextId_, floorId);
+    stateFile_ = std::move(path);
+    return reserveLocked(nextId_);
+}
 
 std::int64_t MessageIdStore::record(const protocol::BotMessage& message) {
     std::lock_guard lock(mutex_);
@@ -27,6 +96,9 @@ std::int64_t MessageIdStore::record(const protocol::BotMessage& message) {
         }
     }
 
+    if (!stateFile_.empty() && nextId_ >= reservedNextId_) {
+        (void)reserveLocked(nextId_);
+    }
     const std::int64_t id = nextId_++;
     MessageRecord rec;
     rec.messageId = id;
