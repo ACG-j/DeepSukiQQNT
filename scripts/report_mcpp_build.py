@@ -79,5 +79,7 @@ def summarize(report, record=None):
 
 
 if __name__ == '__main__':
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
     record = Path(sys.argv[2]) if len(sys.argv) > 2 else (Path(os.environ['MCPP_BUILD_RECORD']) if os.getenv('MCPP_BUILD_RECORD') else None)
     summarize(Path(sys.argv[1]), record)
