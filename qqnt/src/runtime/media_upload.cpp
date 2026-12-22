@@ -25,6 +25,16 @@ std::span<const std::uint8_t> first10m(const std::vector<std::uint8_t>& bytes) {
     return std::span<const std::uint8_t>(bytes.data(), std::min<std::size_t>(bytes.size(), 10U * 1024U * 1024U));
 }
 
+std::uint32_t nextRandomU32() {
+    static thread_local std::mt19937 rng{std::random_device{}()};
+    return rng();
+}
+
+std::uint64_t nextFileClientSequence() {
+    static std::atomic<std::uint64_t> seq{0};
+    return seq.fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
 void withHighwaySession(
     const std::shared_ptr<session::BotSession>& session,
     std::function<void(std::expected<protocol::HighwaySessionResult, std::string>)> callback) {
@@ -228,7 +238,7 @@ void uploadGroupFileBytes(
             }
             const std::string fileId = ticket->fileId;
             auto feed = [session, groupUin, fileId, callback]() {
-                const std::uint32_t random = 1;
+                const std::uint32_t random = nextRandomU32() & 0x7fffffffU;
                 detail::sendMediaRequest(session, "OidbSvcTrpcTcp.0x6d9_4", protocol::buildGroupFileFeedOidb(groupUin, fileId, random),
                     [callback = std::move(callback), fileId](auto feedBody) {
                         if (!feedBody.has_value()) {
@@ -256,8 +266,8 @@ void uploadGroupFileBytes(
                                              ? std::string()
                                              : ticket.uploadIp;
                 auto ext = protocol::buildFileUploadExt(
-                    session->uin(), groupUin, fileName, bytes.size(), md5, ticket.fileKey, md510, tri, ticket.fileId,
-                    ticket.checkKey, host, ticket.uploadPort == 0 ? 80 : ticket.uploadPort, true);
+                    session->uin(), groupUin, fileName, bytes.size(), md5, ticket.checkKey, md510, tri, ticket.fileId,
+                    ticket.fileKey, host, ticket.uploadPort == 0 ? 80 : ticket.uploadPort, true);
                 std::vector<std::string> fallback;
                 if (!ticket.uploadIp.empty()) {
                     fallback.push_back("http://" + ticket.uploadIp + ":" + std::to_string(ticket.uploadPort == 0 ? 80 : ticket.uploadPort) + "/");
@@ -280,7 +290,7 @@ void uploadPrivateFileBytes(
     std::string peerUid,
     std::string fileName,
     std::vector<std::uint8_t> bytes,
-    std::function<void(std::expected<protocol::SendMessageResult, std::string>)> callback) {
+    std::function<void(std::expected<PrivateFileUploadResult, std::string>)> callback) {
     if (bytes.size() > 0xffffffffULL) {
         callback(std::unexpected(std::string("private file exceeds 4 GiB")));
         return;
@@ -307,14 +317,27 @@ void uploadPrivateFileBytes(
             const auto fileSize = bytes.size();
             auto sendMsg = [session, peerUin, peerUid, fileName, md510, fileUuid, crcMedia, fileSize, callback]() {
                 const auto now = static_cast<std::uint32_t>(std::time(nullptr));
+                const std::uint64_t clientSeq = nextFileClientSequence();
+                const std::uint32_t random = nextRandomU32();
                 auto msg = protocol::buildPrivateFileMessage(
-                    peerUin, peerUid, fileName, fileUuid, crcMedia, md510, fileSize, 1, now, now + 7 * 24 * 3600);
-                detail::sendMediaRequest(session, "MessageSvc.PbSendMsg", std::move(msg), [callback](auto sent) {
+                    peerUin, peerUid, fileName, fileUuid, crcMedia, md510, fileSize, clientSeq, random, now + 7 * 24 * 3600);
+                detail::sendMediaRequest(session, "MessageSvc.PbSendMsg", std::move(msg), [callback, fileUuid](auto sent) {
                     if (!sent.has_value()) {
                         callback(std::unexpected(sent.error()));
                         return;
                     }
-                    callback(protocol::parseSendMsgResponse(*sent));
+                    auto parsed = protocol::parseSendMsgResponse(*sent);
+                    if (!parsed.has_value()) {
+                        callback(std::unexpected(parsed.error()));
+                        return;
+                    }
+                    if (parsed->result != 0) {
+                        callback(std::unexpected(
+                            "PbSendMsg rejected with result " + std::to_string(parsed->result) +
+                            (parsed->errorMessage.empty() ? "" : ": " + parsed->errorMessage)));
+                        return;
+                    }
+                    callback(PrivateFileUploadResult{.sent = std::move(*parsed), .fileId = fileUuid});
                 });
             };
             if (ticket->exists) {

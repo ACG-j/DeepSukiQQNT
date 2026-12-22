@@ -183,13 +183,18 @@ void MessageSender::prepare(
                 }
                 return;
             }
-            if (prepared->alreadySent.has_value() && prepared->segments.empty()) {
-                if (callback) {
-                    SentMessageInfo info;
-                    info.protocolResult = *prepared->alreadySent;
-                    callback(std::move(info));
+            if (prepared->alreadySent.has_value()) {
+                std::erase_if(prepared->segments, [](const protocol::MessageSegment& seg) {
+                    return seg.kind == protocol::SegmentKind::File;
+                });
+                if (prepared->segments.empty()) {
+                    if (callback) {
+                        SentMessageInfo info;
+                        info.protocolResult = *prepared->alreadySent;
+                        callback(std::move(info));
+                    }
+                    return;
                 }
-                return;
             }
             sendPrepared(weak, std::move(target), std::move(prepared->segments), std::move(callback));
         });
