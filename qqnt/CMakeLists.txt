@@ -275,6 +275,7 @@ target_sources(deepsuki_qqnt PUBLIC FILE_SET CXX_MODULES
           include/deepsuki/qqnt/highway/frame.cppm
           src/protocol/proto_fields.cppm
           src/protocol/contact_fs_oidb_reply.cppm
+          src/protocol/ftn_url.cppm
           src/protocol/contact_profile_wire.cppm
           src/protocol/group_fs_ack.cppm
           src/protocol/group_fs_request_ids.cppm

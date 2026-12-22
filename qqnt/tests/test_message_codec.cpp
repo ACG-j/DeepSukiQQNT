@@ -90,3 +90,107 @@ TEST_CASE("Message codec encodes and parses segments, push messages, and 0x2DC/0
     CHECK(rn.operatorUid == "u_admin");
     CHECK(rn.tip == "withdrawn");
 }
+
+TEST_CASE("Message codec decodes group TransElem(24) files and private NotOnlineFile file_hash") {
+    auto buildGroupFilePush = [](const std::vector<uint8_t>& md5Field, bool truncate = false) {
+        ProtoWriter info;
+        info.varintField(1, 102);
+        info.stringField(2, "/group-file-id-1");
+        info.varintField(3, 4096);
+        info.stringField(4, "report.pdf");
+        if (!md5Field.empty()) {
+            info.bytesField(8, md5Field);
+        }
+        ProtoWriter inner;
+        inner.bytesField(2, info.data());
+        ProtoWriter extra;
+        extra.varintField(1, 6);
+        extra.stringField(2, "fallback.pdf");
+        extra.bytesField(7, inner.data());
+        const auto extraBytes = extra.data();
+        std::vector<uint8_t> elemValue;
+        elemValue.push_back(0x00);
+        const std::size_t declaredLen = truncate ? extraBytes.size() + 10 : extraBytes.size();
+        elemValue.push_back(static_cast<uint8_t>((declaredLen >> 8) & 0xFF));
+        elemValue.push_back(static_cast<uint8_t>(declaredLen & 0xFF));
+        elemValue.insert(elemValue.end(), extraBytes.begin(), extraBytes.end());
+
+        ProtoWriter push;
+        push.nestedField(1, [&](ProtoWriter& cm) {
+            cm.nestedField(1, [](ProtoWriter& rh) {
+                rh.varintField(1, 777);
+                rh.nestedField(8, [](ProtoWriter& grp) { grp.varintField(1, 123456); });
+            });
+            cm.nestedField(2, [](ProtoWriter& ch) { ch.varintField(1, 82); });
+            cm.nestedField(3, [&](ProtoWriter& b) {
+                b.nestedField(1, [&](ProtoWriter& rt) {
+                    rt.nestedField(2, [&](ProtoWriter& elem) {
+                        elem.nestedField(5, [&](ProtoWriter& trans) {
+                            trans.varintField(1, 24);
+                            trans.bytesField(2, elemValue);
+                        });
+                    });
+                });
+            });
+        });
+        return push.data();
+    };
+
+    // Raw 16-byte MD5
+    std::vector<uint8_t> rawMd5(16, 0xAB);
+    const auto rawEv = protocol::parseMsgPush(buildGroupFilePush(rawMd5), 10001);
+    REQUIRE(rawEv.has_value());
+    REQUIRE(std::holds_alternative<protocol::BotMessage>(*rawEv));
+    const auto& rawMsg = std::get<protocol::BotMessage>(*rawEv);
+    REQUIRE(rawMsg.segments.size() == 1);
+    CHECK(rawMsg.segments[0].kind == protocol::SegmentKind::File);
+    CHECK(rawMsg.segments[0].busiType == 102);
+    CHECK(rawMsg.segments[0].fileId == "/group-file-id-1");
+    CHECK(rawMsg.segments[0].fileName == "report.pdf");
+    CHECK(rawMsg.segments[0].fileSize == 4096);
+    CHECK(rawMsg.segments[0].fileMd5 == "abababababababababababababababab");
+
+    // ASCII hex MD5 string
+    const std::string hexStr = "0123456789abcdef0123456789abcdef";
+    std::vector<uint8_t> hexBytes(hexStr.begin(), hexStr.end());
+    const auto hexEv = protocol::parseMsgPush(buildGroupFilePush(hexBytes), 10001);
+    REQUIRE(hexEv.has_value());
+    const auto& hexMsg = std::get<protocol::BotMessage>(*hexEv);
+    REQUIRE(hexMsg.segments.size() == 1);
+    CHECK(hexMsg.segments[0].fileMd5 == hexStr);
+
+    // Truncated length header must be rejected safely
+    const auto truncEv = protocol::parseMsgPush(buildGroupFilePush(rawMd5, true), 10001);
+    REQUIRE(truncEv.has_value());
+    CHECK(std::get<protocol::BotMessage>(*truncEv).segments.empty());
+
+    // Private NotOnlineFile with field 57 (file_hash)
+    ProtoWriter privPush;
+    privPush.nestedField(1, [&](ProtoWriter& cm) {
+        cm.nestedField(1, [](ProtoWriter& rh) {
+            rh.varintField(1, 777);
+            rh.varintField(5, 10001);
+        });
+        cm.nestedField(2, [](ProtoWriter& ch) { ch.varintField(1, 166); });
+        cm.nestedField(3, [&](ProtoWriter& b) {
+            b.nestedField(1, [&](ProtoWriter& rt) {
+                rt.nestedField(3, [&](ProtoWriter& f) {
+                    f.stringField(3, "offline-uuid-1");
+                    f.bytesField(4, rawMd5);
+                    f.stringField(5, "notes.txt");
+                    f.varintField(6, 512);
+                    f.stringField(57, "crc-hash-xyz");
+                });
+            });
+        });
+    });
+    const auto privEv = protocol::parseMsgPush(privPush.data(), 10001);
+    REQUIRE(privEv.has_value());
+    const auto& privMsg = std::get<protocol::BotMessage>(*privEv);
+    REQUIRE(privMsg.segments.size() == 1);
+    CHECK(privMsg.segments[0].kind == protocol::SegmentKind::File);
+    CHECK(privMsg.segments[0].fileId == "offline-uuid-1");
+    CHECK(privMsg.segments[0].fileName == "notes.txt");
+    CHECK(privMsg.segments[0].fileSize == 512);
+    CHECK(privMsg.segments[0].fileHash == "crc-hash-xyz");
+}

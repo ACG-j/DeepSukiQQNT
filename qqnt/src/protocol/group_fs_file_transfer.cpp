@@ -2,6 +2,7 @@ module deepsuki.qqnt.protocol.group_fs;
 import std;
 import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.protocol.contact_fs_oidb_reply;
+import deepsuki.qqnt.protocol.ftn_url;
 import deepsuki.qqnt.protocol.group_fs_ack;
 import deepsuki.qqnt.protocol.group_fs_request_ids;
 import deepsuki.qqnt.protocol.oidb;
@@ -108,13 +109,7 @@ std::expected<std::string, std::string> parseGroupFileDownloadOidb(
     if (host.empty() || urlBytes.empty()) {
         return std::unexpected(std::string("group file download response has no URL"));
     }
-    static constexpr char kHex[] = "0123456789ABCDEF";
-    std::string hex(urlBytes.size() * 2, '0');
-    for (std::size_t i = 0; i < urlBytes.size(); ++i) {
-        hex[i * 2] = kHex[urlBytes[i] >> 4];
-        hex[i * 2 + 1] = kHex[urlBytes[i] & 0x0f];
-    }
-    return "https://" + host + "/ftn_handler/" + hex + "/?fname=" + std::string(fileName);
+    return ftn_url::formatFtnDownloadUrl(host, urlBytes, fileName);
 }
 
 std::vector<std::uint8_t> buildGroupFileFeedOidb(
