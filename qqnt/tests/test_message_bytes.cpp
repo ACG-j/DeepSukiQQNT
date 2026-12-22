@@ -84,3 +84,23 @@ TEST_CASE("Recall and essence requests keep their distinct envelopes", "[message
           bytes("08011a027537221408051006188680808080808080012008280030092a04080010003000"));
     CHECK(buildSetEssenceOidb(42, 5, 6, true) == bytes("08ac1d10012206082a10051806"));
 }
+
+TEST_CASE("Private single record appends compat RichText.ptt outside elems", "[message_split]") {
+    MessageSegment rec;
+    rec.kind = SegmentKind::Record;
+    rec.preparedElems = {bytes("aa03020830")};
+    rec.preparedRichText = bytes("22031a0170");
+
+    // Private single record: RichText contains field 2 (elem) followed by raw compat field 4 (ptt).
+    const auto priv = buildSendMsgRequest({ChatType::Private, 0, 7, "u7"}, std::span(&rec, 1), 5, 6);
+    CHECK(priv == bytes("0a080a06080712027537120808011000180020001a0e0a0c1205aa0302083022031a017020052806"));
+
+    // Group record does not append compatQMsg to RichText.
+    const auto grp = buildSendMsgRequest({ChatType::Group, 42, 0, {}}, std::span(&rec, 1), 5, 6);
+    CHECK(grp == bytes("0a041202082a120808011000180020001a090a071205aa0302083020052806"));
+
+    // Multiple records omit single-record compatQMsg.
+    const std::vector<MessageSegment> two{rec, rec};
+    const auto multi = buildSendMsgRequest({ChatType::Private, 0, 7, "u7"}, two, 5, 6);
+    CHECK(multi == bytes("0a080a06080712027537120808011000180020001a100a0e1205aa030208301205aa0302083020052806"));
+}

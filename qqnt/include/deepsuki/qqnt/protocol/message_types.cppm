@@ -90,6 +90,7 @@ struct MessageSegment {
     std::vector<std::uint8_t> ntv2IndexNode;  // Original download descriptor, separate from display metadata.
     std::vector<std::uint8_t> rawElem;
     std::vector<std::vector<std::uint8_t>> preparedElems;
+    std::vector<std::uint8_t> preparedRichText;
 
     std::vector<ForwardNode> forwardNodes;
 

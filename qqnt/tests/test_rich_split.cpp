@@ -196,3 +196,45 @@ TEST_CASE("Rich media Highway extension preserves empty MsgInfo bodies and port 
     const Bytes prefix(ext.begin(), ext.end() - 6);
     CHECK(protocol::buildNtv2HighwayExt("F", "K", "xx", {"http://host:bad/p"}, msgInfo) == prefix);
 }
+
+TEST_CASE("Rich media message elements wrap compatQMsg only for images", "[rich_split]") {
+    const Bytes compat{0x22, 0x03, 0x1a, 0x01, 'p'};
+    const Bytes msgInfo{0x0a, 0x00};
+
+    // Images emit NotOnlineImage (4) / CustomFace (8) followed by CommonElem (53).
+    const auto privImg = protocol::buildNtv2MessageElems(false, RichMediaKind::Image, compat, msgInfo);
+    REQUIRE(privImg.size() == 2);
+    CHECK(privImg[0][0] == 0x22);  // Elem field 4
+    CHECK(privImg[1] == Bytes{0xaa, 0x03, 0x08, 0x08, 0x30, 0x12, 0x02, 0x0a, 0x00, 0x18, 0x0a});
+
+    const auto grpImg = protocol::buildNtv2MessageElems(true, RichMediaKind::Image, compat, msgInfo);
+    REQUIRE(grpImg.size() == 2);
+    CHECK(grpImg[0][0] == 0x42);  // Elem field 8
+    CHECK(grpImg[1] == Bytes{0xaa, 0x03, 0x08, 0x08, 0x30, 0x12, 0x02, 0x0a, 0x00, 0x18, 0x14});
+
+    // Record and Video never wrap compatQMsg into NotOnlineImage / CustomFace.
+    const auto privRec = protocol::buildNtv2MessageElems(false, RichMediaKind::Record, compat, msgInfo);
+    REQUIRE(privRec.size() == 1);
+    CHECK(privRec[0] == Bytes{0xaa, 0x03, 0x08, 0x08, 0x30, 0x12, 0x02, 0x0a, 0x00, 0x18, 0x0c});
+
+    const auto grpRec = protocol::buildNtv2MessageElems(true, RichMediaKind::Record, compat, msgInfo);
+    REQUIRE(grpRec.size() == 1);
+    CHECK(grpRec[0] == Bytes{0xaa, 0x03, 0x08, 0x08, 0x30, 0x12, 0x02, 0x0a, 0x00, 0x18, 0x16});
+
+    const auto privVid = protocol::buildNtv2MessageElems(false, RichMediaKind::Video, compat, msgInfo);
+    REQUIRE(privVid.size() == 1);
+    CHECK(privVid[0] == Bytes{0xaa, 0x03, 0x08, 0x08, 0x30, 0x12, 0x02, 0x0a, 0x00, 0x18, 0x0b});
+
+    const auto grpVid = protocol::buildNtv2MessageElems(true, RichMediaKind::Video, compat, msgInfo);
+    REQUIRE(grpVid.size() == 1);
+    CHECK(grpVid[0] == Bytes{0xaa, 0x03, 0x08, 0x08, 0x30, 0x12, 0x02, 0x0a, 0x00, 0x18, 0x15});
+
+    // Private voice compat extraction validates field 4 (RichText.ptt).
+    const auto okCompat = protocol::extractRecordRichTextCompat(compat);
+    REQUIRE(okCompat.has_value());
+    CHECK(*okCompat == compat);
+    CHECK(protocol::extractRecordRichTextCompat({})->empty());
+    CHECK_FALSE(protocol::extractRecordRichTextCompat(Bytes{0x22, 0x00}).has_value());
+    CHECK_FALSE(protocol::extractRecordRichTextCompat(Bytes{0x0a, 0x01, 'x'}).has_value());
+    CHECK_FALSE(protocol::extractRecordRichTextCompat(Bytes{0x22, 0x05, 0x01}).has_value());
+}
