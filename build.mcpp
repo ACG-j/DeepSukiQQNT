@@ -95,7 +95,6 @@ int main() {
     } else if (os == "macos") {
         mcpp::link_lib("resolv");
     } else if (os == "linux") {
-        mcpp::cxxflag("-pthread");
         mcpp::link_flag("-pthread");
         // mcpp links the package objects into each CLI. Discard the other CLI's code.
         mcpp::link_flag("-Wl,--gc-sections");
