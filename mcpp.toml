@@ -17,10 +17,13 @@ include_dirs = ["qqnt/include"]
 compile_commands = "target/compile_commands.json"
 cxx_runtime = "host-coupled"
 
-# MSYS2 enables SSE3 by default. std's <random> and winnt.h must agree on
-# intrinsic declarations, so the flag must also reach the std BMI.
+# Keep the portable x64 ISA for the std BMI and winnt.h intrinsic linkage on Windows x64.
 [target.'cfg(all(windows, arch = "x86_64"))'.build]
 dialect_cxxflags = ["-march=x86-64"]
+
+# Clang requires std.pcm and all consumers to agree on POSIX thread support.
+[target.'cfg(linux)'.build]
+dialect_cxxflags = ["-pthread"]
 
 [lib]
 path = "qqnt/src/qqnt.cppm"

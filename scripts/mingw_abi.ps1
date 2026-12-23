@@ -1,19 +1,19 @@
-# Fingerprint the native MinGW environment selected by the caller.
+# Fingerprint the native LLVM/MinGW environment selected by the caller.
 param([Parameter(Mandatory)][ValidateSet('x64', 'arm64')][string]$Architecture)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 if ($Architecture -eq 'x64') {
     $packages = msys2 -c 'pacman -Q'
-    $ucrt = @($packages | Where-Object { $_ -like 'mingw-w64-ucrt-x86_64-*' })
-    if (-not ($ucrt -like 'mingw-w64-ucrt-x86_64-gcc *')) { throw 'Missing UCRT64 GCC package' }
-    [Array]::Sort($ucrt, [StringComparer]::Ordinal)
-    $toolchain = $ucrt -join "`n"
+    $clang = @($packages | Where-Object { $_ -like 'mingw-w64-clang-x86_64-*' })
+    if (-not ($clang -like 'mingw-w64-clang-x86_64-clang *')) { throw 'Missing CLANG64 Clang package' }
+    [Array]::Sort($clang, [StringComparer]::Ordinal)
+    $toolchain = $clang -join "`n"
 } else {
-    $toolchain = $env:ARM_GCC_ARCHIVE
-    if ($toolchain -notmatch ' sha256:[a-f0-9]{64}$') { throw 'Missing verified Arm GCC archive identity' }
+    $toolchain = $env:LLVM_MINGW_ARCHIVE
+    if ($toolchain -notmatch ' sha256:[a-f0-9]{64}$') { throw 'Missing verified llvm-mingw archive identity' }
 }
 
-# Track the sysroot/runtime and the installed native libraries, not just the GCC version.
+# Track the sysroot/runtime and the installed native libraries, not just the Clang version.
 [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
     [Text.Encoding]::UTF8.GetBytes($toolchain))).ToLowerInvariant()
