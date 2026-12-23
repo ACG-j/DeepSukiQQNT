@@ -42,6 +42,10 @@ nlohmann::json segmentToJson(const protocol::MessageSegment& seg) {
             if (seg.subType != 0) {
                 data["subType"] = seg.subType;
             }
+            if (seg.isFlash) {
+                data["is_flash"] = true;
+                data["sub_type"] = "flash";
+            }
             return {{"type", "image"}, {"data", std::move(data)}};
         }
         case protocol::SegmentKind::Record: {
@@ -328,7 +332,12 @@ std::string segmentsToCqString(const std::vector<protocol::MessageSegment>& segm
                 break;
             }
             case protocol::SegmentKind::Image:
-                out.append(buildCqTag("image", {{"file", seg.fileId}, {"url", seg.url}, {"summary", seg.summary}}));
+                out.append(buildCqTag(
+                    "image",
+                    {{"file", seg.fileId},
+                     {"url", seg.url},
+                     {"summary", seg.summary},
+                     {"sub_type", seg.isFlash ? "flash" : ""}}));
                 break;
             case protocol::SegmentKind::Record:
                 out.append(buildCqTag("record", {{"file", seg.fileId}, {"url", seg.url}}));

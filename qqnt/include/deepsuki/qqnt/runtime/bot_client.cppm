@@ -44,6 +44,8 @@ public:
     // is answered by the runtime and is not delivered to protocol adapters.
     void setSukiCommandEnabled(bool enabled);
     [[nodiscard]] bool sukiCommandEnabled() const noexcept;
+    void setFlashSaveDir(std::string dir);
+    [[nodiscard]] std::string flashSaveDir() const;
 
     [[nodiscard]] std::shared_ptr<session::BotSession> session() const noexcept;
     [[nodiscard]] ContactCache& contacts() noexcept;

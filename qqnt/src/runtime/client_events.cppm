@@ -7,6 +7,7 @@ module;
 #include <mutex>
 #include <optional>
 #include <stop_token>
+#include <string>
 #include <vector>
 
 export module deepsuki.qqnt.runtime.client_events;
@@ -32,12 +33,15 @@ public:
     void removeListener(std::uint64_t listenerId);
     void setSukiCommandEnabled(bool enabled);
     [[nodiscard]] bool sukiCommandEnabled() const noexcept;
+    void setFlashSaveDir(std::string dir);
+    [[nodiscard]] std::string flashSaveDir() const;
 
 private:
     std::vector<BotClientCallbacks> snapshotListeners();
     template <typename Handler, typename... Args>
     void notify(Handler BotClientCallbacks::* member, const Args&... args);
     void handlePushPacket(codec::SsoResponse packet);
+    void saveFlashImages(const protocol::BotMessage& message, std::int64_t messageId);
     void replySuki(const protocol::BotMessage& message);
 
     const std::shared_ptr<ContactDirectory> directory_;
@@ -50,6 +54,8 @@ private:
     std::map<std::uint64_t, BotClientCallbacks> listeners;
     std::uint64_t nextListenerId{1};
     std::atomic<bool> sukiCommandEnabled_{true};
+    mutable std::mutex flashSaveMutex_;
+    std::string flashSaveDir_;
     std::optional<std::chrono::steady_clock::time_point> onlineSince;
 };
 

@@ -14,6 +14,9 @@ inline std::string toAbsolutePicUrl(const std::string& pathOrUrl, const std::str
         return "https://" + domain + pathOrUrl;
     }
     if (pathOrUrl.front() == '/') {
+        if (pathOrUrl.rfind("/offpic_new/", 0) == 0) {
+            return "https://c2cpicdw.qpic.cn" + pathOrUrl;
+        }
         return "https://gchat.qpic.cn" + pathOrUrl;
     }
     return pathOrUrl;

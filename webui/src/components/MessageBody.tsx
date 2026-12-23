@@ -49,6 +49,10 @@ export function MessageBody({
       {segments.map((segment, index) => {
         if (segment.type === "image") {
           if (messageId === undefined) return null;
+          const isFlash =
+            Boolean(segment.data?.is_flash) ||
+            segment.data?.sub_type === "flash" ||
+            segment.data?.type === "flash";
           return failed[index] ? (
             <div className="msg-image-fallback" key={index}>
               图片不可用：可能已过期、超过大小限制或来源不受支持。
@@ -58,7 +62,8 @@ export function MessageBody({
               key={index}
               className="msg-image"
               src={messageImagePath(messageId, index)}
-              alt="图片消息"
+              alt={isFlash ? "闪照图片" : "图片消息"}
+              title={isFlash ? "闪照图片" : undefined}
               loading="lazy"
               onError={() => setFailed((current) => ({ ...current, [index]: true }))}
             />

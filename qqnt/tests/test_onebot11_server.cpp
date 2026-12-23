@@ -12,6 +12,7 @@
 
 import std;
 import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.cq_codec;
 import deepsuki.qqnt.onebot11.server;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.runtime.bot_client;
@@ -224,6 +225,36 @@ TEST_CASE("OneBot11Server serves authenticated HTTP API, Forward WebSocket actio
     CHECK(getImage("file=missing").at("retcode") == 10004);
     client->messageStore().markRecalledById(albumId);
     CHECK(getImage("file=photo-2").at("retcode") == 10004);
+
+    // Flash image round-trip in CQ/JSON codecs and /get_image
+    protocol::MessageSegment flashPhoto;
+    flashPhoto.kind = protocol::SegmentKind::Image;
+    flashPhoto.fileId = "flash-photo-1";
+    flashPhoto.fileName = "flash.jpg";
+    flashPhoto.url = "https://gchat.qpic.cn/gchatpic_new/0/0-0-ABCD/0?term=2";
+    flashPhoto.summary = "[闪照]";
+    flashPhoto.isFlash = true;
+    const auto flashJson = onebot11::segmentsToJsonArray({flashPhoto});
+    REQUIRE(flashJson.size() == 1);
+    CHECK(flashJson[0].at("data").at("is_flash") == true);
+    CHECK(flashJson[0].at("data").at("sub_type") == "flash");
+    const auto flashCq = onebot11::segmentsToCqString({flashPhoto});
+    CHECK(flashCq.find("sub_type=flash") != std::string::npos);
+    const auto flashParsed = onebot11::parseCqString(flashCq, false);
+    REQUIRE(flashParsed.size() == 1);
+    CHECK(flashParsed[0].kind == protocol::SegmentKind::Image);
+    CHECK(flashParsed[0].isFlash);
+
+    protocol::BotMessage flashMsg;
+    flashMsg.chatType = protocol::ChatType::Group;
+    flashMsg.segments = {flashPhoto};
+    const auto flashMsgId = client->messageStore().record(flashMsg);
+    const auto flashRes = getImage("file=flash-photo-1");
+    REQUIRE(flashRes.at("retcode") == 0);
+    CHECK(flashRes.at("data").at("is_flash") == true);
+    CHECK(flashRes.at("data").at("sub_type") == "flash");
+    CHECK(flashRes.at("data").at("url") == flashPhoto.url);
+    client->messageStore().markRecalledById(flashMsgId);
 
     // 3. HTTP GET /get_group_list
     const std::string grpHttpResp = sendRawHttpRequest(

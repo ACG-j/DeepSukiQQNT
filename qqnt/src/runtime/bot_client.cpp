@@ -93,6 +93,9 @@ bool BotClient::sukiCommandEnabled() const noexcept {
     return impl_->events->sukiCommandEnabled();
 }
 
+void BotClient::setFlashSaveDir(std::string dir) { impl_->events->setFlashSaveDir(std::move(dir)); }
+std::string BotClient::flashSaveDir() const { return impl_->events->flashSaveDir(); }
+
 void BotClient::sendGroupMessage(
     std::uint64_t groupUin,
     std::vector<protocol::MessageSegment> segments,

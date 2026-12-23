@@ -118,6 +118,9 @@ std::expected<protocol::MessageSegment, std::string> parseOneSegmentObject(const
         seg.url = jsonFieldAsString(data, "url");
         seg.summary = jsonFieldAsString(data, "summary");
         seg.subType = static_cast<uint32_t>(jsonFieldAsU64(data, "subType"));
+        seg.isFlash = (jsonFieldAsString(data, "type") == "flash" ||
+                       jsonFieldAsString(data, "sub_type") == "flash" ||
+                       jsonFieldAsString(data, "is_flash") == "1");
         return seg;
     }
     if (type == "record") {

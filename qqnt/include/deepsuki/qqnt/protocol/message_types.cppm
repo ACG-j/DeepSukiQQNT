@@ -81,6 +81,7 @@ struct MessageSegment {
     std::uint32_t duration{0};
     std::uint32_t subType{0};
     std::uint32_t busiType{0};
+    bool isFlash{false};
     std::uint32_t storeId{0};
     std::uint32_t packageId{0};
     std::uint32_t keyId{0};

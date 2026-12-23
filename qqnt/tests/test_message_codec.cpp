@@ -257,3 +257,165 @@ TEST_CASE("Message codec decodes 0x211 (529) private file msgContent and drops r
     CHECK_FALSE(protocol::parseMsgPush(build529Push(4, 1, 2, 0), 10001).has_value());
     CHECK_FALSE(protocol::parseMsgPush(build529Push(7, 0, 1, 0), 10001).has_value());
 }
+
+TEST_CASE("Message codec decodes group and private flash images (CommonElem service_type=3)") {
+    const std::vector<uint8_t> rawMd5(16, 0xAB);
+
+    auto makeGroupFlashPush = [&](bool withOrigUrl, bool withNtv2Merge) {
+        ProtoWriter cf;
+        cf.stringField(2, "flash_group.jpg");
+        cf.bytesField(13, rawMd5);
+        if (withOrigUrl) {
+            cf.stringField(16, "/gchatpic_new/123/456/0");
+        }
+        cf.varintField(22, 800);
+        cf.varintField(23, 600);
+        ProtoWriter serv3;
+        serv3.bytesField(1, cf.data());
+
+        ProtoWriter push;
+        push.nestedField(1, [&](ProtoWriter& cm) {
+            cm.nestedField(1, [](ProtoWriter& rh) {
+                rh.varintField(1, 777);
+                rh.nestedField(8, [](ProtoWriter& grp) { grp.varintField(1, 123456); });
+            });
+            cm.nestedField(2, [](ProtoWriter& ch) { ch.varintField(1, 82); });
+            cm.nestedField(3, [&](ProtoWriter& b) {
+                b.nestedField(1, [&](ProtoWriter& rt) {
+                    rt.nestedField(2, [&](ProtoWriter& elem) {
+                        elem.nestedField(1, [](ProtoWriter& t) {
+                            t.stringField(1, "[闪照]请使用新版手机QQ查看闪照。");
+                        });
+                    });
+                    rt.nestedField(2, [&](ProtoWriter& elem) {
+                        elem.nestedField(53, [&](ProtoWriter& ce) {
+                            ce.varintField(1, 3);
+                            ce.bytesField(2, serv3.data());
+                            ce.varintField(3, 2);
+                        });
+                    });
+                    if (withNtv2Merge) {
+                        rt.nestedField(2, [&](ProtoWriter& elem) {
+                            ProtoWriter msgInfo;
+                            msgInfo.nestedField(1, [](ProtoWriter& mb) {
+                                mb.nestedField(1, [](ProtoWriter& idx) {
+                                    idx.nestedField(1, [](ProtoWriter& fi) {
+                                        fi.varintField(1, 2048);
+                                        fi.stringField(2, "abababababababababababababababab");
+                                    });
+                                    idx.stringField(2, "ntv2-flash-uuid-1");
+                                });
+                            });
+                            elem.nestedField(53, [&](ProtoWriter& ce) {
+                                ce.varintField(1, 48);
+                                ce.bytesField(2, msgInfo.data());
+                                ce.varintField(3, 20);
+                            });
+                        });
+                    }
+                });
+            });
+        });
+        return push.data();
+    };
+
+    // Group flash with relative orig_url
+    const auto gUrlEv = protocol::parseMsgPush(makeGroupFlashPush(true, false), 10001);
+    REQUIRE(gUrlEv.has_value());
+    const auto& gUrlMsg = std::get<protocol::BotMessage>(*gUrlEv);
+    REQUIRE(gUrlMsg.segments.size() == 1);
+    CHECK(gUrlMsg.segments[0].kind == protocol::SegmentKind::Image);
+    CHECK(gUrlMsg.segments[0].isFlash);
+    CHECK(gUrlMsg.segments[0].summary == "[闪照]");
+    CHECK(gUrlMsg.segments[0].url == "https://gchat.qpic.cn/gchatpic_new/123/456/0");
+
+    // Group flash without URL falls back to MD5 URL on gchat.qpic.cn
+    const auto gFallbackEv = protocol::parseMsgPush(makeGroupFlashPush(false, false), 10001);
+    REQUIRE(gFallbackEv.has_value());
+    const auto& gFallbackMsg = std::get<protocol::BotMessage>(*gFallbackEv);
+    REQUIRE(gFallbackMsg.segments.size() == 1);
+    CHECK(gFallbackMsg.segments[0].isFlash);
+    CHECK(gFallbackMsg.segments[0].url == "https://gchat.qpic.cn/gchatpic_new/0/0-0-ABABABABABABABABABABABABABABABAB/0?term=2");
+
+    // Group flash CommonElem(3) + CommonElem(48) merges and preserves isFlash + ntv2IndexNode
+    const auto gMergeEv = protocol::parseMsgPush(makeGroupFlashPush(false, true), 10001);
+    REQUIRE(gMergeEv.has_value());
+    const auto& gMergeMsg = std::get<protocol::BotMessage>(*gMergeEv);
+    REQUIRE(gMergeMsg.segments.size() == 1);
+    CHECK(gMergeMsg.segments[0].isFlash);
+    CHECK(gMergeMsg.segments[0].summary == "[闪照]");
+    CHECK(gMergeMsg.segments[0].fileId == "ntv2-flash-uuid-1");
+    CHECK_FALSE(gMergeMsg.segments[0].ntv2IndexNode.empty());
+
+    // Private flash with relative /offpic_new/ path uses c2cpicdw.qpic.cn
+    auto makePrivateFlashPush = [&](const std::string& origUrl, const std::string& resId) {
+        ProtoWriter img;
+        img.bytesField(1, std::vector<uint8_t>{'p', '.', 'j', 'p', 'g'});
+        img.bytesField(7, rawMd5);
+        if (!resId.empty()) img.stringField(10, resId);
+        if (!origUrl.empty()) img.stringField(15, origUrl);
+        ProtoWriter serv3;
+        serv3.bytesField(2, img.data());
+
+        ProtoWriter push;
+        push.nestedField(1, [&](ProtoWriter& cm) {
+            cm.nestedField(1, [](ProtoWriter& rh) {
+                rh.varintField(1, 777);
+                rh.varintField(5, 10001);
+            });
+            cm.nestedField(2, [](ProtoWriter& ch) { ch.varintField(1, 166); });
+            cm.nestedField(3, [&](ProtoWriter& b) {
+                b.nestedField(1, [&](ProtoWriter& rt) {
+                    rt.nestedField(2, [&](ProtoWriter& elem) {
+                        elem.nestedField(53, [&](ProtoWriter& ce) {
+                            ce.varintField(1, 3);
+                            ce.bytesField(2, serv3.data());
+                            ce.varintField(3, 1);
+                        });
+                    });
+                });
+            });
+        });
+        return push.data();
+    };
+
+    const auto pRelEv = protocol::parseMsgPush(makePrivateFlashPush("/offpic_new/777/abc/0", ""), 10001);
+    REQUIRE(pRelEv.has_value());
+    const auto& pRelMsg = std::get<protocol::BotMessage>(*pRelEv);
+    REQUIRE(pRelMsg.segments.size() == 1);
+    CHECK(pRelMsg.segments[0].isFlash);
+    CHECK(pRelMsg.segments[0].summary == "[闪照]");
+    CHECK(pRelMsg.segments[0].url == "https://c2cpicdw.qpic.cn/offpic_new/777/abc/0");
+
+    const auto pResEv = protocol::parseMsgPush(makePrivateFlashPush("", "res-id-xyz"), 10001);
+    REQUIRE(pResEv.has_value());
+    const auto& pResMsg = std::get<protocol::BotMessage>(*pResEv);
+    REQUIRE(pResMsg.segments.size() == 1);
+    CHECK(pResMsg.segments[0].isFlash);
+    CHECK(pResMsg.segments[0].fileId == "res-id-xyz");
+    CHECK(pResMsg.segments[0].url == "https://c2cpicdw.qpic.cn/offpic_new/0/res-id-xyz/0?term=2");
+
+    // Plain placeholder text without a flash image segment is preserved
+    ProtoWriter plainPush;
+    plainPush.nestedField(1, [&](ProtoWriter& cm) {
+        cm.nestedField(1, [](ProtoWriter& rh) {
+            rh.varintField(1, 777);
+            rh.varintField(5, 10001);
+        });
+        cm.nestedField(2, [](ProtoWriter& ch) { ch.varintField(1, 166); });
+        cm.nestedField(3, [&](ProtoWriter& b) {
+            b.nestedField(1, [&](ProtoWriter& rt) {
+                rt.nestedField(2, [&](ProtoWriter& elem) {
+                    elem.nestedField(1, [](ProtoWriter& t) {
+                        t.stringField(1, "[闪照]请使用新版手机QQ查看闪照。");
+                    });
+                });
+            });
+        });
+    });
+    const auto plainEv = protocol::parseMsgPush(plainPush.data(), 10001);
+    REQUIRE(plainEv.has_value());
+    const auto& plainMsg = std::get<protocol::BotMessage>(*plainEv);
+    REQUIRE(plainMsg.segments.size() == 1);
+    CHECK(plainMsg.segments[0].kind == protocol::SegmentKind::Text);
+}

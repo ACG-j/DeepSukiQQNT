@@ -96,6 +96,8 @@ PreparedSession prepareSession(ServerCliOptions& opt) {
         "qsign=" + (opt.signUrl.empty() ? std::string("<disabled>") : opt.signUrl));
     logging::console().info("init",
         std::string("suki=") + (opt.sukiCommand ? "on" : "off"));
+    logging::console().info("init",
+        std::string("flash_save=") + (opt.autoSaveFlash ? ("on (" + (opt.flashSaveDir.empty() ? std::string("flash_images") : opt.flashSaveDir) + ")") : "off"));
 
     return prepared;
 }

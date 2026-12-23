@@ -23,6 +23,7 @@ MessageSegment parseOfflineImage(std::span<const std::uint8_t> subSpan) {
     std::vector<std::uint8_t> md5Bytes;
     std::vector<std::uint8_t> filePathBytes;
     std::vector<std::uint8_t> dlPathBytes;
+    std::string resId;
     std::string thumbUrl;
     std::string bigUrl;
     std::string origUrl;
@@ -40,28 +41,62 @@ MessageSegment parseOfflineImage(std::span<const std::uint8_t> subSpan) {
             (void)ir.readU32(seg.height);
         } else if (infField == 9 && iwt == Wire::Varint) {
             (void)ir.readU32(seg.width);
+        } else if (infField == 10 && iwt == Wire::LengthDelimited) {
+            (void)ir.readString(resId);
         } else if (infField == 12 && iwt == Wire::LengthDelimited) {
             (void)ir.readString(thumbUrl);
         } else if (infField == 14 && iwt == Wire::LengthDelimited) {
             (void)ir.readString(bigUrl);
         } else if (infField == 15 && iwt == Wire::LengthDelimited) {
             (void)ir.readString(origUrl);
+        } else if (infField == 29 && iwt == Wire::LengthDelimited) {
+            std::span<const std::uint8_t> resvSpan;
+            if (ir.readBytes(resvSpan)) {
+                visitFields(resvSpan, [&](ProtoReader& rr, std::uint32_t rf, ProtoWireType rwt) {
+                    if (rf == 1 && rwt == Wire::Varint) {
+                        (void)rr.readU32(seg.subType);
+                    } else if (rf == 8 && rwt == Wire::LengthDelimited) {
+                        (void)rr.readString(seg.summary);
+                    } else {
+                        (void)rr.skipField(rwt);
+                    }
+                });
+            }
         } else {
             (void)ir.skipField(iwt);
         }
     });
+    const std::string dlPath = bytesToUtf8(dlPathBytes);
     seg.fileSize = len;
     seg.fileMd5 = bytesToHexLower(md5Bytes);
     seg.fileName = bytesToUtf8(filePathBytes);
-    seg.fileId = !dlPathBytes.empty() ? bytesToUtf8(dlPathBytes) : seg.fileMd5;
+    seg.fileId = !dlPath.empty() ? dlPath
+               : (!resId.empty() ? resId : (!seg.fileName.empty() ? seg.fileName : seg.fileMd5));
     if (!origUrl.empty()) {
-        seg.url = toAbsolutePicUrl(origUrl);
+        seg.url = toAbsolutePicUrl(origUrl, "c2cpicdw.qpic.cn");
     } else if (!bigUrl.empty()) {
-        seg.url = toAbsolutePicUrl(bigUrl);
+        seg.url = toAbsolutePicUrl(bigUrl, "c2cpicdw.qpic.cn");
     } else if (!thumbUrl.empty()) {
-        seg.url = toAbsolutePicUrl(thumbUrl);
+        seg.url = toAbsolutePicUrl(thumbUrl, "c2cpicdw.qpic.cn");
     }
-    seg.summary = "[图片]";
+    if (seg.url.empty()) {
+        const std::string& ref = !dlPath.empty() ? dlPath : resId;
+        if (!ref.empty()) {
+            if (ref.rfind("http://", 0) == 0 || ref.rfind("https://", 0) == 0) {
+                seg.url = ref;
+            } else if (ref.rfind("/offpic_new/", 0) == 0) {
+                seg.url = "https://c2cpicdw.qpic.cn" + ref;
+            } else {
+                const std::string stripped = (!ref.empty() && ref.front() == '/') ? ref.substr(1) : ref;
+                seg.url = "https://c2cpicdw.qpic.cn/offpic_new/0/" + stripped + "/0?term=2";
+            }
+        } else if (!md5Bytes.empty()) {
+            seg.url = "https://c2cpicdw.qpic.cn/offpic_new/0/0-0-" + bytesToHexUpper(md5Bytes) + "/0?term=2";
+        }
+    }
+    if (seg.summary.empty()) {
+        seg.summary = "[图片]";
+    }
     return seg;
 }
 
@@ -136,11 +171,14 @@ MessageSegment parseCustomFace(std::span<const std::uint8_t> subSpan) {
     seg.fileMd5 = bytesToHexLower(md5Bytes);
     seg.fileId = !seg.fileName.empty() ? seg.fileName : seg.fileMd5;
     if (!origUrl.empty()) {
-        seg.url = toAbsolutePicUrl(origUrl);
+        seg.url = toAbsolutePicUrl(origUrl, "gchat.qpic.cn");
     } else if (!bigUrl.empty()) {
-        seg.url = toAbsolutePicUrl(bigUrl);
+        seg.url = toAbsolutePicUrl(bigUrl, "gchat.qpic.cn");
     } else if (!thumbUrl.empty()) {
-        seg.url = toAbsolutePicUrl(thumbUrl);
+        seg.url = toAbsolutePicUrl(thumbUrl, "gchat.qpic.cn");
+    }
+    if (seg.url.empty() && !md5Bytes.empty()) {
+        seg.url = "https://gchat.qpic.cn/gchatpic_new/0/0-0-" + bytesToHexUpper(md5Bytes) + "/0?term=2";
     }
     if (seg.summary.empty()) {
         seg.summary = "[图片]";

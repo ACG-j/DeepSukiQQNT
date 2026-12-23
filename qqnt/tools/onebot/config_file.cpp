@@ -34,6 +34,8 @@ nlohmann::json buildConfigJson(const ServerCliOptions& opt) {
             {"keystore", opt.keystorePath.empty() ? "keystore.json" : opt.keystorePath},
             {"auto_login", opt.autoLogin},
             {"suki_command", opt.sukiCommand},
+            {"auto_save_flash", opt.autoSaveFlash},
+            {"flash_save_dir", opt.flashSaveDir.empty() ? "flash_images" : opt.flashSaveDir},
             {"sign_url", opt.signUrl},
             {"sign_api_key", ""},
             {"msf_host", opt.msfHost},
@@ -85,6 +87,20 @@ bool applyConfigJson(const std::string& path, ServerCliOptions& opt, std::string
                 return false;
             }
             opt.sukiCommand = qq["suki_command"].get<bool>();
+        }
+        if (qq.contains("auto_save_flash")) {
+            if (!qq["auto_save_flash"].is_boolean()) {
+                error = "qq.auto_save_flash must be a boolean";
+                return false;
+            }
+            opt.autoSaveFlash = qq["auto_save_flash"].get<bool>();
+        }
+        if (qq.contains("flash_save_dir")) {
+            if (!qq["flash_save_dir"].is_string()) {
+                error = "qq.flash_save_dir must be a string";
+                return false;
+            }
+            opt.flashSaveDir = qq["flash_save_dir"].get<std::string>();
         }
         if (qq.contains("sign_url") && qq["sign_url"].is_string()) opt.signUrl = qq["sign_url"].get<std::string>();
         if (qq.contains("sign_api_key")) {

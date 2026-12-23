@@ -95,7 +95,8 @@ def segment_preview(segment):
         value = data.get("text")
         return value if isinstance(value, str) else ""
     if kind == "image":
-        return "[图片]"
+        is_flash = bool(data.get("is_flash")) or data.get("sub_type") == "flash" or data.get("type") == "flash"
+        return "[闪照]" if is_flash else "[图片]"
     if kind == "face":
         face_id = face_id_of(data.get("id"))
         name = FACES.get(face_id) if face_id is not None else None

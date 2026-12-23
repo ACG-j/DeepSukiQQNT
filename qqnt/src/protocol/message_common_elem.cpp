@@ -125,7 +125,32 @@ std::optional<MessageSegment> parseCommonElem(
         }
     });
 
-    if (outCommonServiceType == 33) {
+    if (outCommonServiceType == 3) {
+        std::optional<MessageSegment> seg;
+        visitFields(pbElem, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
+            if (ff == 1 && fwt == Wire::LengthDelimited && !seg.has_value()) {  // flash_troop_pic
+                std::span<const std::uint8_t> picSpan;
+                if (fr.readBytes(picSpan)) {
+                    seg = parseCustomFace(picSpan);
+                }
+            } else if (ff == 2 && fwt == Wire::LengthDelimited && !seg.has_value()) {  // flash_c2c_pic
+                std::span<const std::uint8_t> picSpan;
+                if (fr.readBytes(picSpan)) {
+                    seg = parseOfflineImage(picSpan);
+                }
+            } else {
+                (void)fr.skipField(fwt);
+            }
+        });
+        if (seg.has_value()) {
+            seg->isFlash = true;
+            seg->busiType = outCommonBusiType;
+            if (seg->summary.empty() || seg->summary == "[图片]") {
+                seg->summary = "[闪照]";
+            }
+        }
+        return seg;
+    } else if (outCommonServiceType == 33) {
         std::uint32_t faceId = 0;
         visitFields(pbElem, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
             if (ff == 1 && fwt == Wire::Varint) {

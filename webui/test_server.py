@@ -790,6 +790,102 @@ class WebUITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(captured["kwargs"]["timeout"], module.MEDIA_TIMEOUT)
         self.assertEqual(captured["kwargs"]["proxy"], "http://flclash:7890")
 
+    async def test_fetch_image_allows_qpic_flash_hosts_and_rejects_others(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+
+        class Content:
+            async def iter_chunked(self, _size):
+                yield png
+
+        class Response:
+            status = 200
+            content_length = len(png)
+            content = Content()
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_args):
+                return False
+
+        class Http:
+            def __init__(self):
+                self.urls = []
+
+            def get(self, url, allow_redirects=False):
+                self.urls.append((url, allow_redirects))
+                return Response()
+
+        http = Http()
+        app = {"http": http}
+        for url in (
+            "https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=x&rkey=y",
+            "https://gchat.qpic.cn/gchatpic_new/0/0-0-ABCD/0?term=2",
+            "https://c2cpicdw.qpic.cn/offpic_new/0/0-0-ABCD/0?term=2",
+        ):
+            raw = await module.media.fetch_image(app, url)
+            self.assertEqual(raw, png)
+        self.assertEqual(len(http.urls), 3)
+        self.assertTrue(all(not redir for _u, redir in http.urls))
+
+        for bad in (
+            "https://example.com/flash.png",
+            "http://gchat.qpic.cn/gchatpic_new/0/0-0-ABCD/0?term=2",
+            "https://gchat.qpic.cn:8443/gchatpic_new/0/0-0-ABCD/0?term=2",
+        ):
+            with self.assertRaises(web.HTTPNotFound):
+                await module.media.fetch_image(app, bad)
+
+    def test_flash_image_segment_preview(self):
+        import segments
+        self.assertEqual(segments.segment_preview({"type": "image", "data": {"is_flash": True}}), "[闪照]")
+        self.assertEqual(segments.segment_preview({"type": "image", "data": {"sub_type": "flash"}}), "[闪照]")
+        self.assertEqual(segments.segment_preview({"type": "image", "data": {"type": "flash"}}), "[闪照]")
+        self.assertEqual(segments.segment_preview({"type": "image", "data": {}}), "[图片]")
+
+    async def test_cache_message_images_auto_saves_flash_to_disk(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+
+        class Content:
+            async def iter_chunked(self, _size):
+                yield png
+
+        class Response:
+            status = 200
+            content_length = len(png)
+            content = Content()
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_args):
+                return False
+
+        class Http:
+            def get(self, _url, allow_redirects=False):
+                return Response()
+
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE messages(id INTEGER PRIMARY KEY, segments TEXT)")
+        db.execute("CREATE TABLE message_media(message_id INTEGER, segment_index INTEGER, content_type TEXT, data BLOB)")
+        db.execute(
+            "INSERT INTO messages(id, segments) VALUES(?, ?)",
+            (1, json.dumps([
+                {"type": "image", "data": {"type": "flash", "url": "https://gchat.qpic.cn/gchatpic_new/0/0-0-ABCD/0?term=2"}},
+                {"type": "image", "data": {"url": "https://gchat.qpic.cn/gchatpic_new/0/0-0-EFGH/0?term=2"}},
+            ])),
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg = type("Cfg", (), {"data_dir": Path(tmpdir)})()
+            app = {"db": db, "http": Http(), "cfg": cfg}
+            await module.media.cache_message_images(app, 1)
+            flash_path = Path(tmpdir) / "flash_images" / "msg_1_0.png"
+            normal_path = Path(tmpdir) / "flash_images" / "msg_1_1.png"
+            self.assertTrue(flash_path.exists())
+            self.assertEqual(flash_path.read_bytes(), png)
+            self.assertFalse(normal_path.exists())
+        db.close()
+
 
 if __name__ == "__main__":
     unittest.main()

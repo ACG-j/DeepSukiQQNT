@@ -232,4 +232,10 @@ TEST_CASE("BotClient offline image resolution preserves the original URL and rep
         CHECK(url == image.url);
     });
     CHECK(calls == 1);
+
+    CHECK(client.flashSaveDir().empty());
+    client.setFlashSaveDir("flash_images");
+    CHECK(client.flashSaveDir() == "flash_images");
+    client.setFlashSaveDir("");
+    CHECK(client.flashSaveDir().empty());
 }

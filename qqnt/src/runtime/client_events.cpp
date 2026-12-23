@@ -2,10 +2,12 @@ module deepsuki.qqnt.runtime.client_events;
 import std;
 import deepsuki.qqnt;
 import deepsuki.qqnt.codec.sso;
+import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.protocol.message_codec;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.push_events;
+import deepsuki.qqnt.protocol.rich_media;
 import deepsuki.qqnt.runtime.bot_client_callbacks;
 import deepsuki.qqnt.runtime.contact_cache;
 import deepsuki.qqnt.runtime.contact_directory;
@@ -69,6 +71,51 @@ std::string formatOnlineDuration(std::chrono::seconds elapsed) {
     return out;
 }
 
+std::string detectImageExtension(std::span<const std::uint8_t> bytes, std::string_view fallbackName) {
+    if (auto probed = protocol::probeImage(bytes); probed.has_value() && !probed->extension.empty()) {
+        return probed->extension;
+    }
+    if (bytes.size() >= 12 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F' &&
+        bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P') {
+        return "webp";
+    }
+    const auto dot = fallbackName.rfind('.');
+    if (dot != std::string_view::npos && dot + 1 < fallbackName.size()) {
+        const auto ext = fallbackName.substr(dot + 1);
+        const bool ok = ext.size() <= 5 && std::ranges::all_of(ext, [](unsigned char ch) {
+            return std::isalnum(ch) != 0;
+        });
+        if (ok) return std::string(ext);
+    }
+    return "jpg";
+}
+
+std::expected<void, std::string> writeBytesToFile(const std::filesystem::path& path,
+                                                  std::span<const std::uint8_t> bytes) {
+    std::error_code ec;
+    if (const auto parent = path.parent_path(); !parent.empty()) {
+        std::filesystem::create_directories(parent, ec);
+        if (ec) return std::unexpected("create directory failed: " + ec.message());
+    }
+    const auto tmp = std::filesystem::path(path.string() + ".tmp");
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return std::unexpected("open temp file failed: " + tmp.string());
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        out.flush();
+        if (!out) {
+            std::filesystem::remove(tmp, ec);
+            return std::unexpected("write temp file failed: " + tmp.string());
+        }
+    }
+    std::filesystem::rename(tmp, path, ec);
+    if (ec) {
+        std::filesystem::remove(tmp, ec);
+        return std::unexpected("rename temp file failed: " + path.string());
+    }
+    return {};
+}
+
 }  // namespace
 
 ClientEvents::ClientEvents(std::shared_ptr<ContactDirectory> directory, std::shared_ptr<MessageIdStore> store,
@@ -100,6 +147,68 @@ void ClientEvents::setSukiCommandEnabled(bool enabled) {
 
 bool ClientEvents::sukiCommandEnabled() const noexcept {
     return sukiCommandEnabled_.load();
+}
+
+void ClientEvents::setFlashSaveDir(std::string dir) {
+    std::lock_guard lock(flashSaveMutex_);
+    flashSaveDir_ = std::move(dir);
+}
+
+std::string ClientEvents::flashSaveDir() const {
+    std::lock_guard lock(flashSaveMutex_);
+    return flashSaveDir_;
+}
+
+void ClientEvents::saveFlashImages(const protocol::BotMessage& message, std::int64_t messageId) {
+    const std::string dir = flashSaveDir();
+    if (dir.empty() || stop_.stop_requested() || !media_) return;
+    const bool isGroup = message.chatType == protocol::ChatType::Group;
+    const std::string_view scene =
+        isGroup ? "group" : (message.chatType == protocol::ChatType::Temp ? "temp" : "private");
+    for (std::size_t idx = 0; idx < message.segments.size(); ++idx) {
+        const auto& seg = message.segments[idx];
+        if (seg.kind != protocol::SegmentKind::Image || !seg.isFlash) continue;
+        std::string baseName = std::string(scene) + "_" + std::to_string(message.peerUin) + "_" +
+                               std::to_string(message.senderUin) + "_" + std::to_string(message.timestamp) +
+                               "_" + std::to_string(messageId) + "_" + std::to_string(idx);
+        if (!seg.fileMd5.empty()) {
+            baseName.push_back('_');
+            for (const unsigned char ch : seg.fileMd5.substr(0, 8)) {
+                if (std::isalnum(ch) != 0) baseName.push_back(static_cast<char>(ch));
+            }
+        }
+        media_->resolveImageDownloadUrl(
+            isGroup, message.peerUin, seg,
+            [weak = weak_from_this(), dir, baseName = std::move(baseName),
+             fileName = seg.fileName](std::string url) mutable {
+                auto self = weak.lock();
+                if (!self || self->stop_.stop_requested()) return;
+                if (url.empty()) {
+                    logging::console().warn("flash", "flash image download URL is empty");
+                    return;
+                }
+                self->media_->downloadMediaUrl(
+                    std::move(url),
+                    [weak, dir = std::move(dir), baseName = std::move(baseName),
+                     fileName = std::move(fileName)](std::expected<std::vector<std::uint8_t>, std::string> bytes) mutable {
+                        auto current = weak.lock();
+                        if (!current || current->stop_.stop_requested()) return;
+                        if (!bytes.has_value() || bytes->empty()) {
+                            logging::console().warn(
+                                "flash", "failed to download flash image: " +
+                                             (!bytes.has_value() ? bytes.error() : std::string("empty response")));
+                            return;
+                        }
+                        const auto target =
+                            std::filesystem::path(dir) / (baseName + "." + detectImageExtension(*bytes, fileName));
+                        if (auto saved = writeBytesToFile(target, *bytes); saved.has_value()) {
+                            logging::console().success("flash", "saved flash image: " + target.string());
+                        } else {
+                            logging::console().warn("flash", "failed to save flash image: " + saved.error());
+                        }
+                    });
+            });
+    }
 }
 
 std::vector<BotClientCallbacks> ClientEvents::snapshotListeners() {
@@ -203,6 +312,9 @@ void ClientEvents::handlePushPacket(codec::SsoResponse packet) {
                 replySuki(*msg);
             }
             return;
+        }
+        if (!seen) {
+            saveFlashImages(*msg, msgId);
         }
         notify(&BotClientCallbacks::onMessage, *msg, msgId);
         return;
