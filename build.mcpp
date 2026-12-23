@@ -84,7 +84,7 @@ int main() {
     }
 
     if (windows) {
-        // Keep the C++/unwind runtime in the executable, as in release builds.
+        // Keep the GNU exception runtime in the executable, as in release builds.
         mcpp::link_flag("-static");
         for (const auto* define : {"NOMINMAX", "WIN32_LEAN_AND_MEAN", "_WIN32_WINNT=0x0A00", "CARES_STATICLIB"}) {
             mcpp::define(define);
@@ -95,24 +95,14 @@ int main() {
     } else if (os == "macos") {
         mcpp::link_lib("resolv");
     } else if (os == "linux") {
+        mcpp::cxxflag("-pthread");
         mcpp::link_flag("-pthread");
         // mcpp links the package objects into each CLI. Discard the other CLI's code.
         mcpp::link_flag("-Wl,--gc-sections");
         mcpp::rerun_if_env_changed("DEEPSUKI_MCPP_DISTRIBUTE");
         if (std::getenv("DEEPSUKI_MCPP_DISTRIBUTE")) {
-            const std::string_view stdlib = mcpp::cxx_stdlib();
-            if (stdlib == "libc++") {
-                mcpp::link_flag("-nostdlib++");
-                mcpp::link_flag("--unwindlib=none");
-                mcpp::link_flag("-Wl,-Bstatic");
-                mcpp::link_flag("-lc++");
-                mcpp::link_flag("-lc++abi");
-                mcpp::link_flag("-lunwind");
-                mcpp::link_flag("-Wl,-Bdynamic");
-            } else {
-                mcpp::link_flag("-static-libstdc++");
-                mcpp::link_flag("-static-libgcc");
-            }
+            mcpp::link_flag("-static-libstdc++");
+            mcpp::link_flag("-static-libgcc");
         }
     }
 }

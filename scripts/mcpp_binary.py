@@ -17,7 +17,11 @@ def build_binary(destination: Path) -> Path:
     args = ['mcpp', 'build', '--release', '--strict', '-j', 'auto', '--message-format', 'json']
     if sys.platform == 'linux':
         # The target needs the runtime image's glibc, not mcpp's private loader.
-        args += ['--sysroot', 'glibc@system', '--toolchain', 'llvm@latest']
+        args += ['--sysroot', 'glibc@system']
+        if platform.machine() == 'aarch64':
+            env['MCPP_TOOLCHAIN'] = 'path:' + str(Path(shutil.which('mcpp')).parents[1] / 'native')
+        else:
+            args += ['--toolchain', 'gcc@latest']
         env['DEEPSUKI_MCPP_DISTRIBUTE'] = '1'
     result = subprocess.run(args, cwd=ROOT, env=env, stdout=subprocess.PIPE)
     if result.returncode:

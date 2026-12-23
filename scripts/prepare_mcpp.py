@@ -3,7 +3,6 @@
 
 import argparse
 import os
-import platform
 import subprocess
 import sys
 
@@ -21,27 +20,10 @@ def install_silk():
 
 def install_trantor():
     build = ROOT / 'build/mcpp-trantor'
-    cxx_flags = ['-Wno-error=deprecated-declarations', '-Wno-error=unused-result']
-    cxx = os.getenv('CXX', '')
-    if 'clang' in os.path.basename(cxx):
-        # mcpp's managed LLVM clang++.cfg already passes -stdlib=libc++ and -nostdlibinc.
-        # Suppress -Werror on unused args and expose Debian/Ubuntu's multiarch include dir
-        # so <openssl/opensslconf.h> resolves when building Trantor.
-        cxx_flags.append('-Wno-unused-command-line-argument')
-        multiarch_inc = f'/usr/include/{platform.machine()}-linux-gnu'
-        if sys.platform.startswith('linux') and os.path.isdir(multiarch_inc):
-            cxx_flags.extend(['-isystem', multiarch_inc])
-    cmake_args = [
-        'cmake', '-S', fetch_trantor(), '-B', build, '-G', 'Ninja',
+    run('cmake', '-S', fetch_trantor(), '-B', build, '-G', 'Ninja',
         '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=OFF', '-DBUILD_SHARED_LIBS=OFF',
         '-DCMAKE_INSTALL_LIBDIR=lib', f'-DCMAKE_INSTALL_PREFIX={ROOT / "build/mcpp-deps"}',
-        f'-DCMAKE_CXX_FLAGS={" ".join(cxx_flags)}',
-    ]
-    if os.getenv('CC'):
-        cmake_args.append(f'-DCMAKE_C_COMPILER={os.environ["CC"]}')
-    if cxx:
-        cmake_args.append(f'-DCMAKE_CXX_COMPILER={cxx}')
-    run(*cmake_args)
+        '-DCMAKE_CXX_FLAGS=-Wno-error=deprecated-declarations')
     run('cmake', '--build', build, '--parallel', str(min(6, os.cpu_count() or 1)))
     run('cmake', '--install', build)
 

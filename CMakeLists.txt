@@ -6,17 +6,19 @@ if(DEFINED CMAKE_CXX_STANDARD AND NOT CMAKE_CXX_STANDARD STREQUAL "26")
 endif()
 if(NOT CMAKE_GENERATOR MATCHES "^Ninja" OR NOT CMAKE_CXX_STDLIB_MODULES_JSON
    OR NOT "cxx_std_26" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
-    message(FATAL_ERROR "Use Ninja and a C++26 toolchain providing import std (e.g. clang++ with libc++.modules.json).")
+    message(FATAL_ERROR "Use Ninja and a C++26 toolchain providing import std (e.g. g++ with libstdc++.modules.json).")
 endif()
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 
-# Build libc++'s std BMI and all consumers for the same portable x64 ISA.
+# Build libstdc++'s std BMI and all consumers for the same portable x64 ISA.
+# With MSYS2's SSE3 default, <random> and winnt.h disagree on intrinsic linkage.
 if(MINGW AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
     string(APPEND CMAKE_CXX_FLAGS " -march=x86-64")
 elseif(MINGW AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64|arm64)$")
+    # Arm's native GNU runtime loses exceptions across module units with DLLs.
     add_link_options(-static)
 endif()
 

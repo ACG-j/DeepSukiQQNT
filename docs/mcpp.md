@@ -4,7 +4,7 @@
 
 ## 构建、运行与测试
 
-安装 [mcpp](https://github.com/mcpp-community/mcpp/releases)，用 `mcpp --version` 确认不是同名 C 预处理器。项目不锁定 mcpp、mcppls 或编译器版本，以 LLVM/Clang + `libc++` 为主，先用 `mcpp why toolchain` 核对实际选择，也可用 `--toolchain`（例如 `llvm@latest`）或 `--target` 显式选择。工具链需要支持 C++26 模式、`import std;` 和 `build.mcpp` 的模块接口；首次构建和首次测试分别需要获取普通依赖和开发依赖。工具链、索引和包缓存就绪后可加 `--offline`。
+安装 [mcpp](https://github.com/mcpp-community/mcpp/releases)，用 `mcpp --version` 确认不是同名 C 预处理器。项目不锁定 mcpp、mcppls 或编译器版本，以 g++ / libstdc++ 为主，先用 `mcpp why toolchain` 核对实际选择，也可用 `--toolchain` 或 `--target` 显式选择。工具链需要支持 C++26 模式、`import std;` 和 `build.mcpp` 的模块接口；首次构建和首次测试分别需要获取普通依赖和开发依赖。工具链、索引和包缓存就绪后可加 `--offline`。
 
 原生 Linux 开发首次准备（需系统 OpenSSL、zlib、c-ares 开发包、CMake、Ninja、Python 3）：
 
@@ -61,9 +61,9 @@ python3 scripts/test_mcpp_abi.py build/mcpp.jsonl  # 原生 Linux GNU 或 Window
 
 | 目标 | 开发 CI 和 Release 共用的构建及缓存 |
 | --- | --- |
-| Linux x64、ARM64 | [QQNT mcpp](../.github/workflows/mcpp.yml)：Ubuntu 24.04、`mcpp` 托管的 `llvm@latest`（Clang + `libc++` + `lld` + `libunwind`）、系统 `glibc@system`，静态链接 C++/unwind 运行库和核心依赖。mcpp 缓存按架构及工具环境隔离，Trantor 和 SILK 使用同一 `clang++ -stdlib=libc++` 编译并共用依赖缓存。只从打包副本移除 RPATH。 |
-| Windows x64 | 同一 mcpp 工作流，使用 MSYS2 `CLANG64` 的 Clang/`libc++`/`lld` 和静态库，不走 vcpkg。Trantor 和 SILK 分别缓存，只在软件包指纹、源码摘要及构建脚本一致时复用。 |
-| Windows ARM64 | [QQNT mcpp](../.github/workflows/mcpp.yml)：原生 Windows ARM64 mcpp bundle + `mstorsjo/llvm-mingw`（UCRT/Clang/`libc++`/`lld`），目标为 `aarch64-windows-gnu`；Trantor/SILK 用同一 `clang++ -stdlib=libc++` 生成前缀，OpenSSL、zlib、c-ares 等静态目标库暂由 ABI 对齐的 vcpkg 提供。mcpp 编译单元缓存按 mcpp bundle、LLVM ABI、配置和提交滚动保存。 |
+| Linux x64、ARM64 | [QQNT mcpp](../.github/workflows/mcpp.yml)：Ubuntu 24.04、原生 GCC、系统 glibc，静态链接 GCC 运行库和核心依赖。mcpp 缓存按架构及工具环境隔离，Trantor 和 SILK 共用原生依赖缓存。只从打包副本移除 RPATH。 |
+| Windows x64 | 同一 mcpp 工作流，使用 MSYS2 UCRT64 的 GCC 和静态库，不走 vcpkg。Trantor 和 SILK 分别缓存，只在软件包指纹、源码摘要及构建脚本一致时复用。 |
+| Windows ARM64 | [QQNT mcpp](../.github/workflows/mcpp.yml)：原生 Windows ARM64 mcpp bundle + Arm GCC 17，目标为 `aarch64-windows-gnu`；Trantor/SILK 用同一 GCC 生成前缀，OpenSSL、zlib、c-ares 等静态目标库暂由 ABI 对齐的 vcpkg 提供。mcpp 编译单元缓存按 mcpp bundle、GCC ABI、配置和提交滚动保存。 |
 
 GitHub 将 PR 缓存限定在该 PR。`main` 上构建输入改变时，日常 CI 写入默认分支缓存，后续 PR 和发布可读取。工具链更新或缓存过期后，可手动在 `main` 运行对应 CI。缓存未命中时从源码构建，不从其他 PR 取可执行文件。没有独立预热工作流。
 

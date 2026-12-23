@@ -135,7 +135,7 @@ qqnt_onebot --config config.json
 
 #### 从源码编译
 
-日常开发优先用 [mcpp + mcppls](docs/mcpp.md)。QQNT 只构建 C++26 命名模块，使用支持 `import std;`、`std::span::at` 和饱和转换的 LLVM/Clang 与 `libc++`。Windows 使用 MSYS2 CLANG64（x64）或 `llvm-mingw`（ARM64），不混用 MSVC 静态库。详见[工具链验证与回滚](docs/cpp26.md)。
+日常开发优先用 [mcpp + mcppls](docs/mcpp.md)。QQNT 只构建 C++26 命名模块，使用支持 `import std;`、`std::span::at` 和饱和转换的 g++ 与 libstdc++。Windows 用 MinGW-w64，不混用 MSVC 静态库。详见[工具链验证与回滚](docs/cpp26.md)。
 
 使用 CMake 时需要 **CMake 4.5+**、Ninja、OpenSSL 3、zlib、`nlohmann_json`、`c-ares`、Trantor `1.5.28`（测试需 Catch2 3）：
 

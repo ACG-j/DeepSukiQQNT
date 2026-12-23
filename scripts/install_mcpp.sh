@@ -18,14 +18,16 @@ rm "$archive" "$archive.sha256"
 bin/mcpp --version
 bin/mcpp self config --mirror GLOBAL
 
-# When pairing mcpp's managed LLVM/Clang toolchain with the distro glibc,
-# expose only the kernel UAPI headers rather than the full distro libc ahead
-# of the target sysroot.
+# mcpp maps implicit managed GCC to musl on ARM64. Present the native distro
+# GCC (also used for Trantor) as a compiler tree with its host runtime.
 arch=$(uname -m)
-multiarch="${arch}-linux-gnu"
-if [ -d /usr/include/linux ] && [ -d "/usr/include/${multiarch}/asm" ]; then
+if [ "$arch" = aarch64 ] || [ "${2:-}" = --native ]; then
+    # The build.mcpp host sub-build does not inherit the target sysroot flag.
+    # Configure both in this isolated CI/image home, never in the user's home.
+    # Debian splits the kernel UAPI across two include roots. Expose only
+    # the kernel headers, never the distro libc ahead of the host sysroot.
     mkdir -p native/uapi
-    ln -sfn /usr/include/linux /usr/include/asm-generic "/usr/include/${multiarch}/asm" native/uapi/
+    ln -s /usr/include/linux /usr/include/asm-generic "/usr/include/$(${CXX:-g++} -print-multiarch)/asm" native/uapi/
     cat >> config.toml <<CONFIG
 
 [target.${arch}-linux-gnu]
@@ -33,4 +35,16 @@ sysroot = "glibc@system"
 [target.${arch}-linux-gnu.layers]
 kernel-abi = { path = "$PWD/native/uapi" }
 CONFIG
+    mkdir -p native/bin native/lib64
+    ln -s "$(command -v "${CXX:-g++}")" native/bin/g++
+    ln -s "$(command -v "${CC:-gcc}")" native/bin/gcc
+    for tool in ar ranlib nm objcopy strip as; do
+        ln -s "$(command -v "$tool")" "native/bin/$tool"
+    done
+    ln -s /usr/include native/include
+    for lib in libstdc++.so.6 libgcc_s.so.1; do
+        libpath=$(native/bin/g++ -print-file-name="$lib")
+        test -f "$libpath"
+        ln -s "$libpath" "native/lib64/$lib"
+    done
 fi

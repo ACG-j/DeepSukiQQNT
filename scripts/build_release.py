@@ -24,9 +24,9 @@ else:
     import qqnt_version
     from build_silk import build_silk
 
-TRANTOR_TAG = "v1.5.29"
+TRANTOR_TAG = "v1.5.28"
 TRANTOR_URL = f"https://github.com/an-tao/trantor/archive/refs/tags/{TRANTOR_TAG}.tar.gz"
-TRANTOR_SHA256 = "0e6b9cc32720cbca61ac2e04d4d9b8e1afac3f4007b5978a91461d3eb21d653b"
+TRANTOR_SHA256 = "8e3e493427a1704ee0d8cacb65e61b544d4b3a7159f5a4e55517272e1fb25c8f"
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_HEADER = qqnt_version.VERSION_HEADER
 
@@ -36,8 +36,6 @@ WINDOWS_BANNED = (
     "cares",
     "zlib",
     "trantor",
-    "libc++",
-    "libunwind",
     "libstdc++",
     "libgcc",
     "libwinpthread",
@@ -50,8 +48,6 @@ LINUX_BANNED = (
     "libcrypto",
     "libcares",
     "libz.so",
-    "libc++",
-    "libunwind",
     "libstdc++",
     "libtrantor",
 )
