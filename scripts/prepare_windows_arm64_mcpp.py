@@ -21,7 +21,10 @@ def main() -> None:
         raise SystemExit(f'missing vcpkg toolchain: {toolchain}')
     work = args.work.resolve()
     prefix = work / 'deps'
-    link = ['-DCMAKE_EXE_LINKER_FLAGS_RELEASE=-static']
+    link = [
+        '-DCMAKE_CXX_FLAGS=-stdlib=libc++ -Wno-error=deprecated-declarations',
+        '-DCMAKE_EXE_LINKER_FLAGS_RELEASE=-static',
+    ]
     build_trantor(work / 'trantor', prefix, toolchain, args.triplet, link)
     build_silk(work / 'silk', prefix, [
         f'-DCMAKE_TOOLCHAIN_FILE={toolchain}',

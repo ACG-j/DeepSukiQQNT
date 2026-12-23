@@ -1,4 +1,4 @@
-// Load libstdc++ outside the MinGW WinSock headers' extern "C" block.
+// Load the C++ standard library outside the MinGW WinSock headers' extern "C" block.
 #include <cstdint>
 
 #ifdef _WIN32

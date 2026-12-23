@@ -20,10 +20,21 @@ def install_silk():
 
 def install_trantor():
     build = ROOT / 'build/mcpp-trantor'
-    run('cmake', '-S', fetch_trantor(), '-B', build, '-G', 'Ninja',
+    cxx_flags = ['-Wno-error=deprecated-declarations']
+    cxx = os.getenv('CXX', '')
+    if 'clang' in os.path.basename(cxx):
+        cxx_flags.insert(0, '-stdlib=libc++')
+    cmake_args = [
+        'cmake', '-S', fetch_trantor(), '-B', build, '-G', 'Ninja',
         '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=OFF', '-DBUILD_SHARED_LIBS=OFF',
         '-DCMAKE_INSTALL_LIBDIR=lib', f'-DCMAKE_INSTALL_PREFIX={ROOT / "build/mcpp-deps"}',
-        '-DCMAKE_CXX_FLAGS=-Wno-error=deprecated-declarations')
+        f'-DCMAKE_CXX_FLAGS={" ".join(cxx_flags)}',
+    ]
+    if os.getenv('CC'):
+        cmake_args.append(f'-DCMAKE_C_COMPILER={os.environ["CC"]}')
+    if cxx:
+        cmake_args.append(f'-DCMAKE_CXX_COMPILER={cxx}')
+    run(*cmake_args)
     run('cmake', '--build', build, '--parallel', str(min(6, os.cpu_count() or 1)))
     run('cmake', '--install', build)
 

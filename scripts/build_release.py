@@ -36,6 +36,8 @@ WINDOWS_BANNED = (
     "cares",
     "zlib",
     "trantor",
+    "libc++",
+    "libunwind",
     "libstdc++",
     "libgcc",
     "libwinpthread",
@@ -48,6 +50,8 @@ LINUX_BANNED = (
     "libcrypto",
     "libcares",
     "libz.so",
+    "libc++",
+    "libunwind",
     "libstdc++",
     "libtrantor",
 )

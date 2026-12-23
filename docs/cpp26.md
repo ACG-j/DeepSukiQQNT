@@ -2,34 +2,34 @@
 
 自有 C++ 代码只维护 **C++26 + 命名模块** 一条路径。日常开发、依赖与编辑器优先用 [mcpp / mcppls](mcpp.md)，CMake、Docker 和打包共用同一份实现。第三方项目（例如 Trantor）单独配置，遵循各自的语言标准。
 
-## 为什么选 g++
+## 为什么选 LLVM/Clang + libc++
 
 **选型顺序：C++26 → C++23 → C++20 → C++17**。先判断能否消除手写逻辑、表达所有权或减少拷贝，再检查目标平台。已有等价能力时不用为更换语法增加抽象。例如：允许截顶的字段优先用 26 的饱和转换；本批 OIDB 用 23 的 `expected::transform` 传递原错误，字节借用用 20 的 `span`，整数解析仍用 17 的 `from_chars`。某项新特性不支持就统一选较早的库接口，不降编译标准、不并行维护两份实现。
 
-Windows ARM64 允许实验版原生 GCC 17 等工具链，不固定主版本。以 [工具链选择脚本](../scripts/setup_windows_arm_gcc.ps1) 按时间从新到旧筛选最近两个原生包，每个下载都核对 SHA-256。只有[标准库声明合并探针](../scripts/module_probe/containers_consumer.cpp)编译失败才尝试上一个快照；下载或摘要错误直接停止。分别记录探针、完整工程构建、运行测试与打包结果。只有探针通过时不能写成全部验收。
+Linux x64 / ARM64 CI 使用 `mcpp` 托管的 `llvm@latest`（Clang + `libc++` + `lld` + `libunwind` + `std.cppm`）搭配系统 `glibc@system`。Windows x64 使用 MSYS2 `CLANG64`（Clang + `libc++` + `lld`），Windows ARM64 使用 [mstorsjo/llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) 原生 UCRT 包，由[工具链选择脚本](../scripts/setup_windows_llvm.ps1)下载并校验远端 SHA-256。
 
 命名模块从 C++20 起就有，`import std;` 是 C++23 的标准库模块。选择 C++26 不是为了能写 `import`，而是要直接使用 `span::at` 和饱和转换。编译器、标准库和构建系统需分别验收。
 
 | 实测环境 | 结论 |
 | --- | --- |
 | [Windows x64 MSVC 19.52.37032 / STL 202609](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163) | `/std:c++latest` 下编译 `std.ixx`，消费者能导入 `std` 并使用 `expected`。`__cpp_lib_span=202002`，`requires` 检查 `at` 为假，未定义 `__cpp_lib_saturation_arithmetic`。不满足当前项目，不能靠打开预览模式解决。 |
-| Linux x86-64 GCC 16.2.1、MinGW-w64 x64 GCC 16.2 | `<version>` 提供 `__cpp_lib_span=202311L`、`__cpp_lib_saturation_arithmetic=202603L`、`__cpp_lib_to_chars=202306L`。版本号仅记录实测，不用于选择分支。 |
-| Windows ARM64 | [Arm 官方原生 GCC](https://github.com/arm/gnu-toolchain-for-windows-on-arm64/releases) 为实验性构建。按远端摘要校验原生 ZIP，不拿 x64 模拟或交叉编译代替目标运行。动态运行时未能捕获 `span::at` 异常；mcpp、CMake 与发布包均使用静态运行时。[独立探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 和[根工程默认链接参数](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50460356971/job/155698294358) 均通过异常测试。 |
+| Linux x64 / ARM64 `mcpp` `llvm@latest` | 自带 `clang++`、`libc++.a`、`libc++abi.a`、`libunwind.a`、`lld`、`libc++.modules.json` 与 `share/libc++/v1/std.cppm`，支持 `import std;` 与 C++26 特性。 |
+| Windows x64（CLANG64）/ ARM64（`llvm-mingw`） | 均基于 LLVM/Clang + `libc++` + UCRT，避免 MSVC STL 缺失特性；静态链接 C++ 与 unwind 运行时，并通过 PE 导入审计确保不依赖编译器目录 DLL。 |
 
 `from_chars` 的现有调用使用 `ec` 和 `ptr`，不依赖 C++26 结果类型的布尔转换。`function_ref`、`inplace_vector`、反射、执行器尚非构建要求。不要把工具链通过本项目的测试解释为实现了全部 C++26。
 
 ## 构建与核查
 
-从空目录开始，准备 [README](../README.md) 中的第三方依赖。选用 g++ / libstdc++，Windows 使用 MinGW-w64 目标库而非 MSVC 库。[CMake 4.5+ 与 Ninja](https://cmake.org/cmake/help/latest/manual/cmake-cxxmodules.7.html#import-std-support) 需能发现 `libstdc++.modules.json` 和它指向的标准库源码。独立探针不依赖第三方库。
+从空目录开始，准备 [README](../README.md) 中的第三方依赖。选用 `clang++` / `libc++`，Windows 使用 MSYS2 `CLANG64` 或 `llvm-mingw` 目标库而非 MSVC 库。[CMake 4.5+ 与 Ninja](https://cmake.org/cmake/help/latest/manual/cmake-cxxmodules.7.html#import-std-support) 需能发现 `libc++.modules.json` 和它指向的标准库源码。独立探针不依赖第三方库。
 
 ```sh
-g++ -print-file-name=libstdc++.modules.json
-cmake -S scripts/module_probe -B build/probe -G Ninja -DCMAKE_CXX_COMPILER=g++
+clang++ -print-file-name=libc++.modules.json
+cmake -S scripts/module_probe -B build/probe -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-stdlib=libc++
 cmake --build build/probe
 ctest --test-dir build/probe --output-on-failure --no-tests=error
 
 cmake -S . -B build/cxx26 -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+  -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build build/cxx26 -j4
 ctest --test-dir build/cxx26 --output-on-failure --no-tests=error
 ```

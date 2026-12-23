@@ -1,4 +1,4 @@
-# Run from the repository root after setting up GCC and bootstrapping vcpkg.
+# Run from the repository root after setting up LLVM/Clang and bootstrapping vcpkg.
 param(
     [Parameter(Mandatory)]
     [ValidateSet('x64-mingw-static-release', 'arm64-mingw-static-release')]
@@ -14,9 +14,9 @@ $fingerprint = & "$PSScriptRoot/mingw_abi.ps1" -Architecture $arch
 $env:DEEPSUKI_MINGW_ABI = $fingerprint
 
 # PATH stays ABI-tracked. Exclude setup-msys2's per-run wrapper directory and unrelated runner tools.
-$gcc = (Get-Command gcc.exe -CommandType Application | Select-Object -First 1).Source
-$compilerBin = Split-Path $gcc
-if ((& $gcc -dumpmachine) -ne $target) { throw "Expected GCC targeting $target" }
+$clang = (Get-Command clang.exe -CommandType Application | Select-Object -First 1).Source
+$compilerBin = Split-Path $clang
+if ((& $clang -dumpmachine) -ne $target) { throw "Expected Clang targeting $target" }
 $gitBin = Split-Path (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
 $env:Path = @($compilerBin, $gitBin, $PSHOME, "$env:SystemRoot\System32", $env:SystemRoot) -join ';'
 
