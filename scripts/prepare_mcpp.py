@@ -3,6 +3,7 @@
 
 import argparse
 import os
+import platform
 import subprocess
 import sys
 
@@ -23,8 +24,13 @@ def install_trantor():
     cxx_flags = ['-Wno-error=deprecated-declarations', '-Wno-error=unused-result']
     cxx = os.getenv('CXX', '')
     if 'clang' in os.path.basename(cxx):
-        # mcpp's managed LLVM clang++.cfg already passes -stdlib=libc++; avoid -Werror on unused args.
+        # mcpp's managed LLVM clang++.cfg already passes -stdlib=libc++ and -nostdlibinc.
+        # Suppress -Werror on unused args and expose Debian/Ubuntu's multiarch include dir
+        # so <openssl/opensslconf.h> resolves when building Trantor.
         cxx_flags.append('-Wno-unused-command-line-argument')
+        multiarch_inc = f'/usr/include/{platform.machine()}-linux-gnu'
+        if sys.platform.startswith('linux') and os.path.isdir(multiarch_inc):
+            cxx_flags.extend(['-isystem', multiarch_inc])
     cmake_args = [
         'cmake', '-S', fetch_trantor(), '-B', build, '-G', 'Ninja',
         '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=OFF', '-DBUILD_SHARED_LIBS=OFF',
