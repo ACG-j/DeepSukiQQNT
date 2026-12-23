@@ -20,7 +20,7 @@ def install_silk():
 
 def install_trantor():
     build = ROOT / 'build/mcpp-trantor'
-    cxx_flags = ['-Wno-error=deprecated-declarations']
+    cxx_flags = ['-Wno-error=deprecated-declarations', '-Wno-error=unused-result']
     cxx = os.getenv('CXX', '')
     if 'clang' in os.path.basename(cxx):
         # mcpp's managed LLVM clang++.cfg already passes -stdlib=libc++; avoid -Werror on unused args.
