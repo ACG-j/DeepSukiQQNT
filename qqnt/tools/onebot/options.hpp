@@ -37,6 +37,8 @@ struct ServerCliOptions {
     bool deferLogin{false};
     bool sukiCommand{true};
     bool sukiCommandForcedOff{false};
+    bool autoSaveFlash{true};
+    std::string flashSaveDir;
     std::string qrFile{"qrcode.png"};
     bool keepQr{false};
     bool qrAscii{false};

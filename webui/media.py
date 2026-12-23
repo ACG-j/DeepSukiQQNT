@@ -5,12 +5,14 @@ import asyncio
 import json
 import sqlite3
 import time
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
 
 from segments import MAX_IMAGE_BYTES, decode_image, image_type
 
+MEDIA_HOSTS = {"multimedia.nt.qq.com.cn", "gchat.qpic.cn", "c2cpicdw.qpic.cn"}
 AVATAR_HOSTS = {"q1.qlogo.cn", "q.qlogo.cn", "thirdqq.qlogo.cn", "p.qlogo.cn"}
 AVATAR_BYTES = 512 * 1024
 AVATAR_FAILURE_TTL = 60
@@ -41,8 +43,8 @@ async def fetch_image(app, ref):
             port = parsed.port
         except ValueError:
             raise web.HTTPNotFound(text="图片来源不受支持")
-        # Only the QQNT-resolved HTTPS media host is accepted; no redirects.
-        if (parsed.scheme != "https" or parsed.hostname != "multimedia.nt.qq.com.cn"
+        # Only QQNT-resolved HTTPS media hosts are accepted; no redirects.
+        if (parsed.scheme != "https" or parsed.hostname not in MEDIA_HOSTS
                 or parsed.username or parsed.password or port not in (None, 443)):
             raise web.HTTPNotFound(text="图片来源不受支持")
         try:
@@ -69,6 +71,30 @@ def cache_image_bytes(db, message_id, index, raw):
 
 
 
+_EXT_MAP = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/gif": "gif",
+    "image/webp": "webp",
+}
+
+
+def save_flash_image_file(app, message_id, index, raw):
+    ext = _EXT_MAP.get(image_type(raw))
+    if not ext:
+        return None
+    cfg = app.get("cfg")
+    base_dir = cfg.data_dir if cfg is not None and hasattr(cfg, "data_dir") else Path("data")
+    flash_dir = Path(base_dir) / "flash_images"
+    flash_dir.mkdir(parents=True, exist_ok=True)
+    target = flash_dir / f"msg_{message_id}_{index}.{ext}"
+    if not target.exists():
+        tmp = flash_dir / f"msg_{message_id}_{index}.{ext}.tmp"
+        tmp.write_bytes(raw)
+        tmp.replace(target)
+    return target
+
+
 async def cache_message_images(app, message_id):
     row = app["db"].execute("SELECT segments FROM messages WHERE id=?", (message_id,)).fetchone()
     if not row:
@@ -88,6 +114,11 @@ async def cache_message_images(app, message_id):
             continue
         with app["db"] as db:
             cache_image_bytes(db, message_id, index, raw)
+        if bool(data.get("is_flash")) or data.get("sub_type") == "flash" or data.get("type") == "flash":
+            try:
+                save_flash_image_file(app, message_id, index, raw)
+            except OSError:
+                pass
 
 
 

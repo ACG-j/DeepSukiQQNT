@@ -374,6 +374,8 @@ curl -H "Authorization: Bearer change-me-api-token" http://127.0.0.1:5700/get_lo
 | `keystore` | 字符串 | 模板写 `keystore.json` | 登录凭据文件路径 |
 | `auto_login` | 布尔 | `true` | 是否使用已保存的凭据自动登录 |
 | `suki_command` | 布尔 | `true` | 是否响应系统命令 `#suki`。见下文。类型不对时检查报错 |
+| `auto_save_flash` | 布尔 | `true` | 收到闪照消息时是否自动下载并保存到本地。类型不对时检查报错 |
+| `flash_save_dir` | 字符串 | `flash_images` | 闪照自动保存目录。留空时默认保存在 `keystore.json` 同级的 `flash_images/` 下。类型不对时检查报错 |
 | `sign_url` | 字符串 | `http://127.0.0.1:18080/sign` | 签名服务地址 |
 | `sign_api_key` | 字符串 | 空 | 可选签名服务 Key；`DEEPSUKI_QSIGN_API_TOKEN` 非空时覆盖该值。与 OneBot 的 `access_token` 无关 |
 | `msf_host` | 字符串 | `msfwifi.3g.qq.com` | 服务器地址，一般不需要改 |

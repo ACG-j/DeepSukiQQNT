@@ -33,6 +33,16 @@ int runServer(ServerCliOptions& opt, bool consoleTty) {
     }
     auto managementLog = std::make_shared<logging::EventLog>();
     botClient->setSukiCommandEnabled(opt.sukiCommand);
+    if (opt.autoSaveFlash) {
+        std::filesystem::path flashDir;
+        if (!opt.flashSaveDir.empty()) {
+            flashDir = opt.flashSaveDir;
+        } else {
+            const auto parent = std::filesystem::path(opt.keystorePath).parent_path();
+            flashDir = (parent.empty() ? std::filesystem::path(".") : parent) / "flash_images";
+        }
+        botClient->setFlashSaveDir(flashDir.string());
+    }
     if (!opt.configuredEndpoints) opt.endpoints.push_back({"default", "http_ws", opt.ob11});
     std::vector<std::shared_ptr<onebot11::OneBot11Server>> ob11Servers;
     for (const auto& endpoint : opt.endpoints)

@@ -51,8 +51,11 @@ void mergeImageSegment(MessageSegment& dst, const MessageSegment& ntv2) {
     if (ntv2.storeId != 0) {
         dst.storeId = ntv2.storeId;
     }
-    if (!ntv2.summary.empty()) {
+    if (!ntv2.summary.empty() && !(dst.isFlash && ntv2.summary == "[图片]")) {
         dst.summary = ntv2.summary;
+    }
+    if (ntv2.isFlash) {
+        dst.isFlash = true;
     }
     dst.busiType = ntv2.busiType;
 }
@@ -230,7 +233,7 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const std::uint8
                     pendingLegacyImage = false;
                     return;
                 }
-                pendingLegacyImage = (parsed->kind == SegmentKind::Image && commonSvc == 0);
+                pendingLegacyImage = (parsed->kind == SegmentKind::Image && (commonSvc == 0 || commonSvc == 3));
                 msg.segments.push_back(std::move(*parsed));
             } else if (rf == 3 && rwt == Wire::LengthDelimited) {  // NotOnlineFile
                 std::span<const std::uint8_t> fileSpan;
@@ -273,6 +276,17 @@ BotMessage message_detail::parseCommonMessageInternal(std::span<const std::uint8
                 (void)rr.skipField(rwt);
             }
         });
+
+        const bool hasFlashImage = std::ranges::any_of(msg.segments, [](const MessageSegment& seg) {
+            return seg.kind == SegmentKind::Image && seg.isFlash;
+        });
+        if (hasFlashImage) {
+            std::erase_if(msg.segments, [](const MessageSegment& seg) {
+                return seg.kind == SegmentKind::Text &&
+                       (seg.text == "[闪照]请使用新版手机QQ查看闪照。" ||
+                        seg.text == "[闪照]请使用新版手机QQ查看闪照");
+            });
+        }
     }
 
     if (!msgContentSpan.empty() &&

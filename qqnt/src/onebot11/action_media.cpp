@@ -58,6 +58,10 @@ void getImage(
     const auto& seg = image->segment;
     nlohmann::json data = {{"file", file}, {"file_id", file}, {"file_name", seg.fileName},
                            {"file_size", seg.fileSize}};
+    if (seg.isFlash) {
+        data["is_flash"] = true;
+        data["sub_type"] = "flash";
+    }
     const bool isGroup = image->chatType == protocol::ChatType::Group;
     client.resolveImageDownloadUrl(isGroup, image->peerUin, std::move(image->segment),
         [finish = std::move(finish), data = std::move(data)](std::string url) mutable {
