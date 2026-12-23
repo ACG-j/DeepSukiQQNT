@@ -10,6 +10,11 @@ QQNT_ARCHIVE = ROOT / "dist" / "qqnt_onebot-windows-x64.zip"
 FRONTEND = ROOT / "webui" / "dist"
 STAGE = ROOT / "build" / "windows-bundle" / "DeepSukiQQNT"
 OUTPUT = ROOT / "dist" / "DeepSukiQQNT-Windows-x64.zip"
+WEBUI_FILES = (
+    "server.py", "auth.py", "storage.py", "segments.py", "media.py",
+    "upstream.py", "conversations.py", "qzone.py", "console_log.py",
+    "qsign_install.py", "qsign_download.py", "requirements.txt",
+)
 
 
 def fail(message: str) -> None:
@@ -44,7 +49,7 @@ def stage_webui() -> None:
         fail("webui/dist is missing; run npm run build in webui first")
     webui = STAGE / "webui"
     webui.mkdir(parents=True, exist_ok=True)
-    for name in ("server.py", "console_log.py", "qsign_install.py", "qsign_download.py", "requirements.txt"):
+    for name in WEBUI_FILES:
         source = ROOT / "webui" / name
         if not source.is_file():
             fail(f"missing webui/{name}")
@@ -82,8 +87,10 @@ def stage_python() -> Path:
                     "--no-compile", "--target", str(site_packages),
                     "-r", str(STAGE / "webui" / "requirements.txt")], check=True)
     check = subprocess.run([str(runtime / "python.exe"), "-c",
-                            "import aiohttp, ssl, sqlite3; print(aiohttp.__version__)"],
-                           capture_output=True, text=True)
+                            "import sys, aiohttp, ssl, sqlite3; "
+                            "sys.path.insert(0, sys.argv[1]); import server; print(aiohttp.__version__)",
+                            str(STAGE / "webui")],
+                           cwd=str(STAGE / "webui"), capture_output=True, text=True)
     if check.returncode != 0:
         fail(f"bundled Python cannot import its dependencies:\n{check.stderr}")
     return runtime
