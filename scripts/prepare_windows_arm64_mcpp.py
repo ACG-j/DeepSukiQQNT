@@ -22,7 +22,7 @@ def main() -> None:
     work = args.work.resolve()
     prefix = work / 'deps'
     link = [
-        '-DCMAKE_CXX_FLAGS=-stdlib=libc++ -Wno-error=deprecated-declarations',
+        '-DCMAKE_CXX_FLAGS=-stdlib=libc++ -Wno-error=deprecated-declarations -Wno-unused-command-line-argument',
         '-DCMAKE_EXE_LINKER_FLAGS_RELEASE=-static',
     ]
     build_trantor(work / 'trantor', prefix, toolchain, args.triplet, link)

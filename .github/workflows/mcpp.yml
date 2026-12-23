@@ -215,8 +215,9 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           if ($env:RUNNER_ARCH -ne 'X64') { throw 'Expected a native Windows x64 runner' }
           $prefix = (msys2 -c 'cygpath -m /clang64').Trim()
-          if ((& "$prefix/bin/clang++.exe" -dumpmachine) -ne 'x86_64-w64-mingw32') {
-            throw 'Expected CLANG64 MinGW-w64 Clang'
+          $machine = (& "$prefix/bin/clang++.exe" -dumpmachine).Trim()
+          if ($machine -notin @('x86_64-w64-windows-gnu', 'x86_64-w64-mingw32')) {
+            throw "Expected CLANG64 MinGW-w64 Clang, got $machine"
           }
           & "$prefix/bin/clang++.exe" --version
           "$prefix/bin" >> $env:GITHUB_PATH
@@ -344,7 +345,10 @@ jobs:
       - name: Verify native LLVM-MinGW
         run: |
           if ($env:RUNNER_ARCH -ne 'ARM64') { throw 'Expected a native Windows ARM64 runner' }
-          if ((clang++ -dumpmachine) -ne 'aarch64-w64-mingw32') { throw 'Wrong Clang target' }
+          $machine = (clang++ -dumpmachine).Trim()
+          if ($machine -notin @('aarch64-w64-windows-gnu', 'aarch64-w64-mingw32')) {
+            throw "Wrong Clang target: $machine"
+          }
           clang++ --version
       - name: Fingerprint native LLVM-MinGW
         id: arm-abi

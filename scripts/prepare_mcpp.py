@@ -23,7 +23,8 @@ def install_trantor():
     cxx_flags = ['-Wno-error=deprecated-declarations']
     cxx = os.getenv('CXX', '')
     if 'clang' in os.path.basename(cxx):
-        cxx_flags.insert(0, '-stdlib=libc++')
+        # mcpp's managed LLVM clang++.cfg already passes -stdlib=libc++; avoid -Werror on unused args.
+        cxx_flags.append('-Wno-unused-command-line-argument')
     cmake_args = [
         'cmake', '-S', fetch_trantor(), '-B', build, '-G', 'Ninja',
         '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=OFF', '-DBUILD_SHARED_LIBS=OFF',

@@ -38,9 +38,9 @@ $bin = $found[0].Directory.FullName
 $clangpp = $found[0].FullName
 
 $machine = (& $clangpp -dumpmachine).Trim()
-$expectedMachine = "$arch-w64-mingw32"
-if ($machine -ne $expectedMachine) {
-    throw "Unexpected llvm-mingw target: expected $expectedMachine, got $machine"
+$allowedMachines = @("$arch-w64-windows-gnu", "$arch-w64-mingw32")
+if ($machine -notin $allowedMachines) {
+    throw "Unexpected llvm-mingw target: expected one of $($allowedMachines -join ', '), got $machine"
 }
 & $clangpp --version
 

@@ -12,7 +12,7 @@ $trantor = python -c 'from scripts.build_release import fetch_trantor; print(fet
 $install = $env:TRANTOR_PREFIX
 cmake -S $trantor -B build/trantor-mcpp-windows -G Ninja `
   "-DCMAKE_C_COMPILER=$prefix/bin/clang.exe" "-DCMAKE_CXX_COMPILER=$prefix/bin/clang++.exe" `
-  "-DCMAKE_CXX_FLAGS=-stdlib=libc++ -Wno-error=deprecated-declarations" `
+  "-DCMAKE_CXX_FLAGS=-stdlib=libc++ -Wno-error=deprecated-declarations -Wno-unused-command-line-argument" `
   "-DCMAKE_PREFIX_PATH=$prefix" "-DCMAKE_INSTALL_PREFIX=$install" -DCMAKE_INSTALL_LIBDIR=lib `
   -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF `
   -DTRANTOR_USE_TLS=openssl -DOPENSSL_USE_STATIC_LIBS=ON `

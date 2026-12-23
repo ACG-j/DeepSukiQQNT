@@ -9,14 +9,19 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 $arch = $Triplet.Split('-')[0]
-$target = if ($arch -eq 'x64') { 'x86_64-w64-mingw32' } else { 'aarch64-w64-mingw32' }
+$allowedTargets = if ($arch -eq 'x64') {
+    @('x86_64-w64-windows-gnu', 'x86_64-w64-mingw32')
+} else {
+    @('aarch64-w64-windows-gnu', 'aarch64-w64-mingw32')
+}
 $fingerprint = & "$PSScriptRoot/mingw_abi.ps1" -Architecture $arch
 $env:DEEPSUKI_MINGW_ABI = $fingerprint
 
 # PATH stays ABI-tracked. Exclude setup-msys2's per-run wrapper directory and unrelated runner tools.
 $clang = (Get-Command clang.exe -CommandType Application | Select-Object -First 1).Source
 $compilerBin = Split-Path $clang
-if ((& $clang -dumpmachine) -ne $target) { throw "Expected Clang targeting $target" }
+$machine = (& $clang -dumpmachine).Trim()
+if ($machine -notin $allowedTargets) { throw "Expected Clang targeting $($allowedTargets -join ' or '), got $machine" }
 $gitBin = Split-Path (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
 $env:Path = @($compilerBin, $gitBin, $PSHOME, "$env:SystemRoot\System32", $env:SystemRoot) -join ';'
 

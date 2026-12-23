@@ -32,9 +32,9 @@ def run(report: Path) -> None:
     if sys.platform == 'linux' and host in {'x86_64', 'aarch64'}:
         native_targets = (f'{host}-linux-gnu', f'{host}-unknown-linux-gnu')
     elif sys.platform == 'win32' and host in {'amd64', 'x86_64'}:
-        native_targets = ('x86_64-windows-gnu', 'x86_64-w64-mingw32')
+        native_targets = ('x86_64-windows-gnu', 'x86_64-w64-windows-gnu', 'x86_64-w64-mingw32')
     elif sys.platform == 'win32' and host in {'arm64', 'aarch64'}:
-        native_targets = ('aarch64-windows-gnu', 'aarch64-w64-mingw32')
+        native_targets = ('aarch64-windows-gnu', 'aarch64-w64-windows-gnu', 'aarch64-w64-mingw32')
     else:
         raise ValueError(f'unsupported native ABI consumer host {sys.platform}/{host}, target {triple}')
     if triple not in native_targets:
