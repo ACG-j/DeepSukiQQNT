@@ -30,10 +30,11 @@ def run(report: Path) -> None:
     triple = config['triple']
     host = platform.machine().lower()
     if sys.platform == 'linux' and host in {'x86_64', 'aarch64'}:
-        native_targets = (f'{host}-linux-gnu',)
+        native_targets = (f'{host}-linux-gnu', f'{host}-unknown-linux-gnu')
+    elif sys.platform == 'win32' and host in {'amd64', 'x86_64'}:
+        native_targets = ('x86_64-windows-gnu', 'x86_64-w64-windows-gnu', 'x86_64-w64-mingw32')
     elif sys.platform == 'win32' and host in {'arm64', 'aarch64'}:
-        # mcpp can report the requested target or the native GCC -dumpmachine name.
-        native_targets = ('aarch64-windows-gnu', 'aarch64-w64-mingw32')
+        native_targets = ('aarch64-windows-gnu', 'aarch64-w64-windows-gnu', 'aarch64-w64-mingw32')
     else:
         raise ValueError(f'unsupported native ABI consumer host {sys.platform}/{host}, target {triple}')
     if triple not in native_targets:
@@ -45,12 +46,11 @@ def run(report: Path) -> None:
     if static['kind'] != 'static' or not archive.is_file():
         raise ValueError(f'missing mcpp deepsuki_qqnt static archive: {archive}')
 
-    # Use mcpp's selected compiler, sysroot, linker and C++ runtime. The host
-    # g++ (and its libstdc++) can be older than the one that built the archive.
+    # Use mcpp's selected compiler, sysroot, linker and C++ runtime.
     contract_path = Path(config['outputDir']) / 'mcpp-contract.json'
     contract = json.loads(contract_path.read_text(encoding='utf-8'))
-    if contract['dialect'] != 'gnu' or contract['target'] not in native_targets:
-        raise ValueError(f'wrong GNU toolchain contract for {triple}: {contract_path}')
+    if contract['dialect'] not in {'gnu', 'clang'} or contract['target'] not in native_targets:
+        raise ValueError(f'wrong toolchain contract for {triple}: {contract_path}')
     cc = contract['compile']['c']
     linker = contract['link']
 
@@ -77,7 +77,11 @@ def run(report: Path) -> None:
         libraries.extend(['-static', '-lws2_32', '-liphlpapi', '-lrpcrt4', '-lcrypt32', '-lsecur32', '-lbcrypt', '-ladvapi32'])
     else:
         libraries.append('-pthread')
-        libraries.extend(['-static-libstdc++', '-static-libgcc'] if os.getenv('DEEPSUKI_MCPP_DISTRIBUTE') else [])
+        if os.getenv('DEEPSUKI_MCPP_DISTRIBUTE'):
+            if 'clang' in Path(linker['program']).name or contract.get('cxxStdlib') == 'libc++' or contract['dialect'] == 'clang':
+                libraries.extend(['-Wl,-Bstatic', '-lc++', '-lc++abi', '-lunwind', '-Wl,-Bdynamic'])
+            else:
+                libraries.extend(['-static-libstdc++', '-static-libgcc'])
 
     with tempfile.TemporaryDirectory(prefix='qqnt-mcpp-abi-') as tmp:
         work = Path(tmp)
