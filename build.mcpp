@@ -102,6 +102,8 @@ int main() {
         if (std::getenv("DEEPSUKI_MCPP_DISTRIBUTE")) {
             const std::string_view stdlib = mcpp::cxx_stdlib();
             if (stdlib == "libc++") {
+                mcpp::link_flag("-nostdlib++");
+                mcpp::link_flag("--unwindlib=none");
                 mcpp::link_flag("-Wl,-Bstatic");
                 mcpp::link_flag("-lc++");
                 mcpp::link_flag("-lc++abi");
