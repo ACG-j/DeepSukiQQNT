@@ -12,6 +12,7 @@
 
 import std;
 import deepsuki.qqnt.onebot11.config;
+import deepsuki.qqnt.onebot11.cq_codec;
 import deepsuki.qqnt.onebot11.server;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.runtime.bot_client;
