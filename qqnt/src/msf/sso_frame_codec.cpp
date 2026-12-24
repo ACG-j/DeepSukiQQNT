@@ -1,5 +1,4 @@
 module;
-#include <openssl/crypto.h>
 
 module deepsuki.qqnt.msf.sso_frame_codec;
 import std;
@@ -8,6 +7,10 @@ import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.crypto.tea;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::msf::detail {
 namespace {

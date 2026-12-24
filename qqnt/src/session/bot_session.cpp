@@ -1,6 +1,4 @@
 module;
-#include <openssl/crypto.h>
-#include <trantor/net/EventLoop.h>
 
 module deepsuki.qqnt.session.bot_session;
 import std;
@@ -17,6 +15,11 @@ import deepsuki.qqnt.session.session_registration;
 import deepsuki.qqnt.session.session_requests;
 import deepsuki.qqnt.session.session_state;
 import deepsuki.qqnt.session.session_transport;
+
+import mcpplibs.mwrap.openssl;
+import mcpplibs.mwrap.trantor;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::session {
 

@@ -1,9 +1,9 @@
 module;
 #include <cstdint>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.action_contacts;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt.onebot11.action_params;
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.contact_types;

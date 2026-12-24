@@ -3,9 +3,11 @@ module;
 #include <mutex>
 #include <string_view>
 #include <vector>
-#include <trantor/net/InetAddress.h>
 
 export module deepsuki.qqnt.onebot11.reverse_ws;
+
+import mcpplibs.mwrap.trantor;
+
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.meta_events;

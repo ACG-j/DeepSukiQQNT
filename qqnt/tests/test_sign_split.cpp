@@ -1,13 +1,13 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/EventLoopThread.h>
 
 #include "session_mock_channel.hpp"
 #include "session_mock_qsign.hpp"
 
 import std;
 import deepsuki.qqnt.sign.qsign_client;
+
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

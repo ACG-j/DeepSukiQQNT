@@ -1,5 +1,4 @@
 #include <catch2/catch_test_macros.hpp>
-#include <openssl/crypto.h>
 
 import std;
 import deepsuki.qqnt.codec.tlv;
@@ -11,6 +10,10 @@ import deepsuki.qqnt.session.qr_login_flow;
 import deepsuki.qqnt.session.ticket_import;
 import deepsuki.qqnt.wtlogin.login_reply;
 import deepsuki.qqnt.wtlogin.trans_emp;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

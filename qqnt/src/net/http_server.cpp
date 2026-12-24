@@ -1,9 +1,11 @@
 module;
-#include <trantor/net/TcpConnection.h>
+#include <cstddef>
 
 module deepsuki.qqnt.net.http_server;
 import std;
 import deepsuki.qqnt.net.http;
+
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::net {
 namespace {

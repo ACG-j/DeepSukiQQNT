@@ -1,11 +1,12 @@
 module;
-#include <trantor/net/TcpConnection.h>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.ws_actions;
 import std;
 import deepsuki.qqnt.net.websocket;
 import deepsuki.qqnt.onebot11.action_response;
+
+import mcpplibs.mwrap.trantor;
+import nlohmann.json;
 
 namespace deepsuki::qqnt::onebot11 {
 

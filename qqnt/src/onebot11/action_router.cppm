@@ -2,9 +2,11 @@ module;
 #include <functional>
 #include <memory>
 #include <string>
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.action_router;
+
+import nlohmann.json;
+
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.runtime.bot_client;
 

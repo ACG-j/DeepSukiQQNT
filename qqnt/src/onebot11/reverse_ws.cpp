@@ -2,18 +2,12 @@ module;
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <openssl/rand.h>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/InetAddress.h>
-#include <trantor/net/Resolver.h>
-#include <trantor/net/TcpClient.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/utils/MsgBuffer.h>
-#include <trantor/net/TLSPolicy.h>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.reverse_ws;
 import std;
+import mcpplibs.mwrap.openssl;
+import mcpplibs.mwrap.trantor;
+import nlohmann.json;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.net.websocket;
 import deepsuki.qqnt.onebot11.action_response;
@@ -21,6 +15,7 @@ import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.meta_events;
 import deepsuki.qqnt.onebot11.server_lifetime;
 import deepsuki.qqnt.onebot11.ws_actions;
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::onebot11 {
 

@@ -1,14 +1,14 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/EventLoopThread.h>
 
 #include "session_lifecycle_fixture.hpp"
 
 import std;
 import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.session.bot_session;
+
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

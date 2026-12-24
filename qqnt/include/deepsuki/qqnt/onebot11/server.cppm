@@ -5,9 +5,11 @@ module;
 #include <memory>
 #include <string>
 #include "deepsuki/qqnt/net/event_loop_fwd.hpp"
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.server;
+
+import nlohmann.json;
+
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.runtime.bot_client;
 

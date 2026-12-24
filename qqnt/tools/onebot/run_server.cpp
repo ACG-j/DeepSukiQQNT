@@ -1,6 +1,5 @@
 #include <atomic>
 #include <filesystem>
-#include <trantor/net/EventLoopThread.h>
 
 #include "options.hpp"
 #include "run_server.hpp"
@@ -12,6 +11,8 @@
 
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.logging.event_log;
+
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::cli::onebot {
 

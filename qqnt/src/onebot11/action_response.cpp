@@ -1,8 +1,9 @@
 module;
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.action_response;
 import std;
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::onebot11 {
 

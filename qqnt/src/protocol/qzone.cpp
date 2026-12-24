@@ -1,9 +1,9 @@
 module;
 #include "deepsuki/qqnt/net/event_loop_fwd.hpp"
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.protocol.qzone;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.net.async_http;
 

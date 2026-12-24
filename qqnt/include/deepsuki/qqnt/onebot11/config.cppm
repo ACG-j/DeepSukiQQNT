@@ -4,9 +4,10 @@ module;
 #include <functional>
 #include <string>
 #include <vector>
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.config;
+
+import nlohmann.json;
 
 export namespace deepsuki::qqnt::onebot11 {
 

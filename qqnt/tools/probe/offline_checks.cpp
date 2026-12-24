@@ -2,7 +2,6 @@
 #include "arguments.hpp"
 #include "frame_inspection.hpp"
 
-#include <openssl/rand.h>
 #include <algorithm>
 #include <array>
 #include <iostream>
@@ -11,6 +10,10 @@ import deepsuki.qqnt.wtlogin.trans_emp;
 
 import deepsuki.qqnt.codec.wire;
 import deepsuki.qqnt.crypto.tea;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::cli::probe {
 

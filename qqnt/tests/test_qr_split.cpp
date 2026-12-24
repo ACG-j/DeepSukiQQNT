@@ -1,5 +1,4 @@
 #include <catch2/catch_test_macros.hpp>
-#include <zlib.h>
 
 #include <algorithm>
 #include <array>
@@ -11,6 +10,10 @@
 #include <vector>
 
 import deepsuki.qqnt.util.qr_code;
+
+import mcpplibs.mwrap.zlib;
+
+using namespace mcpplibs::mwrap::zlib::macros;
 
 namespace {
 

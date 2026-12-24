@@ -1,11 +1,11 @@
 module;
 #include <atomic>
 #include <cstdint>
-#include <trantor/net/EventLoop.h>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.event_subscription;
 import std;
+import mcpplibs.mwrap.trantor;
+import nlohmann.json;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.cq_codec;
 import deepsuki.qqnt.onebot11.message_payload;

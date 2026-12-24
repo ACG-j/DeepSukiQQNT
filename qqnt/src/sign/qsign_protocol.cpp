@@ -1,10 +1,11 @@
 module;
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.sign.qsign_protocol;
 import std;
 import deepsuki.qqnt.sign.qsign_types;
 import deepsuki.qqnt.sign.qsign_http;
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::sign::detail {
 namespace {

@@ -4,10 +4,10 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include "deepsuki/qqnt/net/event_loop_fwd.hpp"
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.server;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.action_router;
 import deepsuki.qqnt.onebot11.config;

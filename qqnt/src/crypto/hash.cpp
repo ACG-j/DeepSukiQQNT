@@ -1,10 +1,11 @@
 module;
 // Include before OpenSSL can pull in stdlib.h under C linkage.
 #include <cstdlib>
-#include <openssl/evp.h>
 
 module deepsuki.qqnt.crypto.hash;
 import std;
+import mcpplibs.mwrap.openssl;
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::crypto {
 namespace {

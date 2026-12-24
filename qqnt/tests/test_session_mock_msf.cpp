@@ -1,7 +1,6 @@
 #include "session_mock_msf.hpp"
 
 #include <stdexcept>
-#include <trantor/net/EventLoop.h>
 
 #include <array>
 #include <string_view>
@@ -15,6 +14,8 @@ import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.codec.wire;
 import deepsuki.qqnt.crypto.tea;
+
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 

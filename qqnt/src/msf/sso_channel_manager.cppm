@@ -9,8 +9,10 @@ module;
 #include <string>
 #include <string_view>
 
-#include <trantor/net/EventLoop.h>
 export module deepsuki.qqnt.msf.sso_channel_manager;
+
+import mcpplibs.mwrap.trantor;
+
 import std;
 import deepsuki.qqnt.msf.sso_frame_codec;
 import deepsuki.qqnt.msf.sso_types;

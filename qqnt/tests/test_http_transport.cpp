@@ -1,6 +1,4 @@
 #include <catch2/catch_test_macros.hpp>
-#include <trantor/net/EventLoopThread.h>
-#include <trantor/net/TcpServer.h>
 
 #include <atomic>
 #include <chrono>
@@ -21,6 +19,8 @@ import deepsuki.qqnt.net.async_http;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.net.http_proxy;
 import deepsuki.qqnt.net.http_response_reader;
+
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

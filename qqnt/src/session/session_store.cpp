@@ -1,11 +1,14 @@
 module;
-#include <openssl/crypto.h>
 
 module deepsuki.qqnt.session.session_store;
 import std;
 import deepsuki.qqnt.session.credential_store;
 import deepsuki.qqnt.session.session_identity;
 import deepsuki.qqnt.session.session_secret;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::session {
 

@@ -2,9 +2,10 @@ module;
 #include <functional>
 #include <string>
 #include <string_view>
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.action_response;
+
+import nlohmann.json;
 
 export namespace deepsuki::qqnt::onebot11 {
 

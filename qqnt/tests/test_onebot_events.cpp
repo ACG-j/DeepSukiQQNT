@@ -1,10 +1,6 @@
 #include <atomic>
 #include <cstdint>
 #include <catch2/catch_test_macros.hpp>
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoopThread.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/net/TcpServer.h>
 
 #include "onebot_mock_msf.hpp"
 
@@ -15,6 +11,9 @@ import deepsuki.qqnt.onebot11.server;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.bot_client_callbacks;
 import deepsuki.qqnt.session.bot_session;
+
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

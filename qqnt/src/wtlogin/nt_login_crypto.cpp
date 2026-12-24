@@ -1,15 +1,12 @@
 module;
+#include <cstddef>
 #include <cstdint>
-#include <openssl/bn.h>
-#include <openssl/core_names.h>
-#include <openssl/ec.h>
-#include <openssl/evp.h>
-#include <openssl/obj_mac.h>
-#include <openssl/param_build.h>
-#include <openssl/rand.h>
 
 module deepsuki.qqnt.wtlogin.nt_login;
 import std;
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::wtlogin {
 namespace {

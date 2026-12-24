@@ -25,6 +25,10 @@ dialect_cxxflags = ["-march=x86-64"]
 [target.'cfg(linux)'.build]
 dialect_cxxflags = ["-pthread"]
 
+# compat.trantor's WindowsSupport.cc calls _set_errno() without including <errno.h> under llvm-mingw UCRT.
+[target.'cfg(all(windows, arch = "aarch64"))'.build]
+dialect_cxxflags = ["-include", "errno.h"]
+
 [lib]
 path = "qqnt/src/qqnt.cppm"
 
@@ -45,10 +49,7 @@ programs = "package"
 
 [dependencies]
 nlohmann.json = "^3"
-compat.openssl = "3.5.10"
-compat.zlib = "1.4"
-compat.c-ares = "1.34.9"
-compat.trantor = { version = "1.5.29", features = ["openssl"] }
+mcpplibs.mwrap = { version = "2026.12.24.2", features = ["trantor-openssl", "openssl", "zlib", "c_ares"] }
 
 [dev-dependencies]
 compat.catch2 = { version = "^3", features = ["main"] }

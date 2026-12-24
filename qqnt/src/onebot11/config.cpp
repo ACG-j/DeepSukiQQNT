@@ -1,10 +1,11 @@
 module;
-#include <trantor/net/InetAddress.h>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.config;
 import std;
 import deepsuki.qqnt.net.http;
+
+import mcpplibs.mwrap.trantor;
+import nlohmann.json;
 
 namespace deepsuki::qqnt::onebot11 {
 

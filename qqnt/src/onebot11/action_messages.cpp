@@ -1,9 +1,9 @@
 module;
 #include <cstdint>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.action_messages;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.msf.sso_types;

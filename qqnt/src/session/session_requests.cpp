@@ -1,5 +1,4 @@
 module;
-#include <trantor/net/EventLoop.h>
 
 module deepsuki.qqnt.session.session_requests;
 import std;
@@ -12,6 +11,8 @@ import deepsuki.qqnt.protocol.highway_session;
 import deepsuki.qqnt.session.bot_session_types;
 import deepsuki.qqnt.session.qr_login_state;
 import deepsuki.qqnt.session.session_secret;
+
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::session::detail {
 

@@ -1,12 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <nlohmann/json.hpp>
 
 #include <sstream>
 #include <string>
 
 import deepsuki.qqnt.logging.event_log;
 import deepsuki.qqnt.logging.console_logger;
+
+import nlohmann.json;
 
 using namespace deepsuki::qqnt::logging;
 

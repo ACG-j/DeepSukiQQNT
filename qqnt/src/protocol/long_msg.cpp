@@ -1,13 +1,17 @@
 module;
-#include <zlib.h>
-#include <nlohmann/json.hpp>
-#include <openssl/rand.h>
 
 module deepsuki.qqnt.protocol.long_msg;
 import std;
 import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.protocol.message_codec;
 import deepsuki.qqnt.protocol.proto_fields;
+
+import mcpplibs.mwrap.zlib;
+import nlohmann.json;
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::zlib::macros;
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
@@ -79,7 +83,7 @@ std::vector<std::uint8_t> buildOneCommonMessage(
 
 std::vector<std::uint8_t> gzipCompress(std::span<const std::uint8_t> data) {
     z_stream stream{};
-    if (deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY) != Z_OK) {
+    if (deflateInit2_(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY, ZLIB_VERSION, static_cast<int>(sizeof(z_stream))) != Z_OK) {
         return {};
     }
     stream.next_in = const_cast<Bytef*>(reinterpret_cast<const Bytef*>(data.data()));
@@ -99,7 +103,7 @@ std::vector<std::uint8_t> gzipCompress(std::span<const std::uint8_t> data) {
 
 std::expected<std::vector<std::uint8_t>, std::string> gzipDecompress(std::span<const std::uint8_t> data) {
     z_stream stream{};
-    if (inflateInit2(&stream, 15 + 16) != Z_OK) {
+    if (inflateInit2_(&stream, 15 + 16, ZLIB_VERSION, static_cast<int>(sizeof(z_stream))) != Z_OK) {
         return std::unexpected(std::string("gzip init failed"));
     }
     stream.next_in = const_cast<Bytef*>(reinterpret_cast<const Bytef*>(data.data()));

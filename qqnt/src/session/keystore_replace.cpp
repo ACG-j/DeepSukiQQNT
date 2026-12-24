@@ -1,10 +1,10 @@
 module;
 // MinGW's winnt.h can otherwise include stdlib.h inside extern "C".
 #include <cstdlib>
+
 #ifdef _WIN32
 #include <windows.h>
 #include <sddl.h>
-#include <openssl/rand.h>
 #else
 #include <cerrno>
 #include <cstdio>
@@ -14,6 +14,8 @@ module;
 
 module deepsuki.qqnt.session.keystore_replace;
 import std;
+import mcpplibs.mwrap.openssl;
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::session::detail {
 

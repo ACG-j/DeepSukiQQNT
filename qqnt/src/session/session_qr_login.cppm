@@ -1,5 +1,4 @@
 module;
-#include <trantor/net/EventLoop.h>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -7,6 +6,9 @@ module;
 #include <vector>
 
 export module deepsuki.qqnt.session.session_qr_login;
+
+import mcpplibs.mwrap.trantor;
+
 import deepsuki.qqnt.wtlogin.trans_emp;
 import deepsuki.qqnt.session.bot_session_types;
 import deepsuki.qqnt.session.session_epoch;

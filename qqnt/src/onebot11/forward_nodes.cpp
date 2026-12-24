@@ -1,10 +1,11 @@
 module;
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.forward_nodes;
 import std;
 import deepsuki.qqnt.onebot11.cq_codec;
 import deepsuki.qqnt.protocol.message_types;
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::onebot11 {
 namespace {

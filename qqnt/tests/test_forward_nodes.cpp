@@ -1,5 +1,4 @@
 #include <catch2/catch_test_macros.hpp>
-#include <nlohmann/json.hpp>
 
 import std;
 import deepsuki.qqnt.onebot11.cq_codec;
@@ -8,6 +7,8 @@ import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.runtime.forward_sources;
 import deepsuki.qqnt.runtime.media_pipeline;
 import deepsuki.qqnt.runtime.outbound_types;
+
+import nlohmann.json;
 
 using namespace deepsuki::qqnt;
 

@@ -11,11 +11,12 @@ module;
 #include <string_view>
 #include <utility>
 #include <vector>
-#include <nlohmann/json_fwd.hpp>
-#include <trantor/net/TcpClient.h>
-#include <trantor/net/Resolver.h>
 
 export module deepsuki.qqnt.sign.qsign_http;
+
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
+
 import deepsuki.qqnt.sign.qsign_types;
 
 export namespace deepsuki::qqnt::sign::detail {

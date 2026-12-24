@@ -1,9 +1,9 @@
 module;
 #include <atomic>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.milky.api_router;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt.milky.protocol_adapter;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.session.bot_session;

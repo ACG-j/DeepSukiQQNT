@@ -1,9 +1,9 @@
 module;
 #include <cstdint>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.action_files;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.msf.sso_types;
@@ -241,8 +241,8 @@ std::unordered_map<std::string, std::string> parseDownloadHeaders(const nlohmann
     if (!params.is_object() || !params.contains("headers")) return headers;
     const auto& raw = params.at("headers");
     if (raw.is_object()) {
-        for (const auto& [k, v] : raw.items()) {
-            if (v.is_string()) headers[k] = v.get<std::string>();
+        for (auto it = raw.begin(); it != raw.end(); ++it) {
+            if (it.value().is_string()) headers[it.key()] = it.value().get<std::string>();
         }
         return headers;
     }

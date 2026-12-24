@@ -1,6 +1,8 @@
 // Load the C++ standard library outside the MinGW WinSock headers' extern "C" block.
 #include <cstdint>
 
+import mcpplibs.mwrap.trantor;
+
 #ifdef _WIN32
 #include <winsock2.h>
 #else
@@ -13,11 +15,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/EventLoopThread.h>
-#include <trantor/net/InetAddress.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/net/TcpServer.h>
 
 #include <array>
 #include <atomic>

@@ -1,8 +1,9 @@
 module;
-#include <trantor/net/InetAddress.h>
 
 module deepsuki.qqnt.msf.address_policy;
 import std;
+
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::msf::detail {
 namespace {

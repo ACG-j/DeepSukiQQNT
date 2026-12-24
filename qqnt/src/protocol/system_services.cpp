@@ -1,5 +1,4 @@
 module;
-#include <openssl/rand.h>
 
 module deepsuki.qqnt.protocol.system_services;
 import std;
@@ -7,6 +6,10 @@ import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.protocol.oidb;
 import deepsuki.qqnt.device_identity;
 import deepsuki.qqnt.platform.profile;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::protocol {
 namespace {

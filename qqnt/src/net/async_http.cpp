@@ -1,15 +1,12 @@
 module;
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/InetAddress.h>
-#include <trantor/net/Resolver.h>
-#include <trantor/net/TcpClient.h>
-#include <trantor/net/TLSPolicy.h>
 
 module deepsuki.qqnt.net.async_http;
 import std;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.net.http_proxy;
 import deepsuki.qqnt.net.http_response_reader;
+
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::net {
 namespace {

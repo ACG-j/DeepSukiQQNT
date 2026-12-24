@@ -1,8 +1,5 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/EventLoopThread.h>
 
 import std;
 import deepsuki.qqnt.onebot11.config;
@@ -13,6 +10,9 @@ import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.contact_cache;
 import deepsuki.qqnt.runtime.message_id_store;
 import deepsuki.qqnt.session.bot_session;
+
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

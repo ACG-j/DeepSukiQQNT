@@ -1,8 +1,11 @@
 module;
-#include <openssl/rand.h>
 
 module deepsuki.qqnt.device_identity;
 import std;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt {
 

@@ -1,7 +1,6 @@
 #include <atomic>
 #include <cstdint>
 #include <catch2/catch_test_macros.hpp>
-#include <trantor/net/EventLoopThread.h>
 
 #include "mock_msf_runtime_server.hpp"
 #include "messaging_push_fixture.hpp"
@@ -18,6 +17,8 @@ import deepsuki.qqnt.runtime.contact_cache;
 import deepsuki.qqnt.runtime.message_id_store;
 import deepsuki.qqnt.session.bot_session;
 import deepsuki.qqnt;
+
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

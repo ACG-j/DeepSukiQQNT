@@ -2,9 +2,11 @@ module;
 #include <cstdint>
 #include <memory>
 #include <string_view>
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.meta_events;
+
+import nlohmann.json;
+
 import deepsuki.qqnt.runtime.bot_client;
 
 export namespace deepsuki::qqnt::onebot11 {

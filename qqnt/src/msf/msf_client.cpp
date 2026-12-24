@@ -1,16 +1,12 @@
 module;
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/InetAddress.h>
-#include <trantor/net/Resolver.h>
-#include <trantor/net/TcpClient.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/utils/MsgBuffer.h>
 
 module deepsuki.qqnt.msf.msf_client;
 import std;
 import deepsuki.qqnt.codec.wire;
 import deepsuki.qqnt.msf.address_policy;
 import deepsuki.qqnt.net.backup_dns;
+
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::msf {
 namespace {

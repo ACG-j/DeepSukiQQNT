@@ -1,5 +1,4 @@
 module;
-#include <openssl/crypto.h>
 
 module deepsuki.qqnt.wtlogin.request_envelope;
 import std;
@@ -8,6 +7,10 @@ import deepsuki.qqnt.crypto.tea;
 import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.codec.wire;
 import deepsuki.qqnt.wtlogin.qr_attempt;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::wtlogin::detail {
 

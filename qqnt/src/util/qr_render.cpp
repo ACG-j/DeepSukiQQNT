@@ -1,8 +1,11 @@
 module;
-#include <zlib.h>
 
 module deepsuki.qqnt.util.qr_code;
 import std;
+
+import mcpplibs.mwrap.zlib;
+
+using namespace mcpplibs::mwrap::zlib::macros;
 
 namespace deepsuki::qqnt::util::qr_detail {
 namespace {

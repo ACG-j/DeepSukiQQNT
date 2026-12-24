@@ -1,11 +1,12 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
-#include <trantor/net/EventLoopThread.h>
 
 import std;
 import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.runtime.media_pipeline;
+
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 

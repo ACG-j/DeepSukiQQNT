@@ -1,10 +1,11 @@
 module;
 #include <cstdlib>
 #include <cstdint>
-#include <openssl/evp.h>
 
 module deepsuki.qqnt.net.http;
 import std;
+import mcpplibs.mwrap.openssl;
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::net {
 

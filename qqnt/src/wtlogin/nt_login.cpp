@@ -1,12 +1,13 @@
 module;
 #include <cstdint>
-#include <openssl/sha.h>
 
 module deepsuki.qqnt.wtlogin.nt_login;
 import std;
+import mcpplibs.mwrap.openssl;
 import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.codec.wire;
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::wtlogin {
 namespace {
