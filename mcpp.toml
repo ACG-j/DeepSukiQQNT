@@ -45,6 +45,10 @@ programs = "package"
 
 [dependencies]
 nlohmann.json = "^3"
+compat.openssl = "3.5.10"
+compat.zlib = "1.4"
+compat.c-ares = "1.34.9"
+compat.trantor = { version = "1.5.29", features = ["openssl"] }
 
 [dev-dependencies]
 compat.catch2 = { version = "^3", features = ["main"] }

@@ -3,30 +3,13 @@ import mcpp;
 
 namespace {
 
-void add_prefix(const std::filesystem::path& prefix, bool windows,
-                std::vector<std::filesystem::path>& library_dirs) {
+void add_prefix(const std::filesystem::path& prefix, bool windows) {
     mcpp::include_dir((prefix / "include").generic_string().c_str());
     for (const auto* lib : {"lib", "lib64"}) {
         const auto dir = prefix / lib;
-        library_dirs.push_back(dir);
         mcpp::link_search(dir.generic_string().c_str());
         if (!windows) mcpp::runtime_search_dir(dir.generic_string().c_str());
     }
-}
-
-void link_windows_archive(const std::vector<std::filesystem::path>& dirs,
-                          std::initializer_list<const char*> names, const char* fallback) {
-    for (const auto& dir : dirs) {
-        for (const auto* name : names) {
-            const auto archive = (dir / name).generic_string();
-            mcpp::rerun_if_changed(archive.c_str());
-            if (std::filesystem::is_regular_file(archive)) {
-                mcpp::link_flag(("\"" + archive + "\"").c_str());
-                return;
-            }
-        }
-    }
-    mcpp::link_lib(fallback);
 }
 
 void add_linux_system_paths() {
@@ -52,11 +35,10 @@ int main() {
 
     mcpp::rerun_if_env_changed("DEEPSUKI_MCPP_PREFIX");
     const auto* prefixes = std::getenv("DEEPSUKI_MCPP_PREFIX");
-    std::vector<std::filesystem::path> library_dirs;
     for (std::string_view paths = prefixes ? prefixes : ""; !paths.empty();) {
         const auto split = paths.find(';');
         const auto entry = paths.substr(0, split);
-        if (!entry.empty()) add_prefix(entry, windows, library_dirs);
+        if (!entry.empty()) add_prefix(entry, windows);
         if (split == std::string_view::npos) break;
         paths.remove_prefix(split + 1);
     }
@@ -64,24 +46,15 @@ int main() {
         // Native workspace bootstrap only; explicit and cross prefixes stay isolated.
         if (!prefixes || !*prefixes) {
             const auto local = std::filesystem::path(mcpp::manifest_dir()) / "build/mcpp-deps";
-            const auto archive = (local / "lib/libtrantor.a").generic_string();
+            const auto archive = (local / "lib/libSKP_Silk_SDK.a").generic_string();
             mcpp::rerun_if_changed(archive.c_str());
-            if (std::filesystem::is_regular_file(archive)) add_prefix(local, false, library_dirs);
+            if (std::filesystem::is_regular_file(archive)) add_prefix(local, false);
         }
         add_linux_system_paths();
     }
 
-    mcpp::link_lib("trantor");
+    // trantor, openssl, zlib, and c-ares are managed directly via mcpp.toml dependencies.
     mcpp::link_lib("SKP_Silk_SDK");
-    mcpp::link_lib("ssl");
-    mcpp::link_lib("crypto");
-    if (windows) {
-        link_windows_archive(library_dirs, {"libcares_static.a", "libcares.a"}, "cares");
-        link_windows_archive(library_dirs, {"libzs.a", "libz.a", "libzlib.a"}, "z");
-    } else {
-        mcpp::link_lib("cares");
-        mcpp::link_lib("z");
-    }
 
     if (windows) {
         // Keep the C++/unwind runtime in the executable, as in release builds.
