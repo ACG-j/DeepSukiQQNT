@@ -1,11 +1,15 @@
 module;
-#include <openssl/rand.h>
-#include <zlib.h>
 
 module deepsuki.qqnt.codec.sso;
 import std;
 import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.codec.wire;
+
+import mcpplibs.mwrap.openssl;
+import mcpplibs.mwrap.zlib;
+
+using namespace mcpplibs::mwrap::openssl::macros;
+using namespace mcpplibs::mwrap::zlib::macros;
 
 namespace deepsuki::qqnt::codec {
 namespace {
@@ -161,7 +165,7 @@ zlibInflate(std::span<const std::uint8_t> data) {
         return std::unexpected("inflate input too large");
     }
     z_stream strm{};
-    if (inflateInit(&strm) != Z_OK) {
+    if (inflateInit_(&strm, ZLIB_VERSION, static_cast<int>(sizeof(z_stream))) != Z_OK) {
         return std::unexpected("inflateInit failed");
     }
     std::vector<std::uint8_t> out;

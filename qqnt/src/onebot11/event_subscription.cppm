@@ -3,10 +3,12 @@ module;
 #include <functional>
 #include <string_view>
 #include <memory>
-#include <trantor/net/EventLoop.h>
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.event_subscription;
+
+import mcpplibs.mwrap.trantor;
+import nlohmann.json;
+
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.meta_events;
 import deepsuki.qqnt.onebot11.server_lifetime;

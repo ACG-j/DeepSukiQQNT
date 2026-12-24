@@ -1,9 +1,9 @@
 module;
 #include <cstdint>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.meta_events;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.session.bot_session;
 

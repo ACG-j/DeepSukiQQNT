@@ -1,5 +1,4 @@
 module;
-#include <nlohmann/json_fwd.hpp>
 #include <cstdint>
 #include <deque>
 #include <mutex>
@@ -7,6 +6,8 @@ module;
 #include <string_view>
 
 export module deepsuki.qqnt.logging.event_log;
+
+import nlohmann.json;
 
 export namespace deepsuki::qqnt::logging {
 

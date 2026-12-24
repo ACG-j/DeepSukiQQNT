@@ -1,10 +1,10 @@
 module;
 #include <atomic>
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoop.h>
 
 module deepsuki.qqnt.sign.qsign_client;
 import std;
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 import deepsuki.qqnt.sign.qsign_http;
 import deepsuki.qqnt.sign.qsign_protocol;
 

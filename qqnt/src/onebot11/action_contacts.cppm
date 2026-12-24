@@ -1,7 +1,9 @@
 module;
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.action_contacts;
+
+import nlohmann.json;
+
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.runtime.bot_client;
 

@@ -1,6 +1,4 @@
 module;
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoop.h>
 
 module deepsuki.qqnt.onebot11.action_ptt_trans;
 import std;
@@ -13,6 +11,9 @@ import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.bot_client_callbacks;
 import deepsuki.qqnt.runtime.message_id_store;
 import deepsuki.qqnt.session.bot_session;
+
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::onebot11 {
 

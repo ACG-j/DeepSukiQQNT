@@ -1,7 +1,5 @@
 #pragma once
 
-#include <trantor/net/EventLoop.h>
-
 namespace deepsuki::qqnt::msf {
 
 struct SsoTransport::Impl : std::enable_shared_from_this<SsoTransport::Impl> {

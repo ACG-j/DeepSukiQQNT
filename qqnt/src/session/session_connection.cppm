@@ -1,11 +1,13 @@
 module;
-#include <trantor/net/EventLoop.h>
 #include <atomic>
 #include <cstdint>
 #include <functional>
 #include <string>
 
 export module deepsuki.qqnt.session.session_connection;
+
+import mcpplibs.mwrap.trantor;
+
 import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.session.bot_session_types;
 import deepsuki.qqnt.session.session_epoch;

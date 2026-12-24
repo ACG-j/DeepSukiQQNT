@@ -1,7 +1,6 @@
 #include <atomic>
 #include <chrono>
 #include <future>
-#include <trantor/net/EventLoop.h>
 
 #include "options.hpp"
 #include "server_lifecycle.hpp"
@@ -9,6 +8,8 @@
 
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.runtime.bot_client_callbacks;
+
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::cli::onebot {
 

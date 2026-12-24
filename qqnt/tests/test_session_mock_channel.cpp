@@ -1,9 +1,10 @@
 #include "session_mock_channel.hpp"
 
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoop.h>
 
 #include <utility>
+
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 

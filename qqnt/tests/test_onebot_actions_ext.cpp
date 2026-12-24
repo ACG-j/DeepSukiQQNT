@@ -1,6 +1,4 @@
 #include <catch2/catch_test_macros.hpp>
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoopThread.h>
 
 import std;
 import deepsuki.qqnt.codec.mini_proto;
@@ -16,6 +14,9 @@ import deepsuki.qqnt.runtime.contact_cache;
 import deepsuki.qqnt.runtime.message_id_store;
 import deepsuki.qqnt.session.bot_session;
 import deepsuki.qqnt.session.bot_session_types;
+
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

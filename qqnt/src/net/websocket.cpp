@@ -1,11 +1,15 @@
 module;
-#include <trantor/net/TcpConnection.h>
-#include <openssl/rand.h>
-#include <openssl/sha.h>
+#include <cstddef>
+#include <cstdint>
 
 module deepsuki.qqnt.net.websocket;
 import std;
 import deepsuki.qqnt.net.http;
+
+import mcpplibs.mwrap.trantor;
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::net {
 namespace {

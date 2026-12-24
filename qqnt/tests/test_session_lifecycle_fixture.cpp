@@ -1,8 +1,9 @@
 #include "session_lifecycle_fixture.hpp"
 
-#include <trantor/net/EventLoop.h>
 
 #include <future>
+
+import mcpplibs.mwrap.trantor;
 
 namespace session_lifecycle_test {
 

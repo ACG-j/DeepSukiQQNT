@@ -2,7 +2,6 @@
 #include <cstring>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <nlohmann/json.hpp>
 
 import std;
 import deepsuki.qqnt.codec.mini_proto;
@@ -17,6 +16,8 @@ import deepsuki.qqnt.protocol.rich_media;
 import deepsuki.qqnt.runtime.forward_images;
 import deepsuki.qqnt.runtime.outbound_image;
 import deepsuki.qqnt.util.saturating_u32;
+
+import nlohmann.json;
 
 using namespace deepsuki::qqnt;
 

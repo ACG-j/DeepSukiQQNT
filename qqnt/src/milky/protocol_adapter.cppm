@@ -1,5 +1,4 @@
 module;
-#include <nlohmann/json_fwd.hpp>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -9,6 +8,9 @@ module;
 #include <vector>
 
 export module deepsuki.qqnt.milky.protocol_adapter;
+
+import nlohmann.json;
+
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.push_events;
 

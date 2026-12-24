@@ -1,4 +1,3 @@
-#include <nlohmann/json.hpp>
 
 import std;
 import deepsuki.qqnt.milky.server;
@@ -11,6 +10,8 @@ import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.session.qr_login_state;
 
 #include "qqnt_api_internal.hpp"
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::native_detail {
 namespace {

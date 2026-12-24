@@ -1,6 +1,4 @@
 module;
-#include <openssl/crypto.h>
-#include <trantor/net/EventLoop.h>
 
 module deepsuki.qqnt.msf.sso_transport;
 import std;
@@ -12,6 +10,11 @@ import deepsuki.qqnt.msf.sso_pending_requests;
 import deepsuki.qqnt.msf.sso_request_preparer;
 import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.codec.service_frame;
+import mcpplibs.mwrap.openssl;
+import mcpplibs.mwrap.trantor;
+
+using namespace mcpplibs::mwrap::openssl::macros;
+
 #include "sso_transport_impl.hpp"
 
 namespace deepsuki::qqnt::msf {

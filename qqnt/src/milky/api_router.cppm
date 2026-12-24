@@ -4,9 +4,11 @@ module;
 #include <functional>
 #include <memory>
 #include <string>
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.milky.api_router;
+
+import nlohmann.json;
+
 import deepsuki.qqnt.runtime.bot_client;
 
 export namespace deepsuki::qqnt::milky::detail {

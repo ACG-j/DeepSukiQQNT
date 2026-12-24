@@ -1,8 +1,10 @@
 module;
-#include <trantor/net/EventLoop.h>
 #include <cstdint>
 
 export module deepsuki.qqnt.session.session_heartbeat;
+
+import mcpplibs.mwrap.trantor;
+
 import deepsuki.qqnt.session.bot_session_types;
 import deepsuki.qqnt.session.session_epoch;
 import deepsuki.qqnt.session.session_state;

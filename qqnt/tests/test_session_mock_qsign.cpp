@@ -1,11 +1,12 @@
 #include "session_mock_qsign.hpp"
 
-#include <nlohmann/json.hpp>
-#include <trantor/net/TcpConnection.h>
 
 #include <string>
 
 #include "session_mock_channel.hpp"
+
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 
 namespace session_lifecycle_test {
 

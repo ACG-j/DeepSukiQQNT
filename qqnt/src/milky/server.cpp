@@ -10,12 +10,10 @@ module;
 #include <vector>
 #include <ctime>
 #include <unordered_set>
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/net/TcpServer.h>
 
 module deepsuki.qqnt.milky.server;
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 import deepsuki.qqnt.milky.api_router;
 import deepsuki.qqnt.milky.protocol_adapter;
 import deepsuki.qqnt.net.http;

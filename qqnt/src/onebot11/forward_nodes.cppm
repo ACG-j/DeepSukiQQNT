@@ -2,9 +2,11 @@ module;
 #include <expected>
 #include <span>
 #include <string>
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.forward_nodes;
+
+import nlohmann.json;
+
 import deepsuki.qqnt.protocol.message_types;
 
 export namespace deepsuki::qqnt::onebot11 {

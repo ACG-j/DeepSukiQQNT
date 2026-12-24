@@ -4,8 +4,6 @@
 #include "msf_link.hpp"
 #include "signing.hpp"
 
-#include <openssl/crypto.h>
-#include <openssl/rand.h>
 #include <chrono>
 #include <cstdio>
 #include <iostream>
@@ -15,6 +13,10 @@ import deepsuki.qqnt.session.qr_login_flow;
 import deepsuki.qqnt.wtlogin.trans_emp;
 
 import deepsuki.qqnt.crypto.tea;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::cli::probe {
 

@@ -1,9 +1,9 @@
 module;
 #include <cstdint>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.action_account;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt;
 import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.onebot11.action_params;

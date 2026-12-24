@@ -1,5 +1,4 @@
 module;
-#include <trantor/net/EventLoop.h>
 
 #ifndef _WIN32
 #include <cerrno>
@@ -10,6 +9,7 @@ module;
 
 module deepsuki.qqnt.net.resource_loader;
 import std;
+import mcpplibs.mwrap.trantor;
 import deepsuki.qqnt.net.async_http;
 
 namespace deepsuki::qqnt::net {

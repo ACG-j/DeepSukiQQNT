@@ -1,7 +1,5 @@
 #include "deepsuki/qqnt/native/qqnt_api.h"
 
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoopThread.h>
 
 import std;
 import deepsuki.qqnt.milky.server;
@@ -15,6 +13,9 @@ import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.session.bot_session;
 
 #include "qqnt_api_internal.hpp"
+
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 
 struct ds_qqnt_instance {
     std::unique_ptr<trantor::EventLoopThread> loopThread;

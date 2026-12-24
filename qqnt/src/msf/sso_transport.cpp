@@ -1,9 +1,9 @@
 module;
 #include <atomic>
-#include <trantor/net/EventLoop.h>
 
 module deepsuki.qqnt.msf.sso_transport;
 import std;
+import mcpplibs.mwrap.trantor;
 import deepsuki.qqnt.msf.msf_client;
 import deepsuki.qqnt.msf.sso_channel_manager;
 import deepsuki.qqnt.msf.sso_credentials;

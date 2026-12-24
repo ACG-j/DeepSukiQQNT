@@ -1,9 +1,9 @@
 module;
 #include <cstdint>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.cq_segment_parser;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt.protocol.message_types;
 
 namespace deepsuki::qqnt::onebot11::detail {

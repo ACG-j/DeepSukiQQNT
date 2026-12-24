@@ -1,15 +1,10 @@
 module;
 #include <atomic>
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/InetAddress.h>
-#include <trantor/net/Resolver.h>
-#include <trantor/net/TcpClient.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/utils/MsgBuffer.h>
 
 module deepsuki.qqnt.sign.qsign_http;
 import std;
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 import deepsuki.qqnt.sign.qsign_types;
 
 namespace deepsuki::qqnt::sign::detail {

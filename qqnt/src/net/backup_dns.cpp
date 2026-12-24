@@ -2,15 +2,19 @@ module;
 #ifdef _WIN32
 #include <cstdint> // Load the C++ runtime declarations before winnt.h opens extern "C".
 #include <winsock2.h>
+#include <ws2tcpip.h>
 #else
+#include <netinet/in.h>
 #include <poll.h>
+#include <sys/socket.h>
 #endif
-#include <ares.h>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/InetAddress.h>
 
 module deepsuki.qqnt.net.backup_dns;
 import std;
+import mcpplibs.mwrap.c_ares;
+import mcpplibs.mwrap.trantor;
+
+using namespace mcpplibs::mwrap::c_ares::macros;
 
 namespace deepsuki::qqnt::net {
 namespace {

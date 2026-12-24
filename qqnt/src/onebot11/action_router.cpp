@@ -1,9 +1,9 @@
 module;
 #include <atomic>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.action_router;
 import std;
+import nlohmann.json;
 import deepsuki.qqnt.onebot11.action_account;
 import deepsuki.qqnt.onebot11.action_contacts;
 import deepsuki.qqnt.onebot11.action_files;

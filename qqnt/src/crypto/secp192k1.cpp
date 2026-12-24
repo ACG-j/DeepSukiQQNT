@@ -1,12 +1,13 @@
 module;
 #define OPENSSL_SUPPRESS_DEPRECATED
-#include <openssl/bn.h>
-#include <openssl/ec.h>
-#include <openssl/obj_mac.h>
 
 module deepsuki.qqnt.crypto.secp192k1;
 import std;
 import deepsuki.qqnt.crypto.hash;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::crypto {
 namespace {

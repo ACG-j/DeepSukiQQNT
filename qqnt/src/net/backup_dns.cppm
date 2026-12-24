@@ -4,9 +4,10 @@ module;
 #include <functional>
 #include <string>
 #include <vector>
-#include <trantor/net/InetAddress.h>
 
 export module deepsuki.qqnt.net.backup_dns;
+
+import mcpplibs.mwrap.trantor;
 
 export namespace deepsuki::qqnt::net {
 

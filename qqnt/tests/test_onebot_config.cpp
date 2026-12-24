@@ -1,5 +1,4 @@
 #include <catch2/catch_test_macros.hpp>
-#include <nlohmann/json.hpp>
 
 import std;
 import deepsuki.qqnt.codec.mini_proto;
@@ -7,6 +6,8 @@ import deepsuki.qqnt.management.config;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.protocol.oidb;
 import deepsuki.qqnt.protocol.system_services;
+
+import nlohmann.json;
 
 using namespace deepsuki::qqnt;
 

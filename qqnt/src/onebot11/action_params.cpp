@@ -1,9 +1,9 @@
 module;
 #include <cstdint>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.action_params;
 import std;
+import nlohmann.json;
 
 namespace deepsuki::qqnt::onebot11 {
 namespace {

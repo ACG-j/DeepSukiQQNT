@@ -1,9 +1,12 @@
 module;
-#include <openssl/crypto.h>
 #include <cstdint>
 #include <vector>
 
 export module deepsuki.qqnt.wtlogin.sensitive_vector;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 export namespace deepsuki::qqnt::wtlogin::detail {
 

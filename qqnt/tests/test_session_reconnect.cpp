@@ -1,15 +1,13 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/EventLoopThread.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/net/TcpServer.h>
 
 #include "session_lifecycle_fixture.hpp"
 
 import std;
 import deepsuki.qqnt.msf.sso_transport;
 import deepsuki.qqnt.session.bot_session;
+
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

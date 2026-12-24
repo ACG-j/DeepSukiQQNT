@@ -1,14 +1,15 @@
 module;
 #include <atomic>
 #include <cstdint>
-#include <openssl/hmac.h>
 #include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 
 module deepsuki.qqnt.onebot11.webhook_sender;
 import std;
+import mcpplibs.mwrap.openssl;
 import deepsuki.qqnt.net.async_http;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.onebot11.config;
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::onebot11 {
 

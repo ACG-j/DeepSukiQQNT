@@ -9,9 +9,11 @@ module;
 #include <vector>
 #include <optional>
 #include <unordered_map>
-#include <trantor/net/EventLoop.h>
 
 export module deepsuki.qqnt.msf.sso_pending_requests;
+
+import mcpplibs.mwrap.trantor;
+
 import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.sign.qsign_client;
 import deepsuki.qqnt.codec.sso;

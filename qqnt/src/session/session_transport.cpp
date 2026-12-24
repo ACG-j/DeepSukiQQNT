@@ -1,11 +1,14 @@
 module;
-#include <trantor/net/EventLoop.h>
-#include <openssl/crypto.h>
 
 module deepsuki.qqnt.session.session_transport;
 import std;
 import deepsuki.qqnt.msf.sso_transport;
 import deepsuki.qqnt.session.session_store;
+
+import mcpplibs.mwrap.trantor;
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::session::detail {
 

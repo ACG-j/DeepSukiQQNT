@@ -2,13 +2,11 @@
 #include <cstdint>
 #include <cstdlib>
 #include <catch2/catch_test_macros.hpp>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/EventLoopThread.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/net/TcpServer.h>
 
 import std;
 import deepsuki.qqnt.sign.qsign_client;
+
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 

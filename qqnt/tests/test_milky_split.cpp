@@ -1,6 +1,4 @@
 #include <catch2/catch_test_macros.hpp>
-#include <nlohmann/json.hpp>
-#include <trantor/net/EventLoopThread.h>
 
 #include <chrono>
 #include <future>
@@ -14,6 +12,9 @@
 import deepsuki.qqnt.milky.api_router;
 import deepsuki.qqnt.milky.server;
 import deepsuki.qqnt.runtime.bot_client;
+
+import nlohmann.json;
+import mcpplibs.mwrap.trantor;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;

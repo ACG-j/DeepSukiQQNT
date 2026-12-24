@@ -1,4 +1,3 @@
-#include <nlohmann/json.hpp>
 
 import std;
 import deepsuki.qqnt.milky.server;
@@ -10,6 +9,8 @@ import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.session.bot_session;
 
 #include "qqnt_api_internal.hpp"
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::native_detail {
 namespace {

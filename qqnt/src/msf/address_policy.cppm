@@ -3,9 +3,10 @@ module;
 #include <optional>
 #include <string>
 #include <vector>
-#include <trantor/net/InetAddress.h>
 
 export module deepsuki.qqnt.msf.address_policy;
+
+import mcpplibs.mwrap.trantor;
 
 export namespace deepsuki::qqnt::msf::detail {
 

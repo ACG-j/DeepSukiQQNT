@@ -1,10 +1,11 @@
 module;
 #include <expected>
-#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <utility>
 
 export module deepsuki.qqnt.management.config;
+
+import nlohmann.json;
 
 export namespace deepsuki::qqnt::management {
 

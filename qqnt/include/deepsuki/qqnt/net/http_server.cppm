@@ -1,11 +1,12 @@
 module;
-#include <trantor/net/TcpConnection.h>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 
 export module deepsuki.qqnt.net.http_server;
+
+import mcpplibs.mwrap.trantor;
 
 export namespace deepsuki::qqnt::net {
 

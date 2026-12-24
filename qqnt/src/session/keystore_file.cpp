@@ -1,13 +1,15 @@
 module;
-#include <openssl/crypto.h>
-#include <openssl/evp.h>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.session.keystore_file;
 import std;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.session.keystore_replace;
 import deepsuki.qqnt.session.session_secret;
+
+import mcpplibs.mwrap.openssl;
+import nlohmann.json;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::session {
 namespace {

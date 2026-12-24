@@ -7,9 +7,11 @@ module;
 #include <string_view>
 #include <unordered_map>
 #include "deepsuki/qqnt/net/event_loop_fwd.hpp"
-#include <trantor/net/callbacks.h>
 
 export module deepsuki.qqnt.onebot11.forward_server;
+
+import mcpplibs.mwrap.trantor;
+
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.meta_events;

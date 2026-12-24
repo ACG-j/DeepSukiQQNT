@@ -1,15 +1,15 @@
 module;
-#include <nlohmann/json.hpp>
-#include <openssl/evp.h>
-#include <openssl/rand.h>
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
 module deepsuki.qqnt.management.config;
 import std;
+import nlohmann.json;
+import mcpplibs.mwrap.openssl;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.net.http;
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::management {
 namespace {

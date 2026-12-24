@@ -1,5 +1,4 @@
 module;
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.action_media;
 import std;
@@ -11,6 +10,8 @@ import deepsuki.qqnt.protocol.rich_media;
 import deepsuki.qqnt.protocol.social_ops;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.message_id_store;
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::onebot11 {
 namespace {

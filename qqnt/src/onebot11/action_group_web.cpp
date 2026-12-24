@@ -1,5 +1,4 @@
 module;
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.action_group_web;
 import std;
@@ -10,6 +9,8 @@ import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.qzone;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.session.bot_session;
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::onebot11 {
 namespace {

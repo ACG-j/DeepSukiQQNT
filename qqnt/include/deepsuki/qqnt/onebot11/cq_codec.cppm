@@ -3,9 +3,11 @@ module;
 #include <string>
 #include <string_view>
 #include <vector>
-#include <nlohmann/json_fwd.hpp>
 
 export module deepsuki.qqnt.onebot11.cq_codec;
+
+import nlohmann.json;
+
 import deepsuki.qqnt.protocol.message_types;
 
 export namespace deepsuki::qqnt::onebot11 {

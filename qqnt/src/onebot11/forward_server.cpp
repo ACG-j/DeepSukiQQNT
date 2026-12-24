@@ -11,15 +11,11 @@ module;
 #include <unordered_map>
 #include <cstddef>
 #include <cstdint>
-#include <openssl/crypto.h>
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/InetAddress.h>
-#include <trantor/net/TcpConnection.h>
-#include <trantor/utils/MsgBuffer.h>
-#include <trantor/net/TcpServer.h>
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.onebot11.forward_server;
+import mcpplibs.mwrap.openssl;
+import mcpplibs.mwrap.trantor;
+import nlohmann.json;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.net.http_server;
 import deepsuki.qqnt.net.websocket;
@@ -28,6 +24,7 @@ import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.onebot11.meta_events;
 import deepsuki.qqnt.onebot11.ws_actions;
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::onebot11 {
 

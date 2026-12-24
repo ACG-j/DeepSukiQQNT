@@ -1,7 +1,9 @@
 module;
-#include <trantor/net/EventLoop.h>
 
 export module deepsuki.qqnt.session.session_channel;
+
+import mcpplibs.mwrap.trantor;
+
 import std;
 import deepsuki.qqnt.sign.qsign_types;
 import deepsuki.qqnt.session.bot_session_types;

@@ -1,5 +1,4 @@
 module;
-#include <trantor/net/TcpConnection.h>
 #include <cstdint>
 #include <functional>
 #include <span>
@@ -8,6 +7,8 @@ module;
 #include <vector>
 
 export module deepsuki.qqnt.net.websocket;
+
+import mcpplibs.mwrap.trantor;
 
 export namespace deepsuki::qqnt::net {
 

@@ -1,8 +1,9 @@
 module;
-#include <nlohmann/json.hpp>
 
 module deepsuki.qqnt.logging.event_log;
 import std;
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::logging {
 

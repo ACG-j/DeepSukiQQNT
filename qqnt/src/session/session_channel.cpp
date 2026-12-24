@@ -1,5 +1,4 @@
 module;
-#include <trantor/net/EventLoop.h>
 
 module deepsuki.qqnt.session.session_channel;
 import std;
@@ -8,6 +7,8 @@ import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.sign.qsign_types;
 import deepsuki.qqnt.session.qr_login_state;
+
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::session::detail {
 namespace {

@@ -3,10 +3,11 @@
 #include "option_values.hpp"
 
 #include <fstream>
-#include <nlohmann/json.hpp>
 
 import deepsuki.qqnt.device_identity;
 import deepsuki.qqnt.logging.console_logger;
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::cli::onebot {
 

@@ -7,7 +7,8 @@
 #include "qr_observation.hpp"
 
 #include <iostream>
-#include <trantor/net/EventLoopThread.h>
+
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::cli::probe {
 

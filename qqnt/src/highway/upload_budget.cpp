@@ -1,10 +1,5 @@
 module;
-#include <trantor/net/EventLoop.h>
-#include <trantor/net/InetAddress.h>
-#include <trantor/net/TcpClient.h>
-#include <trantor/net/Resolver.h>
 
-#include <openssl/crypto.h>
 
 module deepsuki.qqnt.highway.upload_budget;
 import std;
@@ -12,6 +7,11 @@ import deepsuki.qqnt.highway.frame;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.net.http_proxy;
 import deepsuki.qqnt.net.http_response_reader;
+
+import mcpplibs.mwrap.trantor;
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::highway {
 namespace {

@@ -1,10 +1,12 @@
 module;
-#include <nlohmann/json.hpp>
+#include <cstdint>
 
 module deepsuki.qqnt.milky.protocol_adapter;
 import std;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.push_events;
+
+import nlohmann.json;
 
 namespace deepsuki::qqnt::milky::detail {
 

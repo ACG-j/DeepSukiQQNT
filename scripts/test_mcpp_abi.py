@@ -55,7 +55,7 @@ def run(report: Path) -> None:
     linker = contract['link']
 
     # With the system loader the launch environment can be empty. Mirror the
-    # explicit prefixes or native Trantor installation selected by build.mcpp.
+    # explicit prefixes or native SKP_Silk_SDK installation selected by build.mcpp.
     launch_env = artifacts['qqnt_onebot']['launch']['env']
     prefixes = os.getenv('DEEPSUKI_MCPP_PREFIX') or str(ROOT / 'build/mcpp-deps')
     prefix_dirs = [str(Path(p) / lib) for p in prefixes.split(';') if p for lib in ('lib', 'lib64')]
@@ -63,36 +63,41 @@ def run(report: Path) -> None:
     windows = sys.platform == 'win32'
     system_dirs = [] if windows else ['/usr/local/lib', f'/usr/lib/{triple}', '/usr/lib64', '/usr/lib']
     search_dirs = dict.fromkeys(path for path in prefix_dirs + system_dirs if path)
-    libraries = ['-ltrantor', '-lSKP_Silk_SDK', '-lssl', '-lcrypto', '-lcares']
-    zlib_name = 'z'
-    for directory in search_dirs:
-        if (Path(directory) / 'libzlib.a').is_file():
-            zlib_name = 'zlib'
-            break
-        if (Path(directory) / 'libzs.a').is_file():
-            zlib_name = 'zs'
-            break
-    libraries.append(f'-l{zlib_name}')
+    # mcpp compiles compat.* dependencies into obj/compat_* under outputDir and
+    # links them directly into the executables rather than into separate .a files.
+    obj_root = Path(config['outputDir']) / 'obj'
+    compat_objs = sorted(
+        p for name in ('compat_trantor', 'compat_openssl', 'compat_zlib', 'compat_c-ares')
+        if (obj_root / name).is_dir()
+        for p in (obj_root / name).rglob('*.o')
+    )
+    if not compat_objs:
+        raise ValueError(f'missing mcpp-built compat.* objects under {obj_root}')
+    libraries = ['-lSKP_Silk_SDK']
     if windows:
         libraries.extend(['-static', '-lws2_32', '-liphlpapi', '-lrpcrt4', '-lcrypt32', '-lsecur32', '-lbcrypt', '-ladvapi32'])
     else:
         libraries.append('-pthread')
         if os.getenv('DEEPSUKI_MCPP_DISTRIBUTE'):
             if 'clang' in Path(linker['program']).name or contract.get('cxxStdlib') == 'libc++' or contract['dialect'] == 'clang':
-                libraries.extend(['-Wl,-Bstatic', '-lc++', '-lc++abi', '-lunwind', '-Wl,-Bdynamic'])
+                libraries.extend(['-nostdlib++', '--unwindlib=none', '-Wl,-Bstatic', '-lc++', '-lc++abi', '-lunwind', '-Wl,-Bdynamic'])
             else:
                 libraries.extend(['-static-libstdc++', '-static-libgcc'])
 
     with tempfile.TemporaryDirectory(prefix='qqnt-mcpp-abi-') as tmp:
         work = Path(tmp)
         obj = work / 'native_consumer.o'
+        compat_rsp = work / 'compat_objs.rsp'
+        compat_lib = work / 'libqqnt_compat_deps.a'
         exe = work / ('qqnt_c_consumer.exe' if windows else 'qqnt_c_consumer')
+        compat_rsp.write_text('\n'.join(f'"{p.as_posix()}"' for p in compat_objs) + '\n', encoding='utf-8')
+        subprocess.run([linker['archiver'], 'rcs', str(compat_lib), f'@{compat_rsp}'], cwd=work, check=True)
         subprocess.run([
             cc['program'], *cc['args'], '-std=c17', '-Wall', '-Wextra', '-pedantic-errors', '-Werror',
             '-I', str(ROOT / 'qqnt/include'), '-c', str(ROOT / 'qqnt/tests/native_consumer.c'), '-o', str(obj),
         ], cwd=work, check=True)
         subprocess.run([
-            linker['program'], *linker['args'], str(obj), str(archive),
+            linker['program'], *linker['args'], str(obj), str(archive), str(compat_lib),
             *(f'-L{path}' for path in search_dirs),
             *(() if windows else (f'-Wl,-rpath,{path}' for path in search_dirs)),
             *([] if windows else ['-Wl,--disable-new-dtags']),

@@ -1,5 +1,4 @@
 module;
-#include <openssl/crypto.h>
 
 module deepsuki.qqnt.wtlogin.trans_emp;
 import std;
@@ -9,6 +8,10 @@ import deepsuki.qqnt.codec.mini_proto;
 import deepsuki.qqnt.codec.wire;
 import deepsuki.qqnt.codec.tlv;
 import deepsuki.qqnt.wtlogin.sensitive_vector;
+
+import mcpplibs.mwrap.openssl;
+
+using namespace mcpplibs::mwrap::openssl::macros;
 
 namespace deepsuki::qqnt::wtlogin {
 namespace {
