@@ -27,12 +27,12 @@ runs:
         PYTHONUTF8: '1'
         NO_PROXY: 127.0.0.1,localhost
       run: python scripts/build_release.py --artifact "$ARTIFACT" --report "$REPORT"
-    - uses: actions/setup-python@v5
+    - uses: actions/setup-python@v7
       if: inputs.artifact == 'windows-x64'
       with:
         python-version: '3.12'
 
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       if: inputs.artifact == 'windows-x64'
       with:
         node-version: '22'
@@ -87,14 +87,14 @@ runs:
           (cd dist && sha256sum "qqnt_onebot-$ARTIFACT".*)
         } > "dist/build-$ARTIFACT.txt"
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: inputs.artifact == 'windows-x64'
       with:
         name: DeepSukiQQNT-Windows-x64
         path: dist/DeepSukiQQNT-Windows-x64.zip
         if-no-files-found: error
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: qqnt_onebot-${{ inputs.artifact }}
         path: |

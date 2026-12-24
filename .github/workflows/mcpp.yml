@@ -67,7 +67,7 @@ jobs:
           - {arch: x64, runner: ubuntu-24.04}
           - {arch: arm64, runner: ubuntu-24.04-arm}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install mcpp, LLVM/Clang toolchain, and build tools on glibc baseline
@@ -86,7 +86,7 @@ jobs:
           echo "id=$( ("$RUNNER_TEMP/mcpp/bin/mcpp" --version; cat "$RUNNER_TEMP/qqnt-packages.txt") | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "silk=$(python3 -c 'from scripts.build_silk import SILK_SHA256; print(SILK_SHA256)')" >> "$GITHUB_OUTPUT"
       # Cache mcpp's content-checked units, not target/, local configuration or logs.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: mcpp-cache
         with:
           path: |
@@ -117,7 +117,7 @@ jobs:
           echo "CC=$clang" >> "$GITHUB_ENV"
           echo "CXX=$clangpp" >> "$GITHUB_ENV"
           "$clangpp" --version
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: native-deps
         with:
           path: build/mcpp-deps
@@ -146,7 +146,7 @@ jobs:
         run: |
           python3 scripts/test_release_version.py
           python3 scripts/check_mcpp_modules.py
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: success() && steps.mcpp-cache.outputs.cache-hit != 'true'
         with:
           path: |
@@ -174,7 +174,7 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: msys2/setup-msys2@v2
@@ -211,7 +211,7 @@ jobs:
           "SILK_PREFIX=$silkInstall" >> $env:GITHUB_ENV
           "DEEPSUKI_MCPP_PREFIX=$silkInstall" >> $env:GITHUB_ENV
           ./scripts/install_mcpp.ps1
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: mcpp-win-cache
         with:
           path: |
@@ -222,7 +222,7 @@ jobs:
           restore-keys: |
             mcpp-win-clang64-${{ steps.windows-x64-tools.outputs.id }}-${{ steps.windows-x64-tools.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}-
             mcpp-win-clang64-${{ steps.windows-x64-tools.outputs.id }}-${{ steps.windows-x64-tools.outputs.abi }}-
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: silk
         with:
           path: ${{ env.SILK_PREFIX }}
@@ -269,7 +269,7 @@ jobs:
           $env:NO_PROXY = '127.0.0.1,localhost'
           $env:PYTHONUTF8 = '1'
           python scripts/test_mcpp_integration.py "$env:RUNNER_TEMP/mcpp-windows-build.jsonl"
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: success() && steps.mcpp-win-cache.outputs.cache-hit != 'true'
         with:
           path: |
@@ -296,7 +296,7 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Select native LLVM-MinGW (Clang + libc++ + lld)
@@ -329,7 +329,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           if ((mcpp --version) -notmatch 'mcpp') { throw 'mcpp did not start on Windows ARM64' }
           mcpp self env --format json
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: arm-deps
         with:
           path: build/windows-arm64-mcpp
@@ -350,7 +350,7 @@ jobs:
           "MCPP_TOOLCHAIN=path:$llvmRoot" >> $env:GITHUB_ENV
           "DEEPSUKI_MCPP_PREFIX=$deps" >> $env:GITHUB_ENV
           "MCPP_BUILD_RECORD=$env:RUNNER_TEMP/mcpp-windows-arm64-record.ndjson" >> $env:GITHUB_ENV
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: mcpp-arm-cache
         with:
           path: |
@@ -397,7 +397,7 @@ jobs:
       - name: Run the full mcpp test suite
         if: env.FULL_SUITE == 'true'
         run: mcpp test --target="$env:MCPP_TARGET" --profile release --timeout 90 --strict
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: success() && steps.mcpp-arm-cache.outputs.cache-hit != 'true'
         with:
           path: |
@@ -405,7 +405,7 @@ jobs:
             ${{ runner.temp }}/mcpp-openkal/build-cache
             ${{ runner.temp }}/mcpp-openkal/xpkgs
           key: ${{ steps.mcpp-arm-cache.outputs.cache-primary-key }}
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: success() && steps.arm-deps.outputs.cache-hit != 'true'
         with:
           path: build/windows-arm64-mcpp

@@ -33,7 +33,7 @@ runs:
         'VCPKG_DISABLE_METRICS=1' >> $env:GITHUB_ENV
         ./scripts/prepare_windows_vcpkg_cache.ps1 -Triplet $env:TRIPLET -Tests:($env:WITH_TESTS -eq 'true')
 
-    - uses: actions/cache/restore@v4
+    - uses: actions/cache/restore@v6
       id: cache
       with:
         path: vcpkg-cache
@@ -65,7 +65,7 @@ runs:
         $restored >> $env:GITHUB_STEP_SUMMARY
 
     # Keep the dependency cache even if a later QQNT compile fails.
-    - uses: actions/cache/save@v4
+    - uses: actions/cache/save@v6
       if: steps.cache.outputs.cache-hit != 'true'
       with:
         path: vcpkg-cache
