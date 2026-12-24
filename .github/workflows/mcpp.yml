@@ -363,7 +363,18 @@ jobs:
             mcpp-win-llvm-arm64-${{ steps.arm-mcpp-install.outputs.id }}-${{ steps.arm-abi.outputs.abi }}-
       - name: Build QQNT with native ARM64 mcpp and record cache hits
         run: |
+          # Work around missing <errno.h> in compat.trantor's WindowsSupport.cc under llvm-mingw UCRT.
           $PSNativeCommandUseErrorActionPreference = $false
+          mcpp build --target="$env:MCPP_TARGET" --release --strict --configure-only
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem -Path (Join-Path $env:MCPP_ROOT 'xpkgs\compat-x-trantor') -Filter 'WindowsSupport.cc' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+            $text = Get-Content $_.FullName -Raw
+            if ($text -notmatch '#include\s*<errno\.h>') {
+              $patched = $text -replace '#include <winsock2\.h>', "#include <winsock2.h>`n#include <errno.h>"
+              Set-Content -Path $_.FullName -Value $patched -NoNewline
+              Write-Host "Patched <errno.h> into $($_.FullName)"
+            }
+          }
           $report = Join-Path $env:RUNNER_TEMP 'mcpp-windows-arm64-build.jsonl'
           mcpp build --target="$env:MCPP_TARGET" --release --strict -j auto --message-format json > $report
           if ($LASTEXITCODE -ne 0) { Get-Content $report; exit 1 }

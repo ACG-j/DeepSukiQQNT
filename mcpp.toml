@@ -25,10 +25,6 @@ dialect_cxxflags = ["-march=x86-64"]
 [target.'cfg(linux)'.build]
 dialect_cxxflags = ["-pthread"]
 
-# compat.trantor's WindowsSupport.cc calls _set_errno() without including <errno.h> under llvm-mingw UCRT.
-[target.'cfg(all(windows, arch = "aarch64"))'.build]
-dialect_cxxflags = ["-include", "errno.h"]
-
 [lib]
 path = "qqnt/src/qqnt.cppm"
 

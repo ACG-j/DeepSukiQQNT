@@ -2,6 +2,7 @@ module;
 #ifdef _WIN32
 #include <cstdint> // Load the C++ runtime declarations before winnt.h opens extern "C".
 #include <winsock2.h>
+#include <ws2tcpip.h>
 #else
 #include <netinet/in.h>
 #include <poll.h>
