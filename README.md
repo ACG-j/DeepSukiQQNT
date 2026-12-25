@@ -88,6 +88,7 @@ sudo python3 scripts/compose_up.py
 | Windows ARM64 | `qqnt_onebot-windows-arm64.zip` | 原生 ARM64 主程序，需外部签名服务 |
 | Linux x64 | `qqnt_onebot-linux-x64.tar.gz` | 静态链接核心依赖，需 glibc >= 2.39 |
 | Linux ARM64 | `qqnt_onebot-linux-arm64.tar.gz` | 需配合外部签名服务 |
+| OpenKal x86-64 | `qqnt_onebot-openkal-x64.tar.gz` | 含 `.okb` 镜像与跨平台启动脚本（需配合 `okrun` 与外部签名服务） |
 
 直接运行：
 

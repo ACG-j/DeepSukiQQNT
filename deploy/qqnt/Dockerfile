@@ -32,15 +32,30 @@ COPY qqnt ./qqnt
 RUN python3 scripts/mcpp_binary.py /out/qqnt_onebot
 
 # Ultra-slim OpenKal runtime stage (build with: --target runtime-openkal).
-# Requires compat.trantor OpenKal support (KQueue.cc <sys/event.h> fix in mcpplibs/mwrap).
-FROM build AS build-openkal
+# Uses a separate mcpp install with MCPP_SKIP_LINUX_UAPI=1 so host tools
+# (openkal-tools:okld) do not collide on duplicate kernel-abi providers.
+FROM ubuntu:26.04 AS build-openkal
 ARG OPENKAL_TARGET=x86_64-openkal
-RUN mcpp pack --target "${OPENKAL_TARGET}" --pkg-format okb -o /out-openkal/
+WORKDIR /src
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl git ninja-build patchelf python3 unzip xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+COPY scripts/install_mcpp.sh ./scripts/
+RUN MCPP_SKIP_LINUX_UAPI=1 sh scripts/install_mcpp.sh /opt/mcpp
+ENV PATH="/opt/mcpp/bin:${PATH}"
+COPY mcpp.toml build.mcpp ./
+COPY qqnt ./qqnt
+RUN mcpp pack --target "${OPENKAL_TARGET}" --pkg-format okb -o /out-openkal/ \
+    && okb="$(find /out-openkal -maxdepth 1 -name '*.okb' | head -n 1)" \
+    && test -n "${okb}" \
+    && mv "${okb}" /out-openkal/qqnt_onebot.okb \
+    && okrun="$(find "target/${OPENKAL_TARGET}" -name okrun -type f | head -n 1)" \
+    && test -n "${okrun}" \
+    && cp "${okrun}" /out-openkal/okrun
 
 FROM runtime-base AS runtime-openkal
 COPY --from=build-openkal /out-openkal/qqnt_onebot.okb /opt/deepsuki/qqnt_onebot.okb
-# Supply okrun from openkal-tools at build time or package step.
-COPY --from=build-openkal /opt/mcpp/bin/okrun /usr/local/bin/okrun
+COPY --from=build-openkal /out-openkal/okrun /usr/local/bin/okrun
 RUN chmod 755 /usr/local/bin/okrun
 
 # Default native mcpp runtime stage (works immediately while compat.trantor OpenKal fix lands).

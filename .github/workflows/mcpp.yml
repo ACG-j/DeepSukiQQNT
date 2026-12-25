@@ -428,9 +428,27 @@ jobs:
             ${{ runner.temp }}/mcpp/xpkgs
             ${{ runner.temp }}/mcpp/build-cache
           key: ${{ steps.mcpp-openkal-cache.outputs.cache-primary-key }}
+      - name: Package OpenKal release archive and build record
+        if: inputs.package
+        run: |
+          mkdir -p dist/release-openkal
+          tar -C dist -czf dist/release-openkal/qqnt_onebot-openkal-x64.tar.gz openkal
+          {
+            echo "source=$GITHUB_REPOSITORY@$GITHUB_SHA"
+            echo "ref=$GITHUB_REF"
+            echo "run=$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+            echo "framework=$(python3 scripts/qqnt_version.py check)"
+            echo "backend=mcpp"
+            echo "target=x86_64-openkal"
+            mcpp --version
+            if [ -f mcpp.lock ]; then cat mcpp.lock; fi
+            (cd dist/release-openkal && sha256sum qqnt_onebot-openkal-x64.tar.gz)
+          } > dist/release-openkal/build-openkal-x64.txt
       - uses: actions/upload-artifact@v7
         if: inputs.package
         with:
           name: qqnt_onebot-openkal-x64
-          path: dist/openkal/
+          path: |
+            dist/release-openkal/qqnt_onebot-openkal-x64.tar.gz
+            dist/release-openkal/build-openkal-x64.txt
           if-no-files-found: error
