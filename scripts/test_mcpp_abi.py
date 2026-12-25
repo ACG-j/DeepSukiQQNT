@@ -67,13 +67,13 @@ def run(report: Path) -> None:
     # links them directly into the executables rather than into separate .a files.
     obj_root = Path(config['outputDir']) / 'obj'
     compat_objs = sorted(
-        p for name in ('compat_trantor', 'compat_openssl', 'compat_zlib', 'compat_c-ares')
+        p for name in ('compat_trantor', 'compat_openssl', 'compat_zlib', 'compat_c-ares', 'compat_silk-codec')
         if (obj_root / name).is_dir()
         for p in (obj_root / name).rglob('*.o')
     )
     if not compat_objs:
         raise ValueError(f'missing mcpp-built compat.* objects under {obj_root}')
-    libraries = ['-lSKP_Silk_SDK']
+    libraries = []
     if windows:
         libraries.extend(['-static', '-lws2_32', '-liphlpapi', '-lrpcrt4', '-lcrypt32', '-lsecur32', '-lbcrypt', '-ladvapi32'])
     else:
