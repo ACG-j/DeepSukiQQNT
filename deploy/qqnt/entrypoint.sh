@@ -15,4 +15,8 @@ if [ "${1:-}" = "--config" ] && [ -n "${2:-}" ] && [ ! -e "$2" ]; then
     exit 1
 fi
 
+if [ -f /opt/deepsuki/qqnt_onebot.okb ] && [ -x /usr/local/bin/okrun ]; then
+    exec stdbuf -oL -eL /usr/local/bin/okrun /opt/deepsuki/qqnt_onebot.okb "$@"
+fi
+
 exec stdbuf -oL -eL /usr/local/bin/qqnt_onebot "$@"

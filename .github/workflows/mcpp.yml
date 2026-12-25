@@ -12,7 +12,6 @@ on:
       - 'scripts/install_mcpp.*'
       - 'scripts/prepare_mcpp.py'
       - 'scripts/build_release.py'
-      - 'scripts/build_silk.py'
       - 'scripts/report_mcpp_build.py'
       - 'scripts/test_mcpp_abi.py'
       - 'scripts/test_mcpp_integration.py'
@@ -28,7 +27,6 @@ on:
       - 'build.mcpp'
       - 'qqnt/**'
       - 'scripts/build_release.py'
-      - 'scripts/build_silk.py'
       - 'scripts/report_mcpp_build.py'
       - 'scripts/test_mcpp_abi.py'
       - 'scripts/test_mcpp_integration.py'
@@ -84,7 +82,6 @@ jobs:
           } >> "$GITHUB_ENV"
           dpkg-query -W libc6-dev binutils > "$RUNNER_TEMP/qqnt-packages.txt"
           echo "id=$( ("$RUNNER_TEMP/mcpp/bin/mcpp" --version; cat "$RUNNER_TEMP/qqnt-packages.txt") | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "silk=$(python3 -c 'from scripts.build_silk import SILK_SHA256; print(SILK_SHA256)')" >> "$GITHUB_OUTPUT"
       # Cache mcpp's content-checked units, not target/, local configuration or logs.
       - uses: actions/cache/restore@v6
         id: mcpp-cache
@@ -117,14 +114,6 @@ jobs:
           echo "CC=$clang" >> "$GITHUB_ENV"
           echo "CXX=$clangpp" >> "$GITHUB_ENV"
           "$clangpp" --version
-      - uses: actions/cache@v6
-        id: native-deps
-        with:
-          path: build/mcpp-deps
-          key: llvm-linux-silk-${{ matrix.arch }}-${{ steps.tools.outputs.id }}-${{ steps.tools.outputs.silk }}-${{ hashFiles('scripts/prepare_mcpp.py', 'scripts/build_silk.py') }}
-      - name: Build static SILK with LLVM/Clang
-        if: steps.native-deps.outputs.cache-hit != 'true'
-        run: PYTHONPATH=scripts python3 -c 'from prepare_mcpp import install_silk; install_silk()'
       - name: Check version policy
         run: python3 scripts/qqnt_version.py check
       - name: Build QQNT and report module timings
@@ -203,13 +192,8 @@ jobs:
 
           $abi = ./scripts/mingw_abi.ps1 -Architecture x64
           msys2 -c 'pacman -Q' | Where-Object { $_ -like 'mingw-w64-clang-x86_64-*' } > "$env:RUNNER_TEMP/qqnt-packages.txt"
-          $silkSha = python -c 'from scripts.build_silk import SILK_SHA256; print(SILK_SHA256)'
-          $silkInstall = "$($env:RUNNER_TEMP.Replace('\', '/'))/qqnt-silk"
           "CLANG64_ABI=$abi" >> $env:GITHUB_ENV
           "abi=$abi" >> $env:GITHUB_OUTPUT
-          "SILK_SHA=$silkSha" >> $env:GITHUB_ENV
-          "SILK_PREFIX=$silkInstall" >> $env:GITHUB_ENV
-          "DEEPSUKI_MCPP_PREFIX=$silkInstall" >> $env:GITHUB_ENV
           ./scripts/install_mcpp.ps1
       - uses: actions/cache/restore@v6
         id: mcpp-win-cache
@@ -222,24 +206,6 @@ jobs:
           restore-keys: |
             mcpp-win-clang64-${{ steps.windows-x64-tools.outputs.id }}-${{ steps.windows-x64-tools.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp') }}-
             mcpp-win-clang64-${{ steps.windows-x64-tools.outputs.id }}-${{ steps.windows-x64-tools.outputs.abi }}-
-      - uses: actions/cache@v6
-        id: silk
-        with:
-          path: ${{ env.SILK_PREFIX }}
-          key: silk-clang64-${{ env.CLANG64_ABI }}-${{ env.SILK_SHA }}-${{ hashFiles('scripts/build_silk.py') }}
-      - name: Build static SKP_Silk_SDK with the same CLANG64 Clang
-        if: steps.silk.outputs.cache-hit != 'true'
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $prefix = $env:CLANG64_PREFIX
-          $silk = python -c 'from scripts.build_silk import fetch_silk; print(fetch_silk().as_posix())' |
-            Select-Object -Last 1
-          cmake -S $silk -B build/silk-mcpp-windows -G Ninja `
-            "-DCMAKE_C_COMPILER=$prefix/bin/clang.exe" `
-            "-DCMAKE_INSTALL_PREFIX=$env:SILK_PREFIX" `
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/silk-mcpp-windows -j3
-          cmake --install build/silk-mcpp-windows
       - name: Build both CLIs and audit PE imports
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -329,26 +295,11 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           if ((mcpp --version) -notmatch 'mcpp') { throw 'mcpp did not start on Windows ARM64' }
           mcpp self env --format json
-      - uses: actions/cache/restore@v6
-        id: arm-deps
-        with:
-          path: build/windows-arm64-mcpp
-          key: qqnt-arm64-llvm-silk-${{ steps.arm-abi.outputs.abi }}-${{ hashFiles('scripts/build_silk.py', 'scripts/prepare_windows_arm64_mcpp.py') }}
-          restore-keys: |
-            qqnt-arm64-llvm-silk-${{ steps.arm-abi.outputs.abi }}-
-      - name: Build static SILK for mcpp
-        if: steps.arm-deps.outputs.cache-hit != 'true'
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          python scripts/prepare_windows_arm64_mcpp.py
-      - name: Select the shared ARM ABI and SILK dependency prefix
+      - name: Select the shared ARM ABI
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $llvmRoot = $env:LLVM_MINGW_PREFIX
-          $deps = (Join-Path $env:GITHUB_WORKSPACE 'build/windows-arm64-mcpp/deps').Replace('\', '/')
-          if (-not (Test-Path "$deps/lib/libSKP_Silk_SDK.a")) { throw 'Missing mcpp SILK prefix' }
           "MCPP_TOOLCHAIN=path:$llvmRoot" >> $env:GITHUB_ENV
-          "DEEPSUKI_MCPP_PREFIX=$deps" >> $env:GITHUB_ENV
           "MCPP_BUILD_RECORD=$env:RUNNER_TEMP/mcpp-windows-arm64-record.ndjson" >> $env:GITHUB_ENV
       - uses: actions/cache/restore@v6
         id: mcpp-arm-cache
@@ -357,9 +308,9 @@ jobs:
             ${{ runner.temp }}/mcpp-openkal/indices
             ${{ runner.temp }}/mcpp-openkal/build-cache
             ${{ runner.temp }}/mcpp-openkal/xpkgs
-          key: mcpp-win-llvm-arm64-${{ steps.arm-mcpp-install.outputs.id }}-${{ steps.arm-abi.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'scripts/build_release.py', 'scripts/build_silk.py') }}-${{ github.sha }}
+          key: mcpp-win-llvm-arm64-${{ steps.arm-mcpp-install.outputs.id }}-${{ steps.arm-abi.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'scripts/build_release.py') }}-${{ github.sha }}
           restore-keys: |
-            mcpp-win-llvm-arm64-${{ steps.arm-mcpp-install.outputs.id }}-${{ steps.arm-abi.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'scripts/build_release.py', 'scripts/build_silk.py') }}-
+            mcpp-win-llvm-arm64-${{ steps.arm-mcpp-install.outputs.id }}-${{ steps.arm-abi.outputs.abi }}-${{ hashFiles('mcpp.toml', 'build.mcpp', 'scripts/build_release.py') }}-
             mcpp-win-llvm-arm64-${{ steps.arm-mcpp-install.outputs.id }}-${{ steps.arm-abi.outputs.abi }}-
       - name: Build QQNT with native ARM64 mcpp and record cache hits
         run: |

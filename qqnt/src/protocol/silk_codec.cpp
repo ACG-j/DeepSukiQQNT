@@ -1,11 +1,16 @@
-module;
-#include <silk/SKP_Silk_SDK_API.h>
-
 module deepsuki.qqnt.protocol.audio_codec;
 import std;
+import mcpplibs.mwrap.silk_codec;
 
 namespace deepsuki::qqnt::protocol {
 namespace {
+
+namespace silk_macros = mcpplibs::mwrap::silk_codec::macros;
+using silk_macros::SKP_SILK_NO_ERROR;
+using silk_macros::SKP_int;
+using silk_macros::SKP_int16;
+using silk_macros::SKP_int32;
+using silk_macros::SKP_uint8;
 
 constexpr std::string_view kSilkMagic = "#!SILK_V3";
 constexpr std::uint32_t kDefaultSilkRate = 24000;

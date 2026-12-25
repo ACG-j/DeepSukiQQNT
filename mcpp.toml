@@ -45,7 +45,7 @@ programs = "package"
 
 [dependencies]
 nlohmann.json = "^3"
-mcpplibs.mwrap = { version = "2026.12.24.2", features = ["trantor-openssl", "openssl", "zlib", "c_ares"] }
+mcpplibs.mwrap = { version = "2026.12.24.3", features = ["trantor-openssl", "openssl", "zlib", "c_ares", "silk_codec"] }
 
 [dev-dependencies]
 compat.catch2 = { version = "^3", features = ["main"] }

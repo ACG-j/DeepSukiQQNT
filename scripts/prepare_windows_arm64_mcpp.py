@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build the native static dependencies consumed by the ARM64 mcpp build."""
+"""Prepare the ARM64 mcpp build directory (all deps are managed by mcpp.toml)."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-from build_release import ROOT, build_silk, check_version
+from build_release import ROOT, check_version
 
 
 def main() -> None:
@@ -14,9 +14,8 @@ def main() -> None:
     parser.add_argument('--work', type=Path, default=ROOT / 'build/windows-arm64-mcpp')
     args = parser.parse_args()
     check_version()
-    work = args.work.resolve()
-    prefix = work / 'deps'
-    build_silk(work / 'silk', prefix, [])
+    prefix = args.work.resolve() / 'deps'
+    prefix.mkdir(parents=True, exist_ok=True)
     print(prefix)
 
 
