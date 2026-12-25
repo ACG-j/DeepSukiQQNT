@@ -17,7 +17,7 @@
 | 包 / 特性 | 约束 / 解析版本 | 说明 |
 | --- | --- | --- |
 | `nlohmann.json` | `^3` → `3.12.0` | JSON 序列化与反序列化 |
-| `mcpplibs.mwrap` | `2026.12.24.3` | 开启 `trantor-openssl`、`openssl`、`zlib`、`c_ares`、`silk_codec` |
+| `mcpplibs.mwrap` | `2026.12.26.1` | 开启 `trantor-openssl`、`openssl`、`zlib`、`c_ares`、`silk_codec` |
 | ↳ `compat.openssl` | `3.5.10` LTS | TLS 与加解密 |
 | ↳ `compat.zlib` | `1.4` | 压缩解压 |
 | ↳ `compat.c-ares` | `1.34.9` | 异步 DNS |
@@ -90,7 +90,7 @@ import deepsuki.qqnt.onebot11.server;
 ## OpenKal 打包与容器构建
 
 - **Docker 镜像**：[`deploy/qqnt/Dockerfile`](../deploy/qqnt/Dockerfile) 与 [`deploy/qsign/Dockerfile`](../deploy/qsign/Dockerfile) 均采用两阶段构建，运行时镜像保持精简；根 [`compose.yaml`](../compose.yaml) 使用不依赖 bash 的健康检查。
-- **OpenKal 分发包**：[`scripts/package_openkal.py`](../scripts/package_openkal.py) 与 [`deploy/openkal/`](../deploy/openkal/README.md) 负责打包跨平台启动脚本。CI 自动产出 `x86_64-openkal` `.okb` 镜像依赖上游 [`mcpplibs/mwrap#154`](https://github.com/mcpplibs/mwrap/pull/154)（Trantor `openkal` 目标补丁）合入并发布。
+- **OpenKal 分发包**：[`scripts/package_openkal.py`](../scripts/package_openkal.py) 与 [`deploy/openkal/`](../deploy/openkal/README.md) 负责打包跨平台启动脚本与 `x86_64-openkal` `.okb` 镜像（`mcpplibs.mwrap` `2026.12.26.1` 已包含上游 [`mcpplibs/mwrap#154`](https://github.com/mcpplibs/mwrap/pull/154) 的 Trantor `openkal` 目标补丁）。
 
 ## 版本与发布
 
