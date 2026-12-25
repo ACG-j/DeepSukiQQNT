@@ -109,7 +109,7 @@ mcpp test --profile release --timeout 90
 
 四平台均采用 LLVM/Clang + `libc++`：Linux 使用 `mcpp` 托管 `llvm@latest`，Windows 使用 MSYS2 `CLANG64`（x64）或 `mstorsjo/llvm-mingw`（ARM64）。详见 [docs/mcpp.md](docs/mcpp.md) 与 [docs/cpp26.md](docs/cpp26.md)。
 
-> **OpenKal 分发包**：跨平台启动脚本与打包入口位于 [`deploy/openkal/`](deploy/openkal/README.md) 与 `scripts/package_openkal.py`。CI 自动产出 `x86_64-openkal` `.okb` 镜像依赖上游 [`mcpplibs/mwrap#154`](https://github.com/mcpplibs/mwrap/pull/154)。
+> **OpenKal 分发包**：跨平台启动脚本与打包入口位于 [`deploy/openkal/`](deploy/openkal/README.md) 与 `scripts/package_openkal.py`。基于 `mcpplibs.mwrap` `2026.12.26.1`（已合入 [`mcpplibs/mwrap#154`](https://github.com/mcpplibs/mwrap/pull/154)），可直接运行 `python3 scripts/package_openkal.py --target x86_64-openkal --out dist/openkal` 产出 `.okb` 包。
 
 ## 配套签名服务
 
