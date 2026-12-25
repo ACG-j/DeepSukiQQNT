@@ -20,10 +20,12 @@ bin/mcpp self config --mirror GLOBAL
 
 # When pairing mcpp's managed LLVM/Clang toolchain with the distro glibc,
 # expose only the kernel UAPI headers rather than the full distro libc ahead
-# of the target sysroot.
+# of the target sysroot. Callers building only OpenKal targets can set
+# MCPP_SKIP_LINUX_UAPI=1 so host tools like openkal-tools:okld don't collide
+# on duplicate kernel-abi providers.
 arch=$(uname -m)
 multiarch="${arch}-linux-gnu"
-if [ -d /usr/include/linux ] && [ -d "/usr/include/${multiarch}/asm" ]; then
+if [ "${MCPP_SKIP_LINUX_UAPI:-0}" != "1" ] && [ -d /usr/include/linux ] && [ -d "/usr/include/${multiarch}/asm" ]; then
     mkdir -p native/uapi
     ln -sfn /usr/include/linux /usr/include/asm-generic "/usr/include/${multiarch}/asm" native/uapi/
     cat >> config.toml <<CONFIG

@@ -384,7 +384,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build patchelf
-          sh scripts/install_mcpp.sh "$RUNNER_TEMP/mcpp"
+          MCPP_SKIP_LINUX_UAPI=1 sh scripts/install_mcpp.sh "$RUNNER_TEMP/mcpp"
           echo "$RUNNER_TEMP/mcpp/bin" >> "$GITHUB_PATH"
           echo "id=$( ("$RUNNER_TEMP/mcpp/bin/mcpp" --version; echo x86_64-openkal) | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
