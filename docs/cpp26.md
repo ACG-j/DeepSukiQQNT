@@ -1,50 +1,46 @@
-# QQNT C++26 工具链和回滚
+# QQNT C++26 工具链说明
 
-自有 C++ 代码只维护 **C++26 + 命名模块** 一条路径。日常开发、依赖与编辑器优先用 [mcpp / mcppls](mcpp.md)，CMake、Docker 和打包共用同一份实现。第三方项目（例如 Trantor）单独配置，遵循各自的语言标准。
+`qqnt/` 自有 C++ 代码统一使用 **C++26 + 命名模块**，通过 [mcpp](mcpp.md) 驱动 LLVM/Clang + `libc++` 构建，不再维护 C++23、GCC 或非模块构建路径。第三方依赖（如 Trantor、OpenSSL、zlib、c-ares、SILK）由 `mcpplibs.mwrap` 独立配置并遵循各自标准。
 
-## 为什么选 LLVM/Clang + libc++
+## 语言特性与标准库选型
 
-**选型顺序：C++26 → C++23 → C++20 → C++17**。先判断能否消除手写逻辑、表达所有权或减少拷贝，再检查目标平台。已有等价能力时不用为更换语法增加抽象。例如：允许截顶的字段优先用 26 的饱和转换；本批 OIDB 用 23 的 `expected::transform` 传递原错误，字节借用用 20 的 `span`，整数解析仍用 17 的 `from_chars`。某项新特性不支持就统一选较早的库接口，不降编译标准、不并行维护两份实现。
+**选型顺序：C++26 → C++23 → C++20 → C++17**。优先选用能减少手写逻辑、表达清晰所有权或避免多余拷贝且目标平台已实现的特性；若某项新特性在当前目标不可用，统一退回较早标准库接口，不降编译标准，也不维护双份实现。
 
-Linux x64 / ARM64 CI 使用 `mcpp` 托管的 `llvm@latest`（Clang + `libc++` + `lld` + `libunwind` + `std.cppm`）搭配系统 `glibc@system`。Windows x64 使用 MSYS2 `CLANG64`（Clang + `libc++` + `lld`），Windows ARM64 使用 [mstorsjo/llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) 原生 UCRT 包，由[工具链选择脚本](../scripts/setup_windows_llvm.ps1)下载并校验远端 SHA-256。
+项目直接依赖的 C++26 / C++23 特性包括：
 
-命名模块从 C++20 起就有，`import std;` 是 C++23 的标准库模块。选择 C++26 不是为了能写 `import`，而是要直接使用 `span::at` 和饱和转换。编译器、标准库和构建系统需分别验收。
+- `import std;` 标准库模块与命名模块（`.cppm` / `.cpp`）
+- `std::span::at`（带边界检查的视图访问，用于协议读取）
+- 饱和整数转换 `std::saturate_cast`（按特性宏兼容草案名 `saturating_cast`，见 [`qqnt/src/util/saturating_u32.cppm`](../qqnt/src/util/saturating_u32.cppm)）
+- `std::expected::transform`（错误透传）与 `std::from_chars`（数值解析）
 
-| 实测环境 | 结论 |
-| --- | --- |
-| [Windows x64 MSVC 19.52.37032 / STL 202609](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163) | `/std:c++latest` 下编译 `std.ixx`，消费者能导入 `std` 并使用 `expected`。`__cpp_lib_span=202002`，`requires` 检查 `at` 为假，未定义 `__cpp_lib_saturation_arithmetic`。不满足当前项目，不能靠打开预览模式解决。 |
-| Linux x64 / ARM64 `mcpp` `llvm@latest` | 自带 `clang++`、`libc++.a`、`libc++abi.a`、`libunwind.a`、`lld`、`libc++.modules.json` 与 `share/libc++/v1/std.cppm`，支持 `import std;` 与 C++26 特性。 |
-| Windows x64（CLANG64）/ ARM64（`llvm-mingw`） | 均基于 LLVM/Clang + `libc++` + UCRT，避免 MSVC STL 缺失特性；静态链接 C++ 与 unwind 运行时，并通过 PE 导入审计确保不依赖编译器目录 DLL。 |
+## 四平台统一工具链
 
-`from_chars` 的现有调用使用 `ec` 和 `ptr`，不依赖 C++26 结果类型的布尔转换。`function_ref`、`inplace_vector`、反射、执行器尚非构建要求。不要把工具链通过本项目的测试解释为实现了全部 C++26。
+| 平台 | 编译器 / 标准库 | 运行时策略 |
+| --- | --- | --- |
+| Linux x64 / ARM64 | `mcpp` 托管 `llvm@latest`（Clang + `libc++` + `lld` + `libunwind`） | 链接系统 `glibc@system`，静态链接 C++/unwind 与核心依赖 |
+| Windows x64 | MSYS2 `CLANG64`（Clang + `libc++` + `lld`） | 静态链接 C++/unwind 与核心依赖，PE 导入检查禁止依赖编译器目录 DLL |
+| Windows ARM64 | [`mstorsjo/llvm-mingw`](https://github.com/mstorsjo/llvm-mingw/releases) 原生 UCRT | 静态链接 C++/unwind 与核心依赖，PE 导入检查禁止依赖编译器目录 DLL |
 
-## 构建与核查
+> 历史对照记录见 [`docs/archive/modernization.md`](archive/modernization.md) 与 [`docs/build-baseline.md`](build-baseline.md)。此前测试表明 MSVC STL 缺少 `span::at` 与饱和转换，因此 Windows 不使用 MSVC 静态库，也不混用不同 ABI 的预编译产物。
 
-从空目录开始，准备 [README](../README.md) 中的第三方依赖。选用 `clang++` / `libc++`，Windows 使用 MSYS2 `CLANG64` 或 `llvm-mingw` 目标库而非 MSVC 库。[CMake 4.5+ 与 Ninja](https://cmake.org/cmake/help/latest/manual/cmake-cxxmodules.7.html#import-std-support) 需能发现 `libc++.modules.json` 和它指向的标准库源码。独立探针不依赖第三方库。
+## 验证探针
+
+独立模块探针 [`scripts/module_probe/`](../scripts/module_probe) 用于验证跨模块异常、线程与 `import std;` 链接。在日常构建与打包时，`mcpp` 与 CI 自动覆盖模块发现、编译单元缓存与链接校验：
 
 ```sh
-clang++ -print-file-name=libc++.modules.json
-cmake -S scripts/module_probe -B build/probe -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-stdlib=libc++
-cmake --build build/probe
-ctest --test-dir build/probe --output-on-failure --no-tests=error
-
-cmake -S . -B build/cxx26 -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cmake --build build/cxx26 -j4
-ctest --test-dir build/cxx26 --output-on-failure --no-tests=error
+mcpp build --release --strict
+python3 scripts/check_mcpp_modules.py
 ```
 
-探针导入版本和饱和转换模块，在 `jthread` 中捕获另一模块单元触发的 `out_of_range`。它不是完整工程或签名服务验收。换目标、编译器或 ABI 时换构建目录；不要混用 BMI、对象文件或标准库。旧版 `-DCMAKE_CXX_STANDARD=23` 会被拒绝，不再提供非模块构建开关。
+切换目标三元组、编译器或标准库 ABI 时，不要复用旧的 BMI 或对象缓存；使用干净构建目录重新编译。
 
-## 行为约束
+## 关键行为约束
 
-- [饱和转换](../qqnt/src/util/saturating_u32.cppm) 仅用于既有的截顶字段。按特性宏区分 C++26 草案名称 `saturate_cast` 与 `saturating_cast`，不再提供手写替代。测试覆盖零、上限两侧和 64 位最大值。[TLV 长度](../qqnt/src/codec/tlv.cpp) 超限依然拒绝。
-- [ProtoReader](../qqnt/src/codec/mini_proto.cpp) 先检查输入长度再用 `span::at`，截断和非法第十字节返回失败，不通过异常控制流程。[HTTP 长度解析](../qqnt/src/net/http_response_reader.cppm) 仍要求数值转换成功且到达输入末尾，拒绝 `4abc`。
-- `qqnt/src/highway/frame.cpp` 先核对声明长度并完整验证头部，再拷贝正文；空头仍然合法。发送组帧复用不变的元数据，只重写序号、偏移、长度和当前分块摘要。空文件、尾块不足、默认块大小的输出保持一致。此处尚未改为流式上传，也未将摘要工作迁出事件循环。
-- 相同 GCC 14.2 C++26 Release 参数（`-O2`）下，以合成 16 MiB 缓冲、64 KiB 切块重复运行四次，组帧结果均为 256 帧、整体散列一致。计量期间 C++ `operator new` 调用从 7,689 降到 6,406（约 16.7%），不含 C 库分配。这个对照不能证明端到端提速或峰值内存下降。
+- [`qqnt/src/util/saturating_u32.cppm`](../qqnt/src/util/saturating_u32.cppm)：仅用于既有的截顶字段；TLV 长度超限仍显式拒绝。
+- [`qqnt/src/codec/mini_proto.cpp`](../qqnt/src/codec/mini_proto.cpp)：先校验长度再使用 `span::at`，截断或非法变长整数返回错误值，不靠异常控制流程。
+- [`qqnt/src/net/http_response_reader.cppm`](../qqnt/src/net/http_response_reader.cppm)：要求 `from_chars` 成功且消耗全部输入，拒绝 `4abc` 类尾随字符。
+- [`qqnt/src/highway/frame.cpp`](../qqnt/src/highway/frame.cpp)：先校验声明长度与头部再复制正文，复用不变元数据减少多余分配。
 
 ## 候选包与回滚
 
-[发布流程](../.github/workflows/release.yml) 直接调用[日常构建工作流](mcpp.md#构建缓存与候选包)：Linux 两架构和 Windows x64/ARM64 全部用 mcpp，Windows ARM64 的第三方静态依赖暂由同 ABI vcpkg 提供。Linux 和 Windows x64 运行独立模块探针；Windows ARM64 由 Arm GCC 的模块消费者探针和 mcpp 主构建完成模块链路验证，并检查运行时依赖。主程序打包后解压到临时目录，用解压出的可执行文件运行 `--help` 和配置、管理接口、OneBot 消息回环测试。Windows 额外校验 PE 架构，不能依赖编译器目录里的 DLL。分支手动运行只生成候选，不创建 Release；只有版本标签且所有目标构建通过才进入发布任务。
-
-放行前按[清单](modernization.md#6-发布前验收)复核临时配置、重复启动、打包、性能及原生回归。未验证的目标不能视为已支持。回滚使用之前验收且校验通过的整套二进制或镜像；源码回退到对应提交后用其构建文档从空目录重建。不覆盖已有配置和设备标识。
+[`release.yml`](../.github/workflows/release.yml) 复用 [`mcpp.yml`](../.github/workflows/mcpp.yml) 构建四平台产物，只编译一次并在同任务内打包、检查依赖与解包回环测试。手动触发工作流仅产生候选包，不会创建 GitHub Release；回滚时请使用已校验通过的历史 Release 整套二进制或容器镜像，不覆盖现有 `config.json` 与 `keystore.json`。

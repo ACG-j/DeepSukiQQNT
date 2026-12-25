@@ -6,7 +6,7 @@ import types
 import unittest
 from unittest import mock
 
-spec = importlib.util.spec_from_file_location("compose_up", Path(__file__).with_name("compose_up.py"))
+spec = importlib.util.spec_from_file_location("compose_up", Path(__file__).resolve().parents[1] / "compose_up.py")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 

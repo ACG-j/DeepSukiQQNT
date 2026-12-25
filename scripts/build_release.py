@@ -13,7 +13,6 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -23,7 +22,6 @@ else:
     import qqnt_version
 
 TRANTOR_TAG = "v1.5.29"
-TRANTOR_URL = f"https://github.com/an-tao/trantor/archive/refs/tags/{TRANTOR_TAG}.tar.gz"
 TRANTOR_SHA256 = "0e6b9cc32720cbca61ac2e04d4d9b8e1afac3f4007b5978a91461d3eb21d653b"
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_HEADER = qqnt_version.VERSION_HEADER
@@ -68,51 +66,8 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def fetch_trantor() -> Path:
-    destination = ROOT / "build" / "trantor.tar.gz"
-    source = ROOT / "build" / f"trantor-{TRANTOR_TAG.removeprefix('v')}"
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if not destination.is_file() or sha256(destination) != TRANTOR_SHA256:
-        print(f"downloading {TRANTOR_URL}", flush=True)
-        urllib.request.urlretrieve(TRANTOR_URL, destination)
-    actual = sha256(destination)
-    if actual != TRANTOR_SHA256:
-        raise SystemExit(f"Trantor archive SHA-256 mismatch: {actual}")
-    if not (source / "CMakeLists.txt").is_file():
-        with tarfile.open(destination, "r:gz") as archive:
-            archive.extractall(ROOT / "build", filter="data")
-    if not (source / "CMakeLists.txt").is_file():
-        raise SystemExit(f"missing {source / 'CMakeLists.txt'}")
-    return source
-
-
 def check_version() -> str:
     return qqnt_version.check_version(ROOT)
-
-
-def cmake_configure(source: Path, build: Path, prefix: Path, toolchain: Path, triplet: str, extra: list[str]) -> None:
-    command = [
-        "cmake", "-S", str(source), "-B", str(build), "-G", "Ninja",
-        "-DCMAKE_BUILD_TYPE=Release",
-        f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
-        f"-DVCPKG_TARGET_TRIPLET={triplet}",
-        f"-DVCPKG_INSTALLED_DIR={ROOT / 'vcpkg_installed'}",
-        "-DVCPKG_MANIFEST_MODE=OFF",
-        f"-DCMAKE_PREFIX_PATH={prefix}",
-        "-DCMAKE_POLICY_DEFAULT_CMP0141=OLD",
-        "-DCMAKE_INSTALL_PREFIX=" + str(prefix),
-    ]
-    command.extend(extra)
-    run(command)
-
-
-def build_trantor(build: Path, prefix: Path, toolchain: Path, triplet: str, link: list[str]) -> None:
-    cmake_configure(fetch_trantor(), build, prefix, toolchain, triplet, [
-        "-DBUILD_TESTING=OFF",
-        "-DBUILD_SHARED_LIBS=OFF",
-    ] + link)
-    run(["cmake", "--build", str(build)])
-    run(["cmake", "--install", str(build)])
 
 
 def pe_sections(data: bytes) -> tuple[int, list[tuple[int, int, int]]]:

@@ -5,7 +5,7 @@ on:
     paths:
       - 'qqnt/**'
       - 'scripts/check_qqnt_size.py'
-      - 'scripts/test_qqnt_size.py'
+      - 'scripts/tests/test_qqnt_size.py'
       - '.github/workflows/qqnt-size.yml'
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test size policy
-        run: python3 scripts/test_qqnt_size.py
+        run: python3 scripts/tests/test_qqnt_size.py
       - name: Check changed C++ files against the merge base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

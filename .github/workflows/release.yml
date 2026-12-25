@@ -33,8 +33,8 @@ jobs:
       - name: Check QQNT version, tag and release notes
         run: |
           python scripts/qqnt_version.py check
-          python scripts/test_release_version.py
-          python scripts/test_windows_bundle.py
+          python scripts/tests/test_release_version.py
+          python scripts/tests/test_windows_bundle.py
           python scripts/check_qqnt_dependencies.py
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "${GITHUB_REF#refs/tags/v}" != "$GITHUB_REF" ]; then
             test -f ".github/release-notes/${GITHUB_REF_NAME}.md" || {

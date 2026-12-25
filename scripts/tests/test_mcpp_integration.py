@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-TESTS = Path(__file__).resolve().parents[1] / 'qqnt/tests'
+TESTS = Path(__file__).resolve().parents[2] / 'qqnt/tests'
 
 
 def run(suite, artifact):

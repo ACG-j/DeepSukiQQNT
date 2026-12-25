@@ -8,7 +8,7 @@ import textwrap
 import unittest
 
 
-CHECK = Path(__file__).resolve().with_name('check_qqnt_dependencies.py')
+CHECK = Path(__file__).resolve().parents[1] / 'check_qqnt_dependencies.py'
 INCLUDE = 'qqnt/include/deepsuki/qqnt/'
 SRC = 'qqnt/src/'
 
