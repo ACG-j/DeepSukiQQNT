@@ -13,8 +13,8 @@ on:
       - 'scripts/prepare_mcpp.py'
       - 'scripts/build_release.py'
       - 'scripts/report_mcpp_build.py'
-      - 'scripts/test_mcpp_abi.py'
-      - 'scripts/test_mcpp_integration.py'
+      - 'scripts/tests/test_mcpp_abi.py'
+      - 'scripts/tests/test_mcpp_integration.py'
       - 'scripts/mingw_abi.ps1'
       - 'scripts/setup_windows_llvm.ps1'
       - 'scripts/prepare_windows_arm64_mcpp.py'
@@ -28,10 +28,10 @@ on:
       - 'qqnt/**'
       - 'scripts/build_release.py'
       - 'scripts/report_mcpp_build.py'
-      - 'scripts/test_mcpp_abi.py'
-      - 'scripts/test_mcpp_integration.py'
+      - 'scripts/tests/test_mcpp_abi.py'
+      - 'scripts/tests/test_mcpp_integration.py'
       - 'scripts/qqnt_version.py'
-      - 'scripts/test_release_version.py'
+      - 'scripts/tests/test_release_version.py'
       - 'scripts/*mcpp*'
       - 'scripts/mingw_abi.ps1'
       - 'scripts/setup_windows_llvm.ps1'
@@ -125,15 +125,15 @@ jobs:
       - name: Check the C ABI and CLI integrations
         run: |
           report="$RUNNER_TEMP/build.jsonl"
-          python3 scripts/test_mcpp_abi.py "$report"
-          python3 scripts/test_mcpp_integration.py "$report"
+          python3 scripts/tests/test_mcpp_abi.py "$report"
+          python3 scripts/tests/test_mcpp_integration.py "$report"
       - name: Run Catch2
         if: matrix.arch == 'x64' || github.event_name == 'workflow_dispatch'
         run: mcpp test --profile release --timeout 90 --strict
       - name: Check version policy and incremental module rebuilds
         if: matrix.arch == 'x64' && !inputs.package
         run: |
-          python3 scripts/test_release_version.py
+          python3 scripts/tests/test_release_version.py
           python3 scripts/check_mcpp_modules.py
       - uses: actions/cache/save@v6
         if: success() && steps.mcpp-cache.outputs.cache-hit != 'true'
@@ -234,7 +234,7 @@ jobs:
         run: |
           $env:NO_PROXY = '127.0.0.1,localhost'
           $env:PYTHONUTF8 = '1'
-          python scripts/test_mcpp_integration.py "$env:RUNNER_TEMP/mcpp-windows-build.jsonl"
+          python scripts/tests/test_mcpp_integration.py "$env:RUNNER_TEMP/mcpp-windows-build.jsonl"
       - uses: actions/cache/save@v6
         if: success() && steps.mcpp-win-cache.outputs.cache-hit != 'true'
         with:
@@ -342,9 +342,9 @@ jobs:
           '@ | python - $report
           python scripts/report_mcpp_build.py $report $env:MCPP_BUILD_RECORD >> $env:GITHUB_STEP_SUMMARY
       - name: Compile, link and run the native ARM64 C17 consumer
-        run: python scripts/test_mcpp_abi.py "$env:RUNNER_TEMP/mcpp-windows-arm64-build.jsonl"
+        run: python scripts/tests/test_mcpp_abi.py "$env:RUNNER_TEMP/mcpp-windows-arm64-build.jsonl"
       - name: Run CLI integrations
-        run: python scripts/test_mcpp_integration.py "$env:RUNNER_TEMP/mcpp-windows-arm64-build.jsonl"
+        run: python scripts/tests/test_mcpp_integration.py "$env:RUNNER_TEMP/mcpp-windows-arm64-build.jsonl"
       - name: Run the full mcpp test suite
         if: env.FULL_SUITE == 'true'
         run: mcpp test --target="$env:MCPP_TARGET" --profile release --timeout 90 --strict

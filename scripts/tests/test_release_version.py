@@ -11,11 +11,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-if __package__:
-    from . import build_release, qqnt_version
-else:
-    import build_release
-    import qqnt_version
+SCRIPTS = Path(__file__).resolve().parents[1]
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+import build_release
+import qqnt_version
 
 
 class ReleaseVersionTests(unittest.TestCase):

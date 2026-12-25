@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-CHECK = Path(__file__).resolve().with_name('check_qqnt_size.py')
+CHECK = Path(__file__).resolve().parents[1] / 'check_qqnt_size.py'
 
 
 class SizeCheckTests(unittest.TestCase):

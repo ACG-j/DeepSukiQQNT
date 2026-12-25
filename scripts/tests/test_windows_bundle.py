@@ -10,11 +10,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-spec = importlib.util.spec_from_file_location("run_trial", Path(__file__).parent / "windows_bundle" / "run_trial.py")
+SCRIPTS = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("run_trial", SCRIPTS / "windows_bundle" / "run_trial.py")
 launcher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(launcher)
 
-packager_spec = importlib.util.spec_from_file_location("package_windows_all", Path(__file__).parent / "package_windows_all.py")
+packager_spec = importlib.util.spec_from_file_location("package_windows_all", SCRIPTS / "package_windows_all.py")
 packager = importlib.util.module_from_spec(packager_spec)
 packager_spec.loader.exec_module(packager)
 
@@ -51,7 +52,7 @@ class PrepareTests(unittest.TestCase):
 
 class StageWebuiTests(unittest.TestCase):
     def test_stages_all_webui_runtime_modules_and_local_imports(self):
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         webui_src = root / "webui"
         expected = {
             path.name

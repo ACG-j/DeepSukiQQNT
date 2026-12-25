@@ -1,8 +1,10 @@
+> **历史归档**：本文记录 `qqnt/` 迁移至 C++26 命名模块、LLVM/Clang + `libc++` 及 `mcpp` 托管依赖前的执行过程与验收记录。当前构建、依赖与发布流程请以 [docs/mcpp.md](../mcpp.md)、[docs/cpp26.md](../cpp26.md) 和 [docs/versioning.md](../versioning.md) 为准。
+
 # QQNT C++ 现代化执行清单
 
 目标是让自有 C++ 业务使用命名模块，日常开发、依赖管理和测试以 mcpp 为主，mcppls 支持跨模块编辑，CMake 构建同一份源码。**模块化首先要降低业务耦合，文件改名不算完成。** 构建基线改为 C++26 命名模块；构建候选包不等于发布新版本。
 
-- 约束见 [AGENTS.md](../AGENTS.md)。当前构建方法见 [mcpp 开发指南](mcpp.md)，[版本和发布规则](versioning.md)区分分支候选和标签发布，生产切换与回滚条件见 [C++26 迁移说明](cpp26.md)。
+- 约束见 [AGENTS.md](../../AGENTS.md)。当前构建方法见 [mcpp 开发指南](../mcpp.md)，[版本和发布规则](../versioning.md)区分分支候选和标签发布，生产切换与回滚条件见 [C++26 迁移说明](../cpp26.md)。
 - 从最新 `upstream/main` 切短期主题分支，向上游 `main` 提小 PR；不直接写主线。每批只改一个可独立回退的边界。试验可以放在 fork，不维护第二套业务实现。
 - 每完成一项就把 `[ ]` 改为 `[x]`，在该行或紧随其后的缩进段落记录**改了什么、如何验证、结果**，可引用 PR、CI 或测试路径。独立任务分行，部分通过只记进展。失败、跳过、未测分别写清；不得附账号、令牌或真实聊天数据。
 - 每批迁移检查：原行为测试通过；新增依赖无环且方向正确；公开接口不泄漏实现；新文件和迁移结果均不超过 600 行；两条构建路径使用同一实现。不要把特性优化、行为变更和机械迁移混在一个 PR 中。
@@ -62,14 +64,14 @@
 - [x] 领域值拆为 `contact_types`、`message_types`、`push_events`，替代 448 行的 `entities.hpp`。联系人、文件、消息协议及共享 OIDB 回复均改为模块，群操作与社交运行时头不再导入联系人编解码。协议目录不再有项目头文件。CMake 依赖扫描：46 个主模块、7 个内部分区、60 个实现单元，88 条边无环；395 个文件无分层违规。两套编译数据库的 264 个 QQNT 单元一致，只有 `-std=c++26`。
 - [x] 群提醒额度独立于群文件，长消息复用 `proto_fields::visitFields`。`test_long_msg.cpp` 在旧实现上 3 例 13 项断言通过，固定群聊和私聊请求、重复资源 ID、缺失字段、损坏压缩包和 16 MiB 解压边界。迁移后 `test_group_fs_split.cpp`、`test_message_bytes.cpp` 和长消息回归通过。
 - [x] 新增 `test_onebot_message_integration.py`，启动真实 `qqnt_onebot`，回环模拟签名、注册、心跳和 MSF 回执。核对群号、中文与 CQ 转义、等待回执、跨端点按 ID 读回；POSIX 另验挂起发送时注销退出。Linux x64 两条用例连续 60 轮通过。CMake 与 mcpp 均执行，不代替真实账号验收。
-- [x] [纯 C 消费者](../qqnt/tests/native_consumer.c) 只包含公开 C 接口及标准头，验证错误、回调、监听启停与销毁。Linux x64 `gcc -std=c17` 生成的同一对象分别链接 CMake 和 mcpp 的 C++26 静态库，各 25 次通过。Milky 模拟对端也改在测试线程断言，`qqnt_c_consumer` 和 Milky 联合场景各 30 次通过，CMake Release 全套 212 通过、外部签名 1 跳过。
+- [x] [纯 C 消费者](../../qqnt/tests/native_consumer.c) 只包含公开 C 接口及标准头，验证错误、回调、监听启停与销毁。Linux x64 `gcc -std=c17` 生成的同一对象分别链接 CMake 和 mcpp 的 C++26 静态库，各 25 次通过。Milky 模拟对端也改在测试线程断言，`qqnt_c_consumer` 和 Milky 联合场景各 30 次通过，CMake Release 全套 212 通过、外部签名 1 跳过。
 - [x] 关闭管理接口测试收到的 401 响应。Python 3.14 `PYTHONWARNINGS=always::ResourceWarning` 复跑 mcpp 的 4 组进程集成共 24 例通过，无资源告警。
 - [x] 在合并链接修复与纯 C 回归的 `53c8f10` 上复测。Linux x64 CMake Release、ASan + UBSan、TSan 三个独立构建各 212 通过、1 外部签名跳过。严格离线 mcpp Release 下 Catch2 206 通过、1 跳过，10,432 项断言通过，Python 24 例通过，增量探针 11 → 21 → 22。`mcppls check` 对联系人、群提醒、消息编解码、TLV、异步 HTTP、库外消费者 6 个单元均返回 0。分层检查 396 个文件无违规。mcpp 与 CMake 的 264 个 C++ 单元完全一致。
 - [x] [`03624cd` 的原生 CTest](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50477862083)：Linux、Windows 各 x64 与 ARM64 都是 211 通过、1 外部签名跳过。每个平台均运行纯 C 消费者和 4 组进程集成。CI 不运行独立服务的 `qsign_auth`，因此比本机少一项。
 
 ## 业务模块与版本管理推进
 
-- [x] 编译标准保持 C++26，特性选型按 26 → 23 → 20 → 17，记录实际可用性与行为收益；Windows ARM64 接受实验版原生 GNU 工具链，保留原生测试门槛。见 [选型规则](cpp26.md) 和下方原生探针记录。
+- [x] 编译标准保持 C++26，特性选型按 26 → 23 → 20 → 17，记录实际可用性与行为收益；Windows ARM64 接受实验版原生 GNU 工具链，保留原生测试门槛。见 [选型规则](../cpp26.md) 和下方原生探针记录。
 - [x] 迁移 Highway 帧、上传、MSF 连接；保持字节、上传顺序、取消和事件循环所有权。`test_highway.cpp`、`test_http_transport.cpp`、`test_backup_dns.cpp` 验证固定帧、回环超时、逐帧确认和地址过滤。连接实现 441 → 347 行。
 - [x] 从系统服务提取 OIDB 帧，从群管理提取 Highway 会话、置顶归入社交，复用字段遍历；先用固定字节和错误语义用例核对旧实现。`test_service_boundaries.cpp` 在旧实现与模块下均通过；群操作实现 542 → 291 行。
 - [x] 迁移系统服务、群操作、社交操作、富媒体、空间等独立协议接口，验证直接导入和既有行为。`test_modules.cpp` 在库外直接导入；Linux x86-64 CMake Release 迁移前后 CTest 分别 204、206 通过，各跳过外部签名 1 项（新增 2 个地址策略用例）。CMake 扫描 35 个模块、37 个实现单元、44 条跨模块边，无环。387 个文件无依赖违规，78 个变更文件体量检查通过。
@@ -77,7 +79,7 @@
 - [x] 修复 [Windows x64 DNS 测试编译失败](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466109852/job/155716515968)：WinSock 间接在 C 链接区首次加载 libstdc++ 声明，与 MSF 模块冲突。改在 WinSock 前包含 `<cstdint>`，[Windows 原生复测通过](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466665869/job/155718230836)。
 - [ ] 跟踪 mcppls 的 clangd `ExtractFunction` 自检。`highway_session.cpp`、`upload_budget.cpp`、`tlv.cpp`、`async_http.cpp`、`test_modules.cpp` 通过。`oidb.cpp` 和 `msf_client.cpp` 对 `break/continue` 的提取检查退出 3，独立 11 行无模块 `switch` 样例亦可复现；两个文件的 `mcppls serve` 实测定义跳转、悬停、注入诊断和撤销清除通过。保留命令行检查缺口，不关闭重构能力。
 - [x] 处理 Windows ARM64 新实验版 GCC 17 的 [JSON / 标准库模块声明冲突](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50466388884/job/155717394151)。[原生最小复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467499007/job/155720841851) 中先包含 `<algorithm>` 后导入模块触发 `noexcept` 冲突；[先包含 `<functional>`](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467360662/job/155720421731) 通过。但[仍在不依赖 JSON 的网络模块复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50467810165/job/155721804989)，移除头顺序绕行，改用原生声明合并探针选择工具链。[原生探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50469134448/job/155725919458) 拒绝 2026.12.19 快照，2026.12.15 包（GCC 17 实验版）通过。[原生整包](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50469173720/job/155726111112) 构建、模块探针、CLI 和打包通过，配置 3 通过、1 跳过；不代表完整 Catch2 验收。
-- [x] 定义框架版本权威来源、兼容边界、0.x 升级规则、预发布与稳定发布、构建追溯和回滚。版本工具统一检查、预览和更新 C++ 与 mcpp，正常开发不修改版本。[版本工具](../scripts/qqnt_version.py) 的 15 项回归通过。隔离副本实测 `0.3.0` → `0.4.0-rc.1`、模拟匹配标签和 `mcpp build --configure-only --strict --offline` 通过，仓库仍为 `0.3.0`。
+- [x] 定义框架版本权威来源、兼容边界、0.x 升级规则、预发布与稳定发布、构建追溯和回滚。版本工具统一检查、预览和更新 C++ 与 mcpp，正常开发不修改版本。[版本工具](../../scripts/qqnt_version.py) 的 15 项回归通过。隔离副本实测 `0.3.0` → `0.4.0-rc.1`、模拟匹配标签和 `mcpp build --configure-only --strict --offline` 通过，仓库仍为 `0.3.0`。
 - [x] 移除顶层 vcpkg 清单遗留的 `0.1.1`，让它只描述依赖，不再成为第三份框架版本。下方四平台候选构建均成功解析清单并完成打包。
 - [x] 分离候选、预发布、正式版与旧线补丁。发布步骤只接受新建标签，不使用 `--clobber` 或 `release edit`；本机用模拟 `gh` 执行工作流片段，验证 RC、Latest、旧线补丁、拒绝覆盖及校验文件；未创建标签或发布。
 - [x] [业务模块 #49](https://github.com/xiaojiang233/DeepSukiQQNT/pull/49) 和 [版本管理 #50](https://github.com/xiaojiang233/DeepSukiQQNT/pull/50) 分别 7、5 项检查通过。[`d959549` 的四目标候选包](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50469173720) 构建通过，发布步骤跳过。下载后复核 4 份记录的源提交、编译器、Trantor、vcpkg 与包版本，5 个归档的 SHA-256 均相符。两种架构的 PE / ELF 与依赖检查通过，Windows 一键包的 CRC 和主程序一致性通过，Linux x64 解包后配置集成测试 4 项通过。
@@ -85,7 +87,7 @@
 
 ## 工具链决策更新（取代下文旧的双标准计划）
 
-- [x] [Windows 原生探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163)：MSVC 19.52.37032 能用 `import std;`，STL 202609 无 `span::at` 和饱和转换。Linux 本机和 MinGW x64 的 GCC 16.2 分别报告 `202311L` / `202603L`，详见[工具链核查](cpp26.md)。
+- [x] [Windows 原生探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50455358820/job/155682584163)：MSVC 19.52.37032 能用 `import std;`，STL 202609 无 `span::at` 和饱和转换。Linux 本机和 MinGW x64 的 GCC 16.2 分别报告 `202311L` / `202603L`，详见[工具链核查](../cpp26.md)。
 - [x] mcpp、CMake 和测试统一 C++26 命名模块。移除 89 处条件分支，22 个接口、22 个实现单元、13 条跨模块依赖无环。Linux x86-64 两套编译数据库的 225 个 QQNT 翻译单元均只用 `-std=c++26`，CTest 202 通过，mcpp 严格离线 Release 下 Catch2 198 通过，两者各跳过外部服务 1 项；Python 集成 22 通过。模块探针新增跨单元异常与线程检查，mcpp 增量结果 11 → 21 → 22。
 - [x] Linux 和 Windows 的 x86-64、ARM64 统一使用 g++。[`9edcb1d` 四目标原生候选构建](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459960285) 的模块探针、CLI、临时配置、打包及依赖检查通过，分支未发布。Linux 双架构和 Windows x64 的[完整工程 CTest](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50459961343) 各 201 通过、1 外部签名跳过。Windows ARM64 使用实验性工具链，尚未运行完整 Catch2 套件。
 - [x] 修复 Windows ARM64 的 GCC 在配置初始化时报告的 `apply_identity_attributes` 编译器内部错误，保留配置和日志快照行为。[隔离复现](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50457937889/job/155690636742) 中原实现和只调头文件顺序均失败，前置声明 JSON 后通过。事件队列改为拥有字段，快照时序列化；新增字段所有权用例在改动前后均通过。[原生复测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50458310881/job/155691812785) 中两个原失败单元均已编译通过，构建在另一个单元失败。
@@ -100,18 +102,18 @@
 - [x] 核对起点。2026-12-18 上游与 fork 的 `main` 均为 `3e401d8`；此提交的 `mcpp.toml` 仍选 C++23，CMake 按能力选 26 或 23，Release 和 Docker 默认 23。
 - [x] 盘点大文件。`3e401d8` 下 `qqnt/` 有 20 个自有 C++ 文件超过 600 行（源码 13、工具 2、测试 5），逐项列在第 4 节。复查命令见文末。
 - [x] 确认两处目录间双向依赖。`protocol/system_services.hpp` 为 `DeviceIdentity` 引入 `session/session_store.hpp`，而 `session/bot_session.cpp` 引入协议服务；`runtime/media_pipeline.cpp` 调用 `onebot11::parseMessageJson`，而 `onebot11/server.cpp` 依赖媒体管线。这里只确认现状，修复见第 2 节。
-- [x] 完整工程基线（`1c4eb39`）：mcpp 下 Catch2 108 通过、1 跳过；CMake/CTest 112 通过、1 跳过。环境和四项差异见[基线记录](build-baseline.md)。
-- [x] [测量三种构建](build-baseline.md)：同一提交下 mcpp 和 CMake 编译项目翻译单元数均为 49（干净）、1（改实现）、10（改公开接口）。记录了并行度、缓存、耗时、RSS 估算与产物大小。
-- [x] 加入 [PR 文件体量检查](../.github/workflows/qqnt-size.yml)。`python3 scripts/test_qqnt_size.py` 的 4 组临时 Git 仓库测试通过，覆盖新增、改名、增行、缩减和基线分叉。提交后可用 `python3 scripts/check_qqnt_size.py upstream/main HEAD` 复查。新路径按新增处理，职责是否真正拆开由评审检查。
+- [x] 完整工程基线（`1c4eb39`）：mcpp 下 Catch2 108 通过、1 跳过；CMake/CTest 112 通过、1 跳过。环境和四项差异见[基线记录](../build-baseline.md)。
+- [x] [测量三种构建](../build-baseline.md)：同一提交下 mcpp 和 CMake 编译项目翻译单元数均为 49（干净）、1（改实现）、10（改公开接口）。记录了并行度、缓存、耗时、RSS 估算与产物大小。
+- [x] 加入 [PR 文件体量检查](../../.github/workflows/qqnt-size.yml)。`python3 scripts/test_qqnt_size.py` 的 4 组临时 Git 仓库测试通过，覆盖新增、改名、增行、缩减和基线分叉。提交后可用 `python3 scripts/check_qqnt_size.py upstream/main HEAD` 复查。新路径按新增处理，职责是否真正拆开由评审检查。
 
 ## 1. 打通构建和编辑器
 
 - [x] mcpp 开发构建启用 C++26 和 `.cppm` / `.cpp` 发现。Linux x86-64 干净 Release 构建与测试数据库分别有 50 / 63 条命令，均只有 `-std=c++26`。`python3 scripts/check_mcpp_modules.py` 实测首次、改实现、改接口输出 11 → 21 → 22。Catch2 108 通过、1 外部服务跳过；另跑三组 Python 集成共 18 个用例通过。
-- [x] 正式 `DeepSuki::QQNT` 增加[可选同源模块构建](mcpp.md#验证命名模块)。Linux x86-64 的 CMake 4.5.1 / Ninja / GCC 16.2.1 下，`test_modules.cpp` 扫描结果同时需要 `deepsuki.qqnt` 和 `std`，修改接口会重编该消费者。C++26 模块与默认非模块 C++23 各 CTest 120 通过、1 外部服务跳过；mcpp C++26 Catch2 116 通过、1 跳过，Python 19 通过，增量探针 11 → 21 → 22。Docker 和发布保持非模块，未做跨平台模块验收。
-- [x] [跨模块编辑验证](mcpp.md)：`4fba1ff` 的 `deepsuki.qqnt` 在独立的 mcpp 和 CMake 探针中分别识别为 tier 1 / 2。Linux 上以 mcppls 0.0.16 stdio 请求确认定义、悬停声明、补全及改错后诊断出现和撤销后清除。两工作区模块缓存独立，MinGW 与本机产物按目标隔离。未验收图形编辑器插件。
-- [x] [mcpp PR 检查](../.github/workflows/mcpp.yml) 覆盖清单、构建脚本和模块变更。[Linux x86-64 干净环境实测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50319476515)：Release 构建成功，probe / config / management 分别 7 / 2 / 9 通过，Catch2 108 通过、1 外部服务跳过，模块探针 11 → 21 → 22。
+- [x] 正式 `DeepSuki::QQNT` 增加[可选同源模块构建](../mcpp.md#验证命名模块)。Linux x86-64 的 CMake 4.5.1 / Ninja / GCC 16.2.1 下，`test_modules.cpp` 扫描结果同时需要 `deepsuki.qqnt` 和 `std`，修改接口会重编该消费者。C++26 模块与默认非模块 C++23 各 CTest 120 通过、1 外部服务跳过；mcpp C++26 Catch2 116 通过、1 跳过，Python 19 通过，增量探针 11 → 21 → 22。Docker 和发布保持非模块，未做跨平台模块验收。
+- [x] [跨模块编辑验证](../mcpp.md)：`4fba1ff` 的 `deepsuki.qqnt` 在独立的 mcpp 和 CMake 探针中分别识别为 tier 1 / 2。Linux 上以 mcppls 0.0.16 stdio 请求确认定义、悬停声明、补全及改错后诊断出现和撤销后清除。两工作区模块缓存独立，MinGW 与本机产物按目标隔离。未验收图形编辑器插件。
+- [x] [mcpp PR 检查](../../.github/workflows/mcpp.yml) 覆盖清单、构建脚本和模块变更。[Linux x86-64 干净环境实测](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50319476515)：Release 构建成功，probe / config / management 分别 7 / 2 / 9 通过，Catch2 108 通过、1 外部服务跳过，模块探针 11 → 21 → 22。
 - [x] 逐个核对 OpenSSL、Trantor、c-ares、zlib、nlohmann/json、Catch2 的来源与目标 ABI。优先由 mcpp 管理，无法替代的依赖保留显式供应路径；在干净环境验证并更新开发指南。
-  - [六库评估](mcpp.md#mcpp-原生依赖评估)：mcpp 默认清单接管 JSON 及测试专用 Catch2，其余四库保留显式供应。Linux x86-64/glibc 在 `6dde28f` 副本从空 `target/` 离线构建，Catch2 123 通过、1 外部服务跳过，Python 19 通过，模块探针 11 → 21 → 22。[干净 Debian CI](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50338853369) 未预装系统 JSON 和 Catch2，在线解析并编译 3.12.0 / 3.15.2，结果相同。此项验收限 Linux x86-64/glibc，不含额外的 bubblewrap 隔离。
+  - [六库评估](../mcpp.md#mcpp-原生依赖评估)：mcpp 默认清单接管 JSON 及测试专用 Catch2，其余四库保留显式供应。Linux x86-64/glibc 在 `6dde28f` 副本从空 `target/` 离线构建，Catch2 123 通过、1 外部服务跳过，Python 19 通过，模块探针 11 → 21 → 22。[干净 Debian CI](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50338853369) 未预装系统 JSON 和 Catch2，在线解析并编译 3.12.0 / 3.15.2，结果相同。此项验收限 Linux x86-64/glibc，不含额外的 bubblewrap 隔离。
 - [x] 验收真实业务模块的 mcppls 诊断和跳转。移除条件模块声明后，Linux x86-64 下 mcppls 0.0.16 的 `check --root .` 对 `tlv.cpp`、`async_http.cpp` 通过；用 `requires` 验证两个异步入口的调用和返回类型后，`test_modules.cpp` 不再触发 clangd 的 `ExpandDeducedType` 失败，检查也通过。stdio 实测从 TLV 跳到 `wire.cppm` 的 `Reader`，悬停、补全、错误诊断及撤销清除通过。未验收图形编辑器。
 - [ ] 隔离 mcpp 的两个 CLI 辅助实现。实测 `--strict` 拒绝 `[targets.*].sources` 和 `[targets.*.build].sources`；当前使用包级源文件。Linux Release 加 `--gc-sections` 后 `nm -C` 确认两个 CLI 不再含对方的 `cli::` 符号。工作区分包小样可隔离输入，但会改变根包 `mcpp build` 与数据库发现；尚未迁移真实工程。
 - [x] Windows 控制台：MinGW x86-64 在 `39ad1d0` 的 C++26 模块路径缺少 `_fileno`、`stdout` 和 `stderr`，将 `<cstdio>` 放到 Windows 边界。交叉复查 19 个模块接口、10 个实现单元通过；C++23 同一批实现通过，日志消费者两种模式均链接为 x86-64 PE。未覆盖依赖 Trantor 的 3 个模块接口，不是完整 Windows 构建或原生运行。Linux x86-64 mcpp 197 通过、Python 22 通过、CMake 两条路径各 CTest 201 通过，各跳过外部签名 1 项。
@@ -122,21 +124,21 @@
 
 - [x] `DeviceIdentity` 和随机生成移到独立头文件与实现；协议层不再包含会话存储。`test_device_identity.cpp` 对照 `ce99647` 的两组固定请求字节并检查清理会话，`test_config_integration.py` 验证设备配置往返。Linux x86-64 上 mcpp C++26 的 Catch2 111 通过、另跑 Python 19 通过，CMake C++23 的 CTest 115 通过；各跳过 1 项外部服务测试。
 - [x] OneBot 在 `forward_nodes.cpp` 解析转发节点，运行时只接收 `ForwardNode`、处理缓存与上传，不再引用 `onebot11`。`test_forward_nodes.cpp` 覆盖嵌套节点和图片、引用与回退、已有转发卡片及非法输入；另跑原图片准备和模拟 HTTP 发送回归。未验证外部服务的嵌套发送。
-- [x] [PR 依赖检查](../.github/workflows/qqnt-dependencies.yml) 扫描接口和实现中的字面 `#include`、`import`、`export import`，分别报告文件环、目录环和反向依赖，不展开宏或求值条件分支。`python3 scripts/test_qqnt_dependencies.py` 9 项通过（含分区、实现单元和经重导出反向依赖）。`python3 scripts/check_qqnt_dependencies.py --root <源码目录>` 在 `ce99647` 检出两条反向引用和两个目录环，在 `c10a4b5` 扫描 130 个文件无违规。
+- [x] [PR 依赖检查](../../.github/workflows/qqnt-dependencies.yml) 扫描接口和实现中的字面 `#include`、`import`、`export import`，分别报告文件环、目录环和反向依赖，不展开宏或求值条件分支。`python3 scripts/test_qqnt_dependencies.py` 9 项通过（含分区、实现单元和经重导出反向依赖）。`python3 scripts/check_qqnt_dependencies.py --root <源码目录>` 在 `ce99647` 检出两条反向引用和两个目录环，在 `c10a4b5` 扫描 130 个文件无违规。
 
 ## 3. 分批迁移命名模块
 
 先从叶子模块开始。小模块可只用 `.cppm`，较大模块用接口加实现单元。每次同时迁移直接消费者，删除被替代的业务头；大文件优先按第 4 节拆分，再迁移各职责。仓库外的三模块样例不是工程验收。
 
-- [x] `codec.wire`：`wire.cppm` 声明、`wire.cpp` 实现，旧 `wire.hpp` 仅作[过渡入口](mcpp.md#验证命名模块)。原声明和函数体未改，mcpp 和 CMake 模块扫描均识别 17 个消费者及实现单元。新增 `test_wire.cpp` 后迁移前后 `[wire]` 5 例、104 断言通过（固定大端字节、含/不含前缀、截断后非零游标与输出不变）。Linux x86-64 mcpp C++26 Catch2 119 通过、Python 19 通过，CMake C++26 模块及 C++23 非模块完整复跑均 CTest 123 通过，各跳过 1 项外部服务。首次 CTest 的 DNS 端口冲突见第 4 节。
+- [x] `codec.wire`：`wire.cppm` 声明、`wire.cpp` 实现，旧 `wire.hpp` 仅作[过渡入口](../mcpp.md#验证命名模块)。原声明和函数体未改，mcpp 和 CMake 模块扫描均识别 17 个消费者及实现单元。新增 `test_wire.cpp` 后迁移前后 `[wire]` 5 例、104 断言通过（固定大端字节、含/不含前缀、截断后非零游标与输出不变）。Linux x86-64 mcpp C++26 Catch2 119 通过、Python 19 通过，CMake C++26 模块及 C++23 非模块完整复跑均 CTest 123 通过，各跳过 1 项外部服务。首次 CTest 的 DNS 端口冲突见第 4 节。
 - [x] `codec.mini_proto`：`mini_proto.cppm` 和实现单元共用原声明和函数体，`<version>` 保留 `span::at` 能力检测。`test_mini_proto.cpp` 与 `test_codec.cpp` 覆盖固定字节、空字段、溢出、截断、正常 EOF 和失败后不能继续读。mcpp 与 CMake 扫描均为 25 个消费者和 1 个实现单元。
 - [x] `codec.tlv`：初次迁移时 `tlv.cppm` 只导入 `std`（当前边界见顶部工具链更新），实现单元另导入 `wire`；会话存储头不再引入登录回复定义。两套扫描均为 13 个消费者和 1 个实现单元。`test_tlv.cpp` 验证重复值在原缓冲区内的地址、尾随字节、1024 项和 1 MiB 边界。
   - 以上两个模块相对 `ab333e7` 的声明和实现命名空间主体逐字未变。Linux x86-64 迁移前后 `[proto],[tlv]` 均 7 例、141 断言通过。mcpp C++26 Catch2 123 通过、Python 19 通过；CMake C++26 模块和 C++23 非模块各 CTest 127 通过，各跳过 1 项外部服务。
-- [x] 基础类型、数值、平台、日志与工具：[6 个独立模块](mcpp.md#验证命名模块)，根模块不重导出。`EventLog` 拥有队列，控制台只借用；二维码四个实现单元共享未导出的内部声明。`test_modules.cpp` 在库外逐个导入。
+- [x] 基础类型、数值、平台、日志与工具：[6 个独立模块](../mcpp.md#验证命名模块)，根模块不重导出。`EventLog` 拥有队列，控制台只借用；二维码四个实现单元共享未导出的内部声明。`test_modules.cpp` 在库外逐个导入。
   - 原实现配 `a4db3bf` 测试与迁移后两套 CMake 均通过基础行为 12 例、380 断言。C++23 合成差分（二维码输入长度 0–600、2048 组消息与联系人数据）19,078,519 字节一致。Linux x86-64 mcpp C++26 Catch2 194 通过、Python 22 通过、模块探针 11 → 21 → 22；CMake C++26 模块及 C++23 非模块各 CTest 198 通过，均跳过外部签名 1 项。197 项注册一致（2 隐藏仅列出），359 个文件无依赖违规。
 - [x] `crypto.hash`、`crypto.tea`、`crypto.secp192k1` 与 `codec.sso`、`codec.service_frame` 独立导入，OpenSSL、zlib 留在实现边界。相对 `e643b39` 五组命名空间内声明和实现逐字一致，未改算法、帧格式和错误返回。
   - 迁移前后 `[codec],[crypto]` 均 28 例、1249 断言通过，覆盖现有参考向量、P12/P13、SSO 字段与压缩边界。Linux x86-64 mcpp C++26 Catch2 194 通过、Python 22 通过、模块探针 11 → 21 → 22；CMake C++26 模块和 C++23 非模块各 CTest 198 通过，均跳过外部签名 1 项。197 项注册一致（2 隐藏仅列出），364 个文件无依赖违规。
-- [x] 迁移 [7 个网络模块](mcpp.md#验证命名模块)。`http_ws_util.cpp`（460 行）拆为 `http`、`http_server`、`websocket`，原 15 个函数逐字保留。`http_response_reader`、`async_http`、`backup_dns`、`resource_loader` 实现主体未改。调用方拥有事件循环，请求完成后撤销计时器并释放回调。网络层最长 230 行。
+- [x] 迁移 [7 个网络模块](../mcpp.md#验证命名模块)。`http_ws_util.cpp`（460 行）拆为 `http`、`http_server`、`websocket`，原 15 个函数逐字保留。`http_response_reader`、`async_http`、`backup_dns`、`resource_loader` 实现主体未改。调用方拥有事件循环，请求完成后撤销计时器并释放回调。网络层最长 230 行。
   - `21e00d0` 在旧实现补端点、请求消费和帧长边界。迁移前后网络 17 例、1505 断言，含回环 DNS、断连、超时、事件循环退出；C++26 模块连续 10 轮通过。另以本机回环同时发出即时和静默请求，原 C++23 与新 C++26 均在 15 秒超时后确认各回调仅一次。
   - Linux x86-64 mcpp C++26 Catch2 197 通过、Python 22 通过、模块探针 11 → 21 → 22；CMake C++26 模块、C++23 非模块、C++23 ASan/UBSan 各 CTest 201 通过，均跳过外部签名 1 项。200 项注册一致（2 隐藏仅列出），378 个文件无依赖违规。真实工程的编辑器缺口见第 1 节。
 - [x] 迁移传输、上传、签名客户端与登录模块。见[业务模块验收](#会话运行时与适配器命名模块)；同轮回环覆盖 Highway 静默上传上限、分块应答推进及签名队列满载。
@@ -196,14 +198,14 @@
 
 ## 5. 按收益使用 C++26
 
-- [x] 核查 `span::at`、饱和转换和 `from_chars`：见[工具链与行为约束](cpp26.md)。相对 `3c989f0`，`test_codec.cpp` 的截断和溢出、`test_media_stack.cpp` 的饱和边界、`test_http_transport.cpp` 的 `4abc` 拒绝用例仍通过。Linux GCC 16.2 实测 `from_chars_result` 可转布尔，但不会代替完整消费检查，现有解析不改。
+- [x] 核查 `span::at`、饱和转换和 `from_chars`：见[工具链与行为约束](../cpp26.md)。相对 `3c989f0`，`test_codec.cpp` 的截断和溢出、`test_media_stack.cpp` 的饱和边界、`test_http_transport.cpp` 的 `4abc` 拒绝用例仍通过。Linux GCC 16.2 实测 `from_chars_result` 可转布尔，但不会代替完整消费检查，现有解析不改。
 - [ ] 区分同步借用与异步持有的回调；只在不逃逸且可调用性明确的场景试用 `function_ref`，覆盖空回调、取消和销毁。
 - [ ] 只对有严格容量上限的集合试用 `inplace_vector`；验证满容量行为、完整消息计数和分配变化。没有收益则记录结论，不强行替换。
 - [ ] 评估反射和执行器的工具链覆盖与收益。仅在隔离样例中比较，不把试验性能力变成业务层或发布的硬依赖。
 
 ## 6. 发布前验收
 
-按 [C++26 迁移与回滚](cpp26.md) 执行。同一提交在四个目标上连续通过两轮 C++26 构建和原生验证，核对架构、依赖、CLI、临时配置、打包和行为差异。分别记录原生执行与交叉构建，不用模拟结果代替原生验收。
+按 [C++26 迁移与回滚](../cpp26.md) 执行。同一提交在四个目标上连续通过两轮 C++26 构建和原生验证，核对架构、依赖、CLI、临时配置、打包和行为差异。分别记录原生执行与交叉构建，不用模拟结果代替原生验收。
 
 同一提交 `03624cd` 的 [第一轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50477820473) 和 [第二轮](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50479573384) 均从分支手动触发，四目标均成功，未发布。逐轮核对 4 份构建记录的版本、源码提交、工具链、依赖和 5 个归档的 SHA-256。候选验证运行解压后的 `--help`、配置、管理和消息回环；[完整原生 CTest](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50477862083) 单独执行，不把打包任务算作第二次全套 CTest。
 
@@ -214,7 +216,7 @@
 - [x] Windows ARM64 候选包原生验证（旧 CMake/vcpkg 路径历史记录）。使用实验版原生 GCC 17.0.0 和静态运行时，[跨模块异常和线程探针](https://github.com/xiaojiang233/DeepSukiQQNT/actions/runs/50456718822/job/155686826383) 及完整原生回归通过。两轮解包测试各 13 通过、2 项 POSIX 信号测试跳过。复核 PE 为 ARM64，无编译器或第三方运行库依赖；该记录不替代当前 mcpp 迁移后的 ARM64 验证。
 - [ ] Docker 构建、启动与回滚验证；确认复用配置不会重置设备标识。
 - [ ] 分别运行 ASan/UBSan 和 TSan，复测断连、并发取消和退出；对照第 0 节构建指标与运行性能，解释回退。
-  - Linux x86-64 GCC 16.2.1 下 `-O0` 分别启用 `-fsanitize=address,undefined` 和 `-fsanitize=thread`，`53c8f10` 的完整 CTest 各 212 通过、跳过外部签名 1 项；[两个 CLI 的构建复测](build-baseline.md#统一-c26-模块后的复测) 已完成，新增[协议迁移前后消息回环对照](build-baseline.md#消息协议模块迁移前后的回环对照)，不代表真实网络或全部运行路径。未隔离并发压测的连接超时尚未定位，保留此项。
+  - Linux x86-64 GCC 16.2.1 下 `-O0` 分别启用 `-fsanitize=address,undefined` 和 `-fsanitize=thread`，`53c8f10` 的完整 CTest 各 212 通过、跳过外部签名 1 项；[两个 CLI 的构建复测](../build-baseline.md#统一-c26-模块后的复测) 已完成，新增[协议迁移前后消息回环对照](../build-baseline.md#消息协议模块迁移前后的回环对照)，不代表真实网络或全部运行路径。未隔离并发压测的连接超时尚未定位，保留此项。
 - [ ] 单独评审生产默认值变更，更新开发、部署和回滚文档；回滚使用之前验收的整套产物，不在当前源码切换标准。
 
 ## 复查文件体量
