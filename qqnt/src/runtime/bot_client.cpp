@@ -375,6 +375,14 @@ void BotClient::resolveRecordDownloadUrl(
     impl_->media->resolveRecordDownloadUrl(isGroup, peerUin, std::move(segment), std::move(callback));
 }
 
+void BotClient::resolveVideoDownloadUrl(
+    bool isGroup,
+    std::uint64_t peerUin,
+    protocol::MessageSegment segment,
+    std::function<void(std::string url)> callback) {
+    impl_->media->resolveVideoDownloadUrl(isGroup, peerUin, std::move(segment), std::move(callback));
+}
+
 void BotClient::resolveFileDownloadUrl(
     std::string fileId,
     std::string fileHash,

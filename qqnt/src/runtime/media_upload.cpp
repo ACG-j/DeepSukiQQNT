@@ -99,8 +99,7 @@ std::vector<std::string> highwayUrls(
 
 bool isFatalHighwayError(std::string_view err) {
     return err.starts_with("Highway block rejected") ||
-           err.starts_with("Highway segment rejected") ||
-           err.starts_with("Highway HTTPS upload is not implemented");
+           err.starts_with("Highway segment rejected");
 }
 
 void putHighwayAttempt(
@@ -240,12 +239,13 @@ void detail::uploadRich(
         auto mainFile = std::make_shared<RichMediaFile>(std::move(*main));
         auto onError = callback;
         auto sendUpload = [session, isGroup, peerUin, peerUid, kind, mainFile, &segment, callback = std::move(callback)](std::optional<RichMediaFile> cover) mutable {
+            auto coverFile = cover ? std::make_shared<RichMediaFile>(std::move(*cover)) : std::shared_ptr<RichMediaFile>{};
             const auto random = static_cast<std::uint64_t>(segment.fileSize ^ mainFile->bytes.size() ^ peerUin);
             auto payload = protocol::buildRichUploadOidb(
-                kind, isGroup, isGroup ? peerUin : 0, peerUid, *mainFile, cover ? &*cover : nullptr,
+                kind, isGroup, isGroup ? peerUin : 0, peerUid, *mainFile, coverFile ? coverFile.get() : nullptr,
                 segment.subType, segment.summary, random == 0 ? 1 : random);
             detail::sendMediaRequest(session, protocol::oidbTrpcCommand(protocol::richUploadCommand(kind, isGroup), 100), std::move(payload),
-                [session, isGroup, kind, mainFile, &segment, callback = std::move(callback)](auto body) mutable {
+                [session, isGroup, kind, mainFile, coverFile, &segment, callback = std::move(callback)](auto body) mutable {
                     if (!body.has_value()) {
                         callback(std::unexpected(body.error()));
                         return;
@@ -270,26 +270,51 @@ void detail::uploadRich(
                         segment.fileId = res.fileUuid;
                         callback({});
                     };
-                    if (parsed->uKey.empty()) {
+                    const bool needCover = kind == RichMediaKind::Video && coverFile && !coverFile->bytes.empty() && !parsed->subUKey.empty();
+                    const bool needMain = !parsed->uKey.empty();
+                    if (!needCover && !needMain) {
                         finish(*parsed);
                         return;
                     }
-                    withHighwaySession(session, [session, isGroup, kind, mainFile, finish = std::move(finish), callback = std::move(callback), parsed = std::move(*parsed)](auto ticket) mutable {
+                    withHighwaySession(session, [session, isGroup, kind, mainFile, coverFile, needCover, needMain, finish = std::move(finish), callback = std::move(callback), parsed = std::move(*parsed)](auto ticket) mutable {
                         if (!ticket.has_value()) {
                             callback(std::unexpected(ticket.error()));
                             return;
                         }
-                        auto ext = protocol::buildNtv2HighwayExt(
-                            parsed.fileUuid, parsed.uKey, parsed.fileSha1Hex, parsed.httpUrls, parsed.msgInfo);
-                        auto fileBytes = std::move(mainFile->bytes);
-                        putHighway(session, *ticket, protocol::richHighwayCommandId(kind, isGroup, false), std::move(ext),
-                                   std::move(fileBytes), parsed.httpUrls,
-                                   [finish = std::move(finish), callback = std::move(callback), parsed = std::move(parsed)](auto put) mutable {
+                        auto uploadMain = [session, isGroup, kind, mainFile, needMain, finish = std::move(finish), callback, ticket = *ticket, parsed = std::move(parsed)]() mutable {
+                            if (!needMain) {
+                                finish(parsed);
+                                return;
+                            }
+                            auto ext = protocol::buildNtv2HighwayExt(
+                                parsed.fileUuid, parsed.uKey, parsed.fileSha1Hex, parsed.httpUrls, parsed.msgInfo);
+                            auto fileBytes = std::move(mainFile->bytes);
+                            putHighway(session, ticket, protocol::richHighwayCommandId(kind, isGroup, false), std::move(ext),
+                                       std::move(fileBytes), parsed.httpUrls,
+                                       [finish = std::move(finish), callback = std::move(callback), parsed = std::move(parsed)](auto put) mutable {
+                                           if (!put.has_value()) {
+                                               callback(std::unexpected(put.error()));
+                                               return;
+                                           }
+                                           finish(parsed);
+                                       });
+                        };
+                        if (!needCover) {
+                            uploadMain();
+                            return;
+                        }
+                        const auto& coverUrls = parsed.subHttpUrls.empty() ? parsed.httpUrls : parsed.subHttpUrls;
+                        auto coverExt = protocol::buildNtv2HighwayExt(
+                            parsed.fileUuid, parsed.subUKey, coverFile->sha1Hex, coverUrls, parsed.msgInfo);
+                        auto coverBytes = std::move(coverFile->bytes);
+                        putHighway(session, *ticket, protocol::richHighwayCommandId(kind, isGroup, true), std::move(coverExt),
+                                   std::move(coverBytes), coverUrls,
+                                   [uploadMain = std::move(uploadMain), callback = std::move(callback)](auto put) mutable {
                                        if (!put.has_value()) {
                                            callback(std::unexpected(put.error()));
                                            return;
                                        }
-                                       finish(parsed);
+                                       uploadMain();
                                    });
                     });
                 });

@@ -194,6 +194,28 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
                 retryOrFail("Highway proxy closed tunnel before upload");
                 return;
             }
+            if (endpoint.scheme == "https") {
+                auto self = shared_from_this();
+                auto extra = **result;
+                conn->startEncryption(
+                    trantor::TLSPolicy::defaultClientPolicy(endpoint.host),
+                    false,
+                    [self, generation, extra = std::move(extra)](const trantor::TcpConnectionPtr& upgraded) {
+                        if (!self->active(generation)) {
+                            return;
+                        }
+                        if (!upgraded || !upgraded->connected()) {
+                            self->retryOrFail("Highway TLS handshake over proxy failed");
+                            return;
+                        }
+                        self->activeConn = upgraded;
+                        self->sendPostRequest(upgraded, generation);
+                        if (self->active(generation) && !extra.empty()) {
+                            self->feedResponseBytes(extra, false, upgraded);
+                        }
+                    });
+                return;
+            }
             sendPostRequest(conn, generation);
             if (!active(generation) || (**result).empty()) {
                 return;
@@ -207,6 +229,9 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
     void connectResolved(const trantor::InetAddress& address, std::size_t generation) {
         auto self = shared_from_this();
         client = std::make_shared<trantor::TcpClient>(loop, address, "HighwayUpload");
+        if (endpoint.scheme == "https" && !proxy.enabled()) {
+            client->enableSSL(trantor::TLSPolicy::defaultClientPolicy(endpoint.host));
+        }
         client->setConnectionCallback([self](const trantor::TcpConnectionPtr& conn) {
             if (self->settled) {
                 if (conn && conn->connected()) {
@@ -225,7 +250,8 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
             }
             self->activeConn = conn;
             if (self->proxy.enabled()) {
-                const std::uint16_t targetPort = self->endpoint.port == 0 ? 80 : self->endpoint.port;
+                const std::uint16_t defaultPort = self->endpoint.scheme == "https" ? 443 : 80;
+                const std::uint16_t targetPort = self->endpoint.port == 0 ? defaultPort : self->endpoint.port;
                 auto req = net::detail::buildConnectRequest(self->endpoint.host, targetPort);
                 if (!req) {
                     self->fail("Highway: " + req.error());
@@ -263,10 +289,6 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
             finish({});
             return;
         }
-        if (endpoint.scheme == "https") {
-            fail("Highway HTTPS upload is not implemented; use the HTTP session URL");
-            return;
-        }
         const auto now = Clock::now();
         frameDeadline = std::min(deadline, now + budget.frame);
         if (now >= frameDeadline) {
@@ -294,8 +316,9 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
         }
         dropConnection();
 
+        const std::uint16_t defaultPort = endpoint.scheme == "https" ? 443 : 80;
         const std::string& dialHost = proxy.enabled() ? proxy.host : endpoint.host;
-        const std::uint16_t dialPort = proxy.enabled() ? proxy.port : (endpoint.port == 0 ? 80 : endpoint.port);
+        const std::uint16_t dialPort = proxy.enabled() ? proxy.port : (endpoint.port == 0 ? defaultPort : endpoint.port);
         const bool ipv6 = dialHost.find(':') != std::string::npos;
         const trantor::InetAddress numeric(dialHost, dialPort, ipv6);
         if (!numeric.isUnspecified()) {
