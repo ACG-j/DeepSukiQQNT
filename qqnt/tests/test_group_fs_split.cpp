@@ -134,7 +134,12 @@ TEST_CASE("Offline FS upload and private file message have different envelopes",
 TEST_CASE("FS Highway upload extension distinguishes group routing from private", "[fs_split]") {
     CHECK(buildFileUploadExt(3, 300, "x", 128, fromHex("11"), fromHex("22"), fromHex("33"),
                              fromHex("44"), "id", fromHex("55"), "ip", 80, true) == fromHex(
-        "08641001a2065fa2060ba00603c00cac028019ac02c20c1da0068001c20c0111e212012282190133a21f0144"
+        "08641001a20661a2060d0866a00603c00cac028019ac02c20c1da0068001c20c0111e212012282190133a21f0144"
+        "c225026964e22b0155e21217a00603c20c03313030e01203821905312e312e31c02504821904a2060178"
+        "a21f0dc20c0a0a060801120269701050"));
+    CHECK(buildFileUploadExt(3, 300, "x", 128, fromHex("11"), fromHex("22"), fromHex("33"),
+                             fromHex("44"), "id", fromHex("55"), "ip", 80, true, 105) == fromHex(
+        "08641001a20661a2060d0869a00603c00cac028019ac02c20c1da0068001c20c0111e212012282190133a21f0144"
         "c225026964e22b0155e21217a00603c20c03313030e01203821905312e312e31c02504821904a2060178"
         "a21f0dc20c0a0a060801120269701050"));
     CHECK(buildFileUploadExt(3, 300, "x", 128, fromHex("11"), fromHex("22"), fromHex("33"),
@@ -142,6 +147,10 @@ TEST_CASE("FS Highway upload extension distinguishes group routing from private"
         "08641001a20657a20603a00603c20c1da0068001c20c0111e212012282190133a21f0144c225026964e22b0155"
         "e21217a00603c20c03313030e01203821905312e312e31c02504821904a2060178a21f0dc20c0a0a060801"
         "120269701050c00c01"));
+    CHECK(buildGroupFileDownloadOidb(300, "x", 105) != buildGroupFileDownloadOidb(300, "x", 102));
+    CHECK(buildGroupFileDeleteOidb(300, "x", 105) != buildGroupFileDeleteOidb(300, "x", 102));
+    CHECK(buildGroupFileMoveOidb(300, "x", "p", "q", 105) != buildGroupFileMoveOidb(300, "x", "p", "q", 102));
+    CHECK(buildGroupFileFeedOidb(300, "x", 129, 105) != buildGroupFileFeedOidb(300, "x", 129, 102));
 }
 
 TEST_CASE("Group mention quota in the FS interface keeps account and group counters separate", "[fs_split]") {

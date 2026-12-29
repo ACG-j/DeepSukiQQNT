@@ -145,6 +145,10 @@ private:
                 toLowerAscii(trimAscii(line.substr(colon + 1))) != "chunked")
                 return "Unsupported or ambiguous HTTP Transfer-Encoding";
             chunked_ = true;
+        } else if (name == "location" && phase_ == Phase::headers) {
+            response_.location = trimAscii(line.substr(colon + 1));
+        } else if (name == "content-disposition" && phase_ == Phase::headers) {
+            response_.contentDisposition = trimAscii(line.substr(colon + 1));
         }
         return nullptr;
     }

@@ -26,14 +26,16 @@ std::vector<std::uint8_t> buildGroupFileUploadOidb(
     std::uint64_t fileSize,
     std::span<const std::uint8_t> sha1,
     std::span<const std::uint8_t> triSha1Bytes,
-    std::span<const std::uint8_t> md5) {
+    std::span<const std::uint8_t> md5,
+    std::uint32_t busId) {
+    const std::uint32_t effectiveBusId = busId == 0 ? kFileBusId : busId;
     ProtoWriter body;
     body.nestedField(
         1,
         [&](ProtoWriter& req) {
             req.varintField(1, groupUin);
             req.varintField(2, kApplicationId);
-            req.varintField(3, kFileBusId);
+            req.varintField(3, effectiveBusId);
             req.varintField(4, 6);
             req.stringField(5, folderId.empty() ? "/" : folderId);
             req.stringField(6, fileName);
@@ -72,14 +74,18 @@ std::expected<GroupFsUploadTicket, std::string> parseGroupFileUploadOidb(std::sp
     return out;
 }
 
-std::vector<std::uint8_t> buildGroupFileDownloadOidb(std::uint64_t groupUin, std::string_view fileId) {
+std::vector<std::uint8_t> buildGroupFileDownloadOidb(
+    std::uint64_t groupUin,
+    std::string_view fileId,
+    std::uint32_t busId) {
+    const std::uint32_t effectiveBusId = busId == 0 ? kFileBusId : busId;
     ProtoWriter body;
     body.nestedField(
         3,
         [&](ProtoWriter& req) {
             req.varintField(1, groupUin);
             req.varintField(2, kApplicationId);
-            req.varintField(3, kFileBusId);
+            req.varintField(3, effectiveBusId);
             req.stringField(4, fileId);
         },
         true);
@@ -115,7 +121,9 @@ std::expected<std::string, std::string> parseGroupFileDownloadOidb(
 std::vector<std::uint8_t> buildGroupFileFeedOidb(
     std::uint64_t groupUin,
     std::string_view fileId,
-    std::uint32_t random) {
+    std::uint32_t random,
+    std::uint32_t busId) {
+    const std::uint32_t effectiveBusId = busId == 0 ? kFileBusId : busId;
     ProtoWriter body;
     body.nestedField(
         5,
@@ -125,7 +133,7 @@ std::vector<std::uint8_t> buildGroupFileFeedOidb(
             req.nestedField(
                 3,
                 [&](ProtoWriter& info) {
-                    info.varintField(1, kFileBusId);
+                    info.varintField(1, effectiveBusId);
                     info.stringField(2, fileId);
                     info.varintField(3, random);
                     info.varintField(5, 1);

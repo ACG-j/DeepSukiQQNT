@@ -195,6 +195,21 @@ std::optional<MessageIdStore::CachedImage> MessageIdStore::findRecord(std::strin
     return std::nullopt;
 }
 
+std::optional<MessageIdStore::CachedFile> MessageIdStore::findFile(std::string_view fileId) const {
+    if (fileId.empty()) return std::nullopt;
+    std::lock_guard lock(mutex_);
+    for (auto it = order_.rbegin(); it != order_.rend(); ++it) {
+        const auto& record = byId_.at(*it);
+        if (record.recalled) continue;
+        for (const auto& segment : record.segments) {
+            if (segment.kind == protocol::SegmentKind::File && segment.fileId == fileId) {
+                return CachedFile{record.chatType, record.peerUin, record.peerUid, record.senderUid, segment};
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 std::optional<MessageRecord> MessageIdStore::findById(std::int64_t messageId) const {
     std::lock_guard lock(mutex_);
     if (auto it = byId_.find(messageId); it != byId_.end()) {
