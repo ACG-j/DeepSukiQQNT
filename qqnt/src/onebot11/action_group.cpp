@@ -219,6 +219,22 @@ void setGroupAdmin(
     });
 }
 
+void setGroupOwner(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const uint64_t groupId = getJsonU64(params, "group_id");
+    const uint64_t userId = getJsonU64(params, "user_id");
+    if (groupId == 0 || userId == 0) {
+        finish(errResp(10002, "Missing 'group_id' or 'user_id'"));
+        return;
+    }
+    client.transferGroupOwner(groupId, userId, [finish = std::move(finish)](auto res) {
+        if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+        finish(okResp(nullptr));
+    });
+}
+
 void getGroupShutList(
     runtime::BotClient& client,
     const nlohmann::json& params,

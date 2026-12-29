@@ -174,6 +174,62 @@ void getGroupFiles(
     });
 }
 
+void getGroupFileSystemInfo(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const uint64_t groupId = getJsonU64(params, "group_id");
+    if (groupId == 0 || !client.session()) {
+        finish(errResp(10002, "Missing 'group_id'"));
+        return;
+    }
+    msf::SsoRequestOptions countOpts;
+    countOpts.command = "OidbSvcTrpcTcp.0x6d8_2";
+    countOpts.payload = protocol::buildGroupFileCountOidb(groupId);
+    countOpts.protocol = codec::ServiceProtocol::Protocol12;
+    countOpts.encrypt = codec::EncryptType::D2Key;
+    countOpts.signIfWhitelisted = true;
+    auto session = client.session();
+    session->sendSsoRequest(
+        std::move(countOpts),
+        [session, groupId, finish = std::move(finish)](auto countResp) mutable {
+            if (!countResp.has_value() || countResp->retcode != 0) {
+                finish(errResp(10003, countResp.has_value() ? "group file count failed" : countResp.error().message));
+                return;
+            }
+            auto count = protocol::parseGroupFileCountOidb(countResp->payload);
+            if (!count.has_value()) {
+                finish(errResp(10003, count.error()));
+                return;
+            }
+            msf::SsoRequestOptions spaceOpts;
+            spaceOpts.command = "OidbSvcTrpcTcp.0x6d8_3";
+            spaceOpts.payload = protocol::buildGroupFileSpaceOidb(groupId);
+            spaceOpts.protocol = codec::ServiceProtocol::Protocol12;
+            spaceOpts.encrypt = codec::EncryptType::D2Key;
+            spaceOpts.signIfWhitelisted = true;
+            session->sendSsoRequest(
+                std::move(spaceOpts),
+                [count = *count, finish = std::move(finish)](auto spaceResp) mutable {
+                    if (!spaceResp.has_value() || spaceResp->retcode != 0) {
+                        finish(errResp(10003, spaceResp.has_value() ? "group file space failed" : spaceResp.error().message));
+                        return;
+                    }
+                    auto space = protocol::parseGroupFileSpaceOidb(spaceResp->payload);
+                    if (!space.has_value()) {
+                        finish(errResp(10003, space.error()));
+                        return;
+                    }
+                    finish(okResp({
+                        {"file_count", count.fileCount},
+                        {"limit_count", count.limitCount},
+                        {"used_space", space->usedSpace},
+                        {"total_space", space->totalSpace},
+                    }));
+                });
+        });
+}
+
 void getGroupFileUrl(
     runtime::BotClient& client,
     const nlohmann::json& params,
@@ -454,12 +510,38 @@ void mutateGroupFiles(
         opts.command = "OidbSvcTrpcTcp.0x6d6_3";
         opts.payload = protocol::buildGroupFileDeleteOidb(groupId, fileId, busId);
         responseField = 4;
+    } else if (action == "move_group_file") {
+        const std::string fileId = getJsonString(params, "file_id");
+        std::string parentFolder = getJsonString(params, "parent_directory");
+        if (parentFolder.empty()) parentFolder = getJsonString(params, "folder_id");
+        std::string destFolder = getJsonString(params, "target_directory");
+        if (destFolder.empty()) destFolder = getJsonString(params, "dest_folder_id");
+        if (fileId.empty() || destFolder.empty()) {
+            finish(errResp(10002, "Missing 'file_id' or destination folder"));
+            return;
+        }
+        if (parentFolder.empty()) parentFolder = "/";
+        const uint32_t busId = static_cast<uint32_t>(getJsonU64(params, "busid"));
+        opts.command = "OidbSvcTrpcTcp.0x6d6_5";
+        opts.payload = protocol::buildGroupFileMoveOidb(groupId, fileId, parentFolder, destFolder, busId);
+        responseField = 6;
     } else if (action == "delete_group_folder") {
         const std::string folderId = getJsonString(params, "folder_id");
         if (folderId.empty()) { finish(errResp(10002, "Missing 'folder_id'")); return; }
         opts.command = "OidbSvcTrpcTcp.0x6d7_1";
         opts.payload = protocol::buildGroupFolderDeleteOidb(groupId, folderId);
         responseField = 2;
+    } else if (action == "rename_group_file_folder") {
+        const std::string folderId = getJsonString(params, "folder_id");
+        std::string newName = getJsonString(params, "new_folder_name");
+        if (newName.empty()) newName = getJsonString(params, "name");
+        if (folderId.empty() || newName.empty()) {
+            finish(errResp(10002, "Missing 'folder_id' or 'new_folder_name'"));
+            return;
+        }
+        opts.command = "OidbSvcTrpcTcp.0x6d7_2";
+        opts.payload = protocol::buildGroupFolderRenameOidb(groupId, folderId, newName);
+        responseField = 3;
     } else {
         const std::string name = getJsonString(params, "name");
         if (name.empty()) { finish(errResp(10002, "Missing folder name")); return; }

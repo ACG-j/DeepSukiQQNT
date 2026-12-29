@@ -216,6 +216,9 @@ void ActionRouter::invokeAction(
     if (action == "set_group_admin") {
         return setGroupAdmin(*impl_->client, params, std::move(finish));
     }
+    if (action == "set_group_owner") {
+        return setGroupOwner(*impl_->client, params, std::move(finish));
+    }
     if (action == "get_group_shut_list") {
         return getGroupShutList(*impl_->client, params, std::move(finish));
     }
@@ -249,8 +252,12 @@ void ActionRouter::invokeAction(
     if (action == "recall_poke" || action == "delete_poke") {
         return recallPoke(*impl_->client, params, std::move(finish));
     }
-    if (action == "get_group_files" || action == "get_group_root_files") {
+    if (action == "get_group_files" || action == "get_group_root_files" ||
+        action == "get_group_files_by_folder") {
         return getGroupFiles(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_group_file_system_info") {
+        return getGroupFileSystemInfo(*impl_->client, params, std::move(finish));
     }
     if (action == "get_group_file_url") {
         return getGroupFileUrl(*impl_->client, params, std::move(finish));
@@ -264,7 +271,9 @@ void ActionRouter::invokeAction(
     if (action == "download_file") {
         return downloadFile(*impl_->client, params, std::move(finish));
     }
-    if (action == "delete_group_file" || action == "create_group_file_folder" || action == "delete_group_folder") {
+    if (action == "delete_group_file" || action == "create_group_file_folder" ||
+        action == "delete_group_folder" || action == "move_group_file" ||
+        action == "rename_group_file_folder") {
         return mutateGroupFiles(*impl_->client, action, params, std::move(finish));
     }
     if (action == "set_input_status") {

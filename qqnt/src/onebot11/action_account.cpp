@@ -96,7 +96,29 @@ void setOnlineStatus(
     const nlohmann::json& params,
     ActionCompletion finish) {
     protocol::SetStatusRequest req;
-    req.status = static_cast<int32_t>(getJsonI64(params, "status") == 0 ? 10 : getJsonI64(params, "status"));
+    const auto status = getJsonI64(params, "status");
+    req.status = static_cast<int32_t>(status == 0 ? 10 : status);
+    if (params.is_object()) {
+        if (params.contains("ext_status")) {
+            req.extStatus = static_cast<int32_t>(getJsonI64(params, "ext_status"));
+        } else if (params.contains("extStatus")) {
+            req.extStatus = static_cast<int32_t>(getJsonI64(params, "extStatus"));
+        }
+        if (params.contains("battery_status")) {
+            req.batteryStatus = static_cast<int32_t>(getJsonI64(params, "battery_status"));
+        } else if (params.contains("batteryStatus")) {
+            req.batteryStatus = static_cast<int32_t>(getJsonI64(params, "batteryStatus"));
+        }
+        const auto faceId = getJsonU64(params, "custom_face_id");
+        const auto wording = getJsonString(params, "custom_wording");
+        const auto faceType = getJsonU64(params, "custom_face_type");
+        if (faceId != 0 || !wording.empty() || faceType != 0) {
+            req.hasCustomExt = true;
+            req.customFaceId = faceId;
+            req.customWording = wording;
+            req.customFaceType = faceType;
+        }
+    }
     client.setOnlineStatus(req, [finish = std::move(finish)](auto res) {
         if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
         if (res->errCode != 0) { finish(errResp(10003, res->errMsg)); return; }
