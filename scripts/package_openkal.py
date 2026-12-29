@@ -82,11 +82,7 @@ def main() -> int:
     if not args.dry_run:
         result = subprocess.run(cmd, cwd=ROOT)
         if result.returncode != 0:
-            print(
-                "error: mcpp pack failed. If compat.trantor fails on openkal due to "
-                "KQueue.cc requiring <sys/event.h>, update compat.trantor in mcpplibs/mwrap first.",
-                file=sys.stderr,
-            )
+            print(f"error: mcpp pack failed with exit code {result.returncode}", file=sys.stderr)
             return result.returncode
 
     copy_launchers(out_dir)

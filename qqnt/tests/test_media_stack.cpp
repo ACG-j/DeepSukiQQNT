@@ -112,6 +112,30 @@ std::span<const std::uint8_t> messageField(std::span<const std::uint8_t> data, s
 
 } // namespace
 
+TEST_CASE("group uploads use the decoded file URI basename when name is omitted") {
+    const auto parsed = onebot11::parseMessageJson(nlohmann::json::parse(
+        R"([{"type":"file","data":{"file":"file:///tmp/%E4%B8%AD%20+%2520.zip"}}])"), false);
+    REQUIRE(parsed.has_value());
+    REQUIRE(parsed->size() == 1);
+    const auto& seg = parsed->front();
+    REQUIRE(seg.fileName.empty());
+    const auto name = runtime::detail::fileNameOf(seg.fileId);
+    const auto upload = protocol::buildGroupFileUploadOidb(42, "/", name, 12, {}, {}, {});
+    const auto packet = protocol::decodeOidb(upload);
+    REQUIRE(packet.has_value());
+    const auto field = messageField(messageField(packet->body, 1), 6);
+    CHECK(std::string(field.begin(), field.end()) == "中 +%20.zip");
+}
+
+TEST_CASE("outbound names only decode file URIs and preserve literal punctuation") {
+    using runtime::detail::fileNameOf;
+    CHECK(fileNameOf("file:///C:/tmp/%e3%83%aa%3F%23.zip") == "リ?#.zip");
+    CHECK(fileNameOf("file:///tmp/nested%2Ffile%20name.txt") == "file name.txt");
+    CHECK(fileNameOf("file:///tmp/%GG%2.txt%") == "%GG%2.txt%");
+    CHECK(fileNameOf("/tmp/a%20b.txt") == "a%20b.txt");
+    CHECK(fileNameOf("https://example.invalid/a%20b.txt?v=1") == "a%20b.txt");
+}
+
 TEST_CASE("NTV2 private image download uses the self UID and the original index node") {
     codec::ProtoWriter index;
     index.stringField(2, "fixture-private-image");

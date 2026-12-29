@@ -15,6 +15,8 @@ export namespace deepsuki::qqnt::net {
 using ResourceResult = std::expected<std::vector<std::uint8_t>, std::string>;
 
 [[nodiscard]] ResourceResult decodeResourceBase64(std::string_view input);
+// Decode file URIs before taking the last path component. Other references stay literal.
+[[nodiscard]] std::string resourceBaseName(std::string_view ref);
 void loadResource(trantor::EventLoop* loop, const std::string& ref,
                   std::function<void(ResourceResult)> callback,
                   HttpProxy proxy = {});

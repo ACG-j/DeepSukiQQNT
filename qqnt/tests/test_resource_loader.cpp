@@ -47,6 +47,52 @@ TEST_CASE("resource file reads are bounded and delivered through the event loop"
     std::filesystem::remove(path);
 }
 
+TEST_CASE("resource file URIs decode UTF-8 escapes exactly once") {
+    const auto dir = std::filesystem::temp_directory_path();
+    const auto path = dir / u8"deepsuki-中リ +%20.zip";
+    { std::ofstream out(path, std::ios::binary); out << "payload"; }
+    const auto base = dir.generic_u8string();
+    std::string uri = "file://";
+    if (!base.starts_with(u8'/')) uri += '/'; // Drive-letter paths use file:///C:/...
+    for (char8_t c : base) {
+        if (c == u8'%') uri += "%25";
+        else uri += static_cast<char>(c);
+    }
+    uri += "/deepsuki-%E4%B8%AD%e3%83%aa%20+%2520.zip";
+    trantor::EventLoopThread thread;
+    thread.run();
+    auto read = [&](const std::string& ref) {
+        auto promise = std::make_shared<std::promise<net::ResourceResult>>();
+        auto future = promise->get_future();
+        net::loadResource(thread.getLoop(), ref, [promise](auto value) { promise->set_value(std::move(value)); });
+        REQUIRE(future.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
+        return future.get();
+    };
+    auto result = read(uri);
+    auto checkInvalid = [&](const std::string& ref) {
+        const auto invalid = read(ref);
+        REQUIRE_FALSE(invalid.has_value());
+        CHECK(invalid.error() == "invalid resource file path");
+    };
+    checkInvalid(uri + "%00.txt");
+    checkInvalid(uri + '\0' + ".txt");
+#ifdef _WIN32
+    checkInvalid(uri + "%FF");
+    checkInvalid(uri + "%E4%B8");
+#endif
+    std::filesystem::remove(path);
+    REQUIRE(result.has_value());
+    CHECK(std::string(result->begin(), result->end()) == "payload");
+
+    const auto raw = dir / "deepsuki-literal%20.txt";
+    { std::ofstream out(raw); out << "raw"; }
+    auto literal = read(raw.string());
+    checkInvalid(raw.string() + '\0' + ".txt");
+    std::filesystem::remove(raw);
+    REQUIRE(literal.has_value());
+    CHECK(std::string(literal->begin(), literal->end()) == "raw");
+}
+
 TEST_CASE("resource work does not retain callbacks after event loop shutdown") {
     // The pool may still hold the file after the loop releases the callback.
     // Borrow a stable input rather than racing a Windows file deletion.

@@ -26,13 +26,60 @@ int digit(unsigned char c) {
     return -1;
 }
 
+constexpr std::string_view kFileScheme = "file://";
+
+std::optional<std::string> decodeFileUriPath(std::string_view ref) {
+    if (ref.contains('\0')) return std::nullopt;
+    ref.remove_prefix(kFileScheme.size());
+
+    // Decode URI bytes once. A literal '+' is part of the filename.
+    std::string path;
+    path.reserve(ref.size());
+    while (!ref.empty()) {
+        if (ref.front() == '%' && ref.size() >= 3) {
+            unsigned byte = 0;
+            const auto end = ref.data() + 3;
+            const auto parsed = std::from_chars(ref.data() + 1, end, byte, 16);
+            if (parsed.ec == std::errc{} && parsed.ptr == end) {
+                if (byte == 0) return std::nullopt;
+                path.push_back(static_cast<char>(byte));
+                ref.remove_prefix(3);
+                continue;
+            }
+        }
+        path.push_back(ref.front());
+        ref.remove_prefix(1);
+    }
+    return path;
+}
+
+std::optional<std::filesystem::path> localResourcePath(std::string_view ref) {
+    try {
+        if (!ref.starts_with(kFileScheme)) {
+            if (ref.contains('\0')) return std::nullopt;
+            return std::filesystem::path(ref);
+        }
+        auto path = decodeFileUriPath(ref);
+        if (!path) return std::nullopt;
+#ifdef _WIN32
+        if (path->size() >= 3 && path->front() == '/' && (*path)[2] == ':') path->erase(0, 1);
+        return std::filesystem::path(std::u8string(path->begin(), path->end()));
+#else
+        return std::filesystem::path(std::move(*path));
+#endif
+    } catch (const std::runtime_error&) {
+        // libc++ can throw runtime_error directly when widening invalid UTF-8 on Windows.
+        return std::nullopt;
+    }
+}
+
 struct FileResult {
     std::mutex mutex;
     std::optional<ResourceResult> value;
 };
 
 struct FileJob {
-    std::string path;
+    std::filesystem::path path;
     std::weak_ptr<FileResult> result;
 };
 
@@ -51,7 +98,7 @@ public:
     }
 
 private:
-    static ResourceResult read(const std::string& path, std::stop_token stop, const std::weak_ptr<FileResult>& wanted) {
+    static ResourceResult read(const std::filesystem::path& path, std::stop_token stop, const std::weak_ptr<FileResult>& wanted) {
 #ifndef _WIN32
         const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
         if (fd < 0) return std::unexpected(std::string("resource file could not be opened"));
@@ -133,6 +180,17 @@ FileReadPool& fileReadPool() {
 
 } // namespace
 
+std::string resourceBaseName(std::string_view ref) {
+    std::optional<std::string> decoded;
+    if (ref.starts_with(kFileScheme)) {
+        decoded = decodeFileUriPath(ref);
+        if (!decoded) return {};
+        ref = *decoded;
+    }
+    const auto slash = ref.find_last_of("/\\");
+    return std::string(slash == std::string_view::npos ? ref : ref.substr(slash + 1));
+}
+
 ResourceResult decodeResourceBase64(std::string_view input) {
     std::vector<std::uint8_t> out;
     std::uint32_t bits = 0;
@@ -181,13 +239,13 @@ void loadResource(trantor::EventLoop* loop, const std::string& ref,
         return;
     }
     if (!loop) { callback(std::unexpected(std::string("event loop is unavailable"))); return; }
-    std::string path = ref;
-    if (path.rfind("file://", 0) == 0) {
-        path.erase(0, 7);
-        if (path.size() >= 3 && path[0] == '/' && path[2] == ':') path.erase(0, 1);
+    auto path = localResourcePath(ref);
+    if (!path) {
+        callback(std::unexpected(std::string("invalid resource file path")));
+        return;
     }
     auto result = std::make_shared<FileResult>();
-    if (!fileReadPool().submit({std::move(path), result})) {
+    if (!fileReadPool().submit({std::move(*path), result})) {
         callback(std::unexpected(std::string("resource read queue is full")));
         return;
     }
