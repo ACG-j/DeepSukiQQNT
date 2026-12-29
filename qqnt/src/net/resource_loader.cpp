@@ -26,13 +26,48 @@ int digit(unsigned char c) {
     return -1;
 }
 
+std::optional<std::filesystem::path> localResourcePath(std::string_view ref) {
+    if (ref.contains('\0')) return std::nullopt;
+    if (!ref.starts_with("file://")) return std::filesystem::path(ref);
+    ref.remove_prefix(7);
+
+    // Decode URI bytes once. A literal '+' is part of the filename.
+    std::string path;
+    path.reserve(ref.size());
+    while (!ref.empty()) {
+        if (ref.front() == '%' && ref.size() >= 3) {
+            unsigned byte = 0;
+            const auto end = ref.data() + 3;
+            const auto parsed = std::from_chars(ref.data() + 1, end, byte, 16);
+            if (parsed.ec == std::errc{} && parsed.ptr == end) {
+                if (byte == 0) return std::nullopt;
+                path.push_back(static_cast<char>(byte));
+                ref.remove_prefix(3);
+                continue;
+            }
+        }
+        path.push_back(ref.front());
+        ref.remove_prefix(1);
+    }
+#ifdef _WIN32
+    if (path.size() >= 3 && path[0] == '/' && path[2] == ':') path.erase(0, 1);
+    try {
+        return std::filesystem::path(std::u8string(path.begin(), path.end()));
+    } catch (const std::filesystem::filesystem_error&) {
+        return std::nullopt;
+    }
+#else
+    return std::filesystem::path(std::move(path));
+#endif
+}
+
 struct FileResult {
     std::mutex mutex;
     std::optional<ResourceResult> value;
 };
 
 struct FileJob {
-    std::string path;
+    std::filesystem::path path;
     std::weak_ptr<FileResult> result;
 };
 
@@ -51,7 +86,7 @@ public:
     }
 
 private:
-    static ResourceResult read(const std::string& path, std::stop_token stop, const std::weak_ptr<FileResult>& wanted) {
+    static ResourceResult read(const std::filesystem::path& path, std::stop_token stop, const std::weak_ptr<FileResult>& wanted) {
 #ifndef _WIN32
         const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
         if (fd < 0) return std::unexpected(std::string("resource file could not be opened"));
@@ -181,13 +216,13 @@ void loadResource(trantor::EventLoop* loop, const std::string& ref,
         return;
     }
     if (!loop) { callback(std::unexpected(std::string("event loop is unavailable"))); return; }
-    std::string path = ref;
-    if (path.rfind("file://", 0) == 0) {
-        path.erase(0, 7);
-        if (path.size() >= 3 && path[0] == '/' && path[2] == ':') path.erase(0, 1);
+    auto path = localResourcePath(ref);
+    if (!path) {
+        callback(std::unexpected(std::string("invalid resource file path")));
+        return;
     }
     auto result = std::make_shared<FileResult>();
-    if (!fileReadPool().submit({std::move(path), result})) {
+    if (!fileReadPool().submit({std::move(*path), result})) {
         callback(std::unexpected(std::string("resource read queue is full")));
         return;
     }
