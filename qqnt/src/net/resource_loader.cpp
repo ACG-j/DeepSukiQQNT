@@ -26,10 +26,11 @@ int digit(unsigned char c) {
     return -1;
 }
 
-std::optional<std::filesystem::path> localResourcePath(std::string_view ref) {
+constexpr std::string_view kFileScheme = "file://";
+
+std::optional<std::string> decodeFileUriPath(std::string_view ref) {
     if (ref.contains('\0')) return std::nullopt;
-    if (!ref.starts_with("file://")) return std::filesystem::path(ref);
-    ref.remove_prefix(7);
+    ref.remove_prefix(kFileScheme.size());
 
     // Decode URI bytes once. A literal '+' is part of the filename.
     std::string path;
@@ -49,16 +50,27 @@ std::optional<std::filesystem::path> localResourcePath(std::string_view ref) {
         path.push_back(ref.front());
         ref.remove_prefix(1);
     }
-#ifdef _WIN32
-    if (path.size() >= 3 && path[0] == '/' && path[2] == ':') path.erase(0, 1);
+    return path;
+}
+
+std::optional<std::filesystem::path> localResourcePath(std::string_view ref) {
     try {
-        return std::filesystem::path(std::u8string(path.begin(), path.end()));
-    } catch (const std::filesystem::filesystem_error&) {
+        if (!ref.starts_with(kFileScheme)) {
+            if (ref.contains('\0')) return std::nullopt;
+            return std::filesystem::path(ref);
+        }
+        auto path = decodeFileUriPath(ref);
+        if (!path) return std::nullopt;
+#ifdef _WIN32
+        if (path->size() >= 3 && path->front() == '/' && (*path)[2] == ':') path->erase(0, 1);
+        return std::filesystem::path(std::u8string(path->begin(), path->end()));
+#else
+        return std::filesystem::path(std::move(*path));
+#endif
+    } catch (const std::runtime_error&) {
+        // libc++ can throw runtime_error directly when widening invalid UTF-8 on Windows.
         return std::nullopt;
     }
-#else
-    return std::filesystem::path(std::move(path));
-#endif
 }
 
 struct FileResult {
@@ -167,6 +179,17 @@ FileReadPool& fileReadPool() {
 }
 
 } // namespace
+
+std::string resourceBaseName(std::string_view ref) {
+    std::optional<std::string> decoded;
+    if (ref.starts_with(kFileScheme)) {
+        decoded = decodeFileUriPath(ref);
+        if (!decoded) return {};
+        ref = *decoded;
+    }
+    const auto slash = ref.find_last_of("/\\");
+    return std::string(slash == std::string_view::npos ? ref : ref.substr(slash + 1));
+}
 
 ResourceResult decodeResourceBase64(std::string_view input) {
     std::vector<std::uint8_t> out;

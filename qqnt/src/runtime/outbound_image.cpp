@@ -1,15 +1,14 @@
 module deepsuki.qqnt.runtime.outbound_image;
 import std;
+import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.protocol.rich_media;
 
 namespace deepsuki::qqnt::runtime::detail {
 
 std::string fileNameOf(std::string_view ref) {
-    const auto slash = ref.find_last_of("/\\");
-    std::string name = slash == std::string_view::npos ? std::string(ref) : std::string(ref.substr(slash + 1));
-    const auto q = name.find('?');
-    if (q != std::string::npos) {
-        name.erase(q);
+    auto name = net::resourceBaseName(ref);
+    if (!ref.starts_with("file://")) {
+        if (const auto q = name.find('?'); q != std::string::npos) name.erase(q);
     }
     return name.empty() ? "file.bin" : name;
 }

@@ -51,11 +51,7 @@ void uploadFile(
                                       finish(errResp(10003, bytes.error()));
                                       return;
                                   }
-                                  std::string name = explicitName;
-                                  if (name.empty()) {
-                                      const auto slash = ref.find_last_of("/\\");
-                                      name = slash == std::string::npos ? ref : ref.substr(slash + 1);
-                                  }
+                                  const auto name = explicitName.empty() ? net::resourceBaseName(ref) : explicitName;
                                   runtime::uploadGroupFileBytes(
                                       session, groupId, folder, name, std::move(*bytes),
                                       [finish = std::move(finish)](auto id) {
