@@ -25,6 +25,10 @@ dialect_cxxflags = ["-march=x86-64"]
 [target.'cfg(linux)'.build]
 dialect_cxxflags = ["-pthread"]
 
+# Match libokrt's std module so musl exposes nanosleep to libc++ in dependencies too.
+[target.'cfg(openkal)'.build]
+dialect_cxxflags = ["-D_GNU_SOURCE"]
+
 [lib]
 path = "qqnt/src/qqnt.cppm"
 

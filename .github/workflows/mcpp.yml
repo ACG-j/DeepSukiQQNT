@@ -414,8 +414,9 @@ jobs:
         run: |
           okb=$(find dist/openkal -maxdepth 1 -name '*.okb' | head -n 1)
           test -n "$okb"
-          okrun=$(find target/x86_64-openkal -name okrun -type f | head -n 1)
-          test -n "$okrun"
+          # Use the host runner shipped in the verified mcpp bundle.
+          okrun="$RUNNER_TEMP/mcpp/libexec/okrun/linux-$(uname -m)/okrun"
+          test -x "$okrun"
           "$okrun" "$okb" --help
       - uses: actions/cache/save@v6
         if: success() && steps.mcpp-openkal-cache.outputs.cache-hit != 'true'
