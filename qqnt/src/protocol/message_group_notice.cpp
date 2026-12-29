@@ -30,6 +30,47 @@ std::expected<PushEvent, std::string> parse0x2DCNotice(
     std::uint32_t contentSubType,
     std::uint64_t selfUin,
     std::span<const std::uint8_t> msgContent) {
+    if (contentSubType == 12) {
+        // Verified against acidify GroupMute.kt (raw protobuf, no 7-byte header)
+        GroupMuteNotice mute;
+        std::span<const std::uint8_t> infoSpan;
+        visitFields(msgContent, [&](ProtoReader& r, std::uint32_t f, ProtoWireType wt) {
+            if (f == 1 && wt == Wire::Varint) {
+                (void)r.readU64(mute.groupUin);
+            } else if (f == 4 && wt == Wire::LengthDelimited) {
+                (void)r.readString(mute.operatorUid);
+            } else if (f == 5 && wt == Wire::LengthDelimited) {
+                (void)r.readBytes(infoSpan);
+            } else {
+                (void)r.skipField(wt);
+            }
+        });
+        if (infoSpan.empty()) {
+            return std::unexpected("0x2DC_12 GroupMute missing Info");
+        }
+        std::span<const std::uint8_t> stateSpan;
+        visitFields(infoSpan, [&](ProtoReader& ir, std::uint32_t inf, ProtoWireType iwt) {
+            if (inf == 3 && iwt == Wire::LengthDelimited) {
+                (void)ir.readBytes(stateSpan);
+            } else {
+                (void)ir.skipField(iwt);
+            }
+        });
+        if (stateSpan.empty()) {
+            return std::unexpected("0x2DC_12 GroupMute missing State");
+        }
+        visitFields(stateSpan, [&](ProtoReader& sr, std::uint32_t sf, ProtoWireType swt) {
+            if (sf == 1 && swt == Wire::LengthDelimited) {
+                (void)sr.readString(mute.targetUid);
+            } else if (sf == 2 && swt == Wire::Varint) {
+                (void)sr.readU32(mute.duration);
+            } else {
+                (void)sr.skipField(swt);
+            }
+        });
+        return mute;
+    }
+
     if (msgContent.size() < 7) {
         return std::unexpected("0x2DC MsgContent shorter than 7-byte header");
     }

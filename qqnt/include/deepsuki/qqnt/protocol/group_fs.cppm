@@ -105,6 +105,18 @@ struct PrivateFileDownloadInfo {
     std::string_view destFolderId,
     std::uint32_t busId = 102);
 
+[[nodiscard]] std::vector<std::uint8_t> buildGroupFileRenameOidb(
+    std::uint64_t groupUin,
+    std::string_view fileId,
+    std::string_view parentFolderId,
+    std::string_view newFileName,
+    std::uint32_t busId = 102);
+
+[[nodiscard]] std::vector<std::uint8_t> buildGroupFilePersistOidb(
+    std::uint64_t groupUin,
+    std::string_view fileId,
+    std::uint32_t busId = 102);
+
 [[nodiscard]] std::vector<std::uint8_t> buildGroupFolderCreateOidb(
     std::uint64_t groupUin,
     std::string_view parentFolderId,

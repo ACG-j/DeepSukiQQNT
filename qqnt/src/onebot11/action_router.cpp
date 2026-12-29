@@ -273,7 +273,8 @@ void ActionRouter::invokeAction(
     }
     if (action == "delete_group_file" || action == "create_group_file_folder" ||
         action == "delete_group_folder" || action == "move_group_file" ||
-        action == "rename_group_file_folder") {
+        action == "rename_group_file" || action == "rename_group_file_folder" ||
+        action == "trans_group_file" || action == "persist_group_file") {
         return mutateGroupFiles(*impl_->client, action, params, std::move(finish));
     }
     if (action == "set_input_status") {

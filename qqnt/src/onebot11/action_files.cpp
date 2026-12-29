@@ -525,6 +525,27 @@ void mutateGroupFiles(
         opts.command = "OidbSvcTrpcTcp.0x6d6_5";
         opts.payload = protocol::buildGroupFileMoveOidb(groupId, fileId, parentFolder, destFolder, busId);
         responseField = 6;
+    } else if (action == "rename_group_file") {
+        const std::string fileId = getJsonString(params, "file_id");
+        std::string parentFolder = getJsonString(params, "parent_directory");
+        if (parentFolder.empty()) parentFolder = getJsonString(params, "folder_id");
+        std::string newName = getJsonString(params, "new_file_name");
+        if (newName.empty()) newName = getJsonString(params, "name");
+        if (fileId.empty() || newName.empty()) {
+            finish(errResp(10002, "Missing 'file_id' or 'new_file_name'"));
+            return;
+        }
+        const uint32_t busId = static_cast<uint32_t>(getJsonU64(params, "busid"));
+        opts.command = "OidbSvcTrpcTcp.0x6d6_4";
+        opts.payload = protocol::buildGroupFileRenameOidb(groupId, fileId, parentFolder, newName, busId);
+        responseField = 5;
+    } else if (action == "trans_group_file" || action == "persist_group_file") {
+        const std::string fileId = getJsonString(params, "file_id");
+        if (fileId.empty()) { finish(errResp(10002, "Missing 'file_id'")); return; }
+        const uint32_t busId = static_cast<uint32_t>(getJsonU64(params, "busid"));
+        opts.command = "OidbSvcTrpcTcp.0x6d9_0";
+        opts.payload = protocol::buildGroupFilePersistOidb(groupId, fileId, busId);
+        responseField = 1;
     } else if (action == "delete_group_folder") {
         const std::string folderId = getJsonString(params, "folder_id");
         if (folderId.empty()) { finish(errResp(10002, "Missing 'folder_id'")); return; }

@@ -55,6 +55,47 @@ std::vector<std::uint8_t> buildGroupFileMoveOidb(
     return encodeOidb(0x6d6, 5, body.data());
 }
 
+std::vector<std::uint8_t> buildGroupFileRenameOidb(
+    std::uint64_t groupUin,
+    std::string_view fileId,
+    std::string_view parentFolderId,
+    std::string_view newFileName,
+    std::uint32_t busId) {
+    // Verified against Lagrange.Core Oidb_0x6D6.cs RenameFileReqBody (field 5)
+    const std::uint32_t effectiveBusId = busId == 0 ? kFileBusId : busId;
+    ProtoWriter body;
+    body.nestedField(
+        5,
+        [&](ProtoWriter& req) {
+            req.varintField(1, groupUin);
+            req.varintField(2, kApplicationId);
+            req.varintField(3, effectiveBusId);
+            req.stringField(4, fileId);
+            req.stringField(5, parentFolderId.empty() ? "/" : parentFolderId);
+            req.stringField(6, newFileName);
+        },
+        true);
+    return encodeOidb(0x6d6, 4, body.data());
+}
+
+std::vector<std::uint8_t> buildGroupFilePersistOidb(
+    std::uint64_t groupUin,
+    std::string_view fileId,
+    std::uint32_t busId) {
+    // Verified against acidify commit e3c80baeacb403d7c16506c43fabdb477c182596 (0x6d9_0)
+    const std::uint32_t effectiveBusId = busId == 0 ? kFileBusId : busId;
+    ProtoWriter body;
+    body.nestedField(
+        1,
+        [&](ProtoWriter& req) {
+            req.varintField(1, groupUin);
+            req.varintField(3, effectiveBusId);
+            req.stringField(4, fileId);
+        },
+        true);
+    return encodeOidb(0x6d9, 0, body.data());
+}
+
 std::vector<std::uint8_t> buildGroupFolderCreateOidb(
     std::uint64_t groupUin,
     std::string_view parentFolderId,

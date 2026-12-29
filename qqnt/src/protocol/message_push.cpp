@@ -133,6 +133,53 @@ ParsedMsgPushPacket parseMsgPushPacket(
             return parse0x2DCNotice(contentSubType, selfUin, msgContent);
         }
 
+        if (contentType == 44) {
+            // Verified against acidify GroupAdminChange.kt (tencent.im.troop.bin_0x2c$Body)
+            std::uint64_t groupUin = 0;
+            std::span<const std::uint8_t> bodySpan;
+            visitFields(msgContent, [&](ProtoReader& r, std::uint32_t f, ProtoWireType wt) {
+                if (f == 1 && wt == Wire::Varint) {
+                    (void)r.readU64(groupUin);
+                } else if (f == 4 && wt == Wire::LengthDelimited) {
+                    (void)r.readBytes(bodySpan);
+                } else {
+                    (void)r.skipField(wt);
+                }
+            });
+            if (bodySpan.empty()) {
+                return std::unexpected("GroupAdminChange missing MsgBody");
+            }
+            std::string unsetUid;
+            std::string setUid;
+            visitFields(bodySpan, [&](ProtoReader& br, std::uint32_t bf, ProtoWireType bwt) {
+                if ((bf == 1 || bf == 2) && bwt == Wire::LengthDelimited) {
+                    std::span<const std::uint8_t> resetSpan;
+                    if (br.readBytes(resetSpan)) {
+                        std::string uid;
+                        visitFields(resetSpan, [&](ProtoReader& rr, std::uint32_t rf, ProtoWireType rwt) {
+                            if (rf == 1 && rwt == Wire::LengthDelimited) {
+                                (void)rr.readString(uid);
+                            } else {
+                                (void)rr.skipField(rwt);
+                            }
+                        });
+                        if (bf == 2 && !uid.empty()) setUid = std::move(uid);
+                        else if (bf == 1 && !uid.empty()) unsetUid = std::move(uid);
+                    }
+                } else {
+                    (void)br.skipField(bwt);
+                }
+            });
+            if (setUid.empty() && unsetUid.empty()) {
+                return std::unexpected("GroupAdminChange missing target uid");
+            }
+            GroupAdminNotice notice;
+            notice.groupUin = groupUin;
+            notice.isSet = !setUid.empty();
+            notice.targetUid = notice.isSet ? std::move(setUid) : std::move(unsetUid);
+            return notice;
+        }
+
         if (contentType == 33 || contentType == 34) {
             GroupMemberChangeNotice notice;
             notice.isIncrease = (contentType == 33);
@@ -295,6 +342,54 @@ ParsedMsgPushPacket parseMsgPushPacket(
             if (contentSubType == 61) {
                 const auto ptt = parsePttTransPush(msgContent);
                 return PttTransNotice{.msgId = ptt.msgId, .text = ptt.text};
+            }
+            if (contentSubType == 290) {
+                // Verified against acidify GeneralGrayTip.kt (bizType == 12)
+                std::uint64_t bizType = 0;
+                std::unordered_map<std::string, std::string> params;
+                visitFields(msgContent, [&](ProtoReader& gr, std::uint32_t gf, ProtoWireType gwt) {
+                    if (gf == 1 && gwt == Wire::Varint) {
+                        (void)gr.readU64(bizType);
+                    } else if (gf == 7 && gwt == Wire::LengthDelimited) {
+                        std::span<const std::uint8_t> entry;
+                        if (gr.readBytes(entry)) {
+                            std::string k;
+                            std::string v;
+                            visitFields(entry, [&](ProtoReader& er, std::uint32_t ef, ProtoWireType ewt) {
+                                if (ef == 1 && ewt == Wire::LengthDelimited) {
+                                    (void)er.readString(k);
+                                } else if (ef == 2 && ewt == Wire::LengthDelimited) {
+                                    (void)er.readString(v);
+                                } else {
+                                    (void)er.skipField(ewt);
+                                }
+                            });
+                            if (!k.empty()) params[std::move(k)] = std::move(v);
+                        }
+                    } else {
+                        (void)gr.skipField(gwt);
+                    }
+                });
+                if (bizType != 12) {
+                    return std::unexpected("Unsupported 0x210 subtype 290 bizType " + std::to_string(bizType));
+                }
+                FriendNudgeNotice nudge;
+                if (auto it = params.find("uin_str1"); it != params.end()) {
+                    nudge.operatorUin = std::strtoull(it->second.c_str(), nullptr, 10);
+                }
+                if (nudge.operatorUin == 0) nudge.operatorUin = fromUin;
+                if (auto it = params.find("uin_str2"); it != params.end()) {
+                    nudge.targetUin = std::strtoull(it->second.c_str(), nullptr, 10);
+                }
+                if (auto it = params.find("action_str"); it != params.end()) {
+                    nudge.action = it->second;
+                } else if (auto alt = params.find("alt_str1"); alt != params.end()) {
+                    nudge.action = alt->second;
+                }
+                if (auto it = params.find("suffix_str"); it != params.end()) {
+                    nudge.suffix = it->second;
+                }
+                return nudge;
             }
             return std::unexpected("Unsupported 0x210 subtype " + std::to_string(contentSubType));
         }

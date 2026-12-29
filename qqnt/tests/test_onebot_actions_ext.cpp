@@ -335,4 +335,17 @@ TEST_CASE("Phase 3 wired group file, set_group_owner, and extended set_online_st
         {"custom_wording", "coding"},
         {"custom_face_type", 1},
     }).at("retcode") == 10003);
+
+    // Phase 4 group file rename (0x6d6_4) and persist/trans (0x6d9_0)
+    CHECK(invoke(loop, server, "rename_group_file", {{"group_id", 666001}}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "rename_group_file", {
+        {"group_id", 666001},
+        {"file_id", "/a.txt"},
+        {"parent_directory", "/"},
+        {"new_file_name", "b.txt"},
+    }).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "trans_group_file", {{"group_id", 666001}}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "trans_group_file", {{"group_id", 666001}, {"file_id", "/a.txt"}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "persist_group_file", {{"group_id", 666001}}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "persist_group_file", {{"group_id", 666001}, {"file_id", "/a.txt"}}).at("retcode") == 10003);
 }

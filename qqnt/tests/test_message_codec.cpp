@@ -479,3 +479,87 @@ TEST_CASE("parseMsgPush decodes CommonElem 48 video and record business types", 
         CHECK(msg.segments[0].summary == "[语音]");
     }
 }
+
+TEST_CASE("parseMsgPush decodes GroupMute 0x2dc_12, GroupAdmin 44, and FriendNudge 0x210_290", "[message_codec]") {
+    auto wrapNotice = [](std::uint32_t contentType, std::uint32_t subType, std::span<const std::uint8_t> bodyBytes) {
+        ProtoWriter push;
+        push.nestedField(1, [&](ProtoWriter& cm) {
+            cm.nestedField(2, [&](ProtoWriter& ch) {
+                ch.varintField(1, contentType);
+                ch.varintField(2, subType);
+            });
+            cm.nestedField(3, [&](ProtoWriter& b) {
+                b.bytesField(2, bodyBytes);
+            });
+        });
+        return push;
+    };
+
+    // GroupMute (0x2DC / subType 12, raw protobuf without 7-byte header)
+    ProtoWriter muteBody;
+    muteBody.varintField(1, 555001);
+    muteBody.stringField(4, "u_op");
+    muteBody.nestedField(5, [&](ProtoWriter& info) {
+        info.varintField(1, 1700000100);
+        info.nestedField(3, [&](ProtoWriter& st) {
+            st.stringField(1, "u_target");
+            st.varintField(2, 600);
+        });
+    });
+    const auto muteEv = protocol::parseMsgPush(wrapNotice(0x2DC, 12, muteBody.data()).data(), 10001);
+    REQUIRE(muteEv.has_value());
+    REQUIRE(std::holds_alternative<protocol::GroupMuteNotice>(*muteEv));
+    const auto& mute = std::get<protocol::GroupMuteNotice>(*muteEv);
+    CHECK(mute.groupUin == 555001);
+    CHECK(mute.operatorUid == "u_op");
+    CHECK(mute.targetUid == "u_target");
+    CHECK(mute.duration == 600);
+
+    // GroupAdminChange (contentType 44)
+    ProtoWriter adminSetBody;
+    adminSetBody.varintField(1, 555002);
+    adminSetBody.nestedField(4, [&](ProtoWriter& mb) {
+        mb.nestedField(2, [](ProtoWriter& s) { s.stringField(1, "u_new_admin"); });
+    });
+    const auto adminSetEv = protocol::parseMsgPush(wrapNotice(44, 0, adminSetBody.data()).data(), 10001);
+    REQUIRE(adminSetEv.has_value());
+    REQUIRE(std::holds_alternative<protocol::GroupAdminNotice>(*adminSetEv));
+    const auto& adminSet = std::get<protocol::GroupAdminNotice>(*adminSetEv);
+    CHECK(adminSet.groupUin == 555002);
+    CHECK(adminSet.targetUid == "u_new_admin");
+    CHECK(adminSet.isSet);
+
+    ProtoWriter adminUnsetBody;
+    adminUnsetBody.varintField(1, 555002);
+    adminUnsetBody.nestedField(4, [&](ProtoWriter& mb) {
+        mb.nestedField(1, [](ProtoWriter& u) { u.stringField(1, "u_old_admin"); });
+    });
+    const auto adminUnsetEv = protocol::parseMsgPush(wrapNotice(44, 0, adminUnsetBody.data()).data(), 10001);
+    REQUIRE(adminUnsetEv.has_value());
+    REQUIRE(std::holds_alternative<protocol::GroupAdminNotice>(*adminUnsetEv));
+    const auto& adminUnset = std::get<protocol::GroupAdminNotice>(*adminUnsetEv);
+    CHECK(adminUnset.targetUid == "u_old_admin");
+    CHECK_FALSE(adminUnset.isSet);
+
+    // FriendNudge (0x210 / subType 290, bizType == 12)
+    auto addItem = [](ProtoWriter& w, std::string_view k, std::string_view v) {
+        w.nestedField(7, [&](ProtoWriter& item) {
+            item.stringField(1, k);
+            item.stringField(2, v);
+        });
+    };
+    ProtoWriter nudgeBody;
+    nudgeBody.varintField(1, 12);
+    addItem(nudgeBody, "uin_str1", "111111");
+    addItem(nudgeBody, "uin_str2", "222222");
+    addItem(nudgeBody, "action_str", "戳了戳");
+    addItem(nudgeBody, "suffix_str", "的脸");
+    const auto nudgeEv = protocol::parseMsgPush(wrapNotice(0x210, 290, nudgeBody.data()).data(), 10001);
+    REQUIRE(nudgeEv.has_value());
+    REQUIRE(std::holds_alternative<protocol::FriendNudgeNotice>(*nudgeEv));
+    const auto& nudge = std::get<protocol::FriendNudgeNotice>(*nudgeEv);
+    CHECK(nudge.operatorUin == 111111);
+    CHECK(nudge.targetUin == 222222);
+    CHECK(nudge.action == "戳了戳");
+    CHECK(nudge.suffix == "的脸");
+}

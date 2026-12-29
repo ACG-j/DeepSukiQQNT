@@ -296,6 +296,12 @@ void EventSubscription::onNotice(const protocol::PushEvent& notice) {
             {"suffix", fnudge->suffix},
         });
     } else if (const auto* mute = std::get_if<protocol::GroupMuteNotice>(&notice)) {
+        const uint64_t operatorUin = mute->operatorUin != 0
+            ? mute->operatorUin
+            : (mute->operatorUid.empty() ? 0 : client->contacts().resolveUin(mute->operatorUid));
+        const uint64_t targetUin = mute->targetUin != 0
+            ? mute->targetUin
+            : (mute->targetUid.empty() ? 0 : client->contacts().resolveUin(mute->targetUid));
         broadcastEvent({
             {"time", now},
             {"self_id", meta.selfId()},
@@ -303,11 +309,14 @@ void EventSubscription::onNotice(const protocol::PushEvent& notice) {
             {"notice_type", "group_ban"},
             {"sub_type", mute->duration == 0 ? "lift_ban" : "ban"},
             {"group_id", mute->groupUin},
-            {"operator_id", mute->operatorUin},
-            {"user_id", mute->targetUin},
+            {"operator_id", operatorUin},
+            {"user_id", targetUin},
             {"duration", mute->duration},
         });
     } else if (const auto* admin = std::get_if<protocol::GroupAdminNotice>(&notice)) {
+        const uint64_t targetUin = admin->targetUin != 0
+            ? admin->targetUin
+            : (admin->targetUid.empty() ? 0 : client->contacts().resolveUin(admin->targetUid));
         broadcastEvent({
             {"time", now},
             {"self_id", meta.selfId()},
@@ -315,7 +324,7 @@ void EventSubscription::onNotice(const protocol::PushEvent& notice) {
             {"notice_type", "group_admin"},
             {"sub_type", admin->isSet ? "set" : "unset"},
             {"group_id", admin->groupUin},
-            {"user_id", admin->targetUin},
+            {"user_id", targetUin},
         });
     } else if (const auto* react = std::get_if<protocol::GroupReactionNotice>(&notice)) {
         const auto msgId = client->messageStore().findIdBySeq(
