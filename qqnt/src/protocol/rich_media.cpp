@@ -255,11 +255,83 @@ std::expected<RichMediaFile, std::string> describeRecord(std::vector<std::uint8_
     return file;
 }
 
+std::uint64_t be64(std::span<const std::uint8_t> b, std::size_t off) {
+    return (static_cast<std::uint64_t>(be32(b, off)) << 32) | be32(b, off + 4);
+}
+
+struct Mp4Probe {
+    std::uint32_t width{0};
+    std::uint32_t height{0};
+    std::uint32_t durationSeconds{0};
+};
+
+// Bounds-checked ISO BMFF / MP4 box walker: reads moov -> mvhd (duration) and
+// moov -> trak -> tkhd (width/height). Safely ignores truncated/corrupt boxes.
+Mp4Probe probeMp4(std::span<const std::uint8_t> data) {
+    Mp4Probe out;
+    auto walk = [&](auto&& self, std::span<const std::uint8_t> container, bool inMoov, bool inTrak, int depth) -> void {
+        if (depth > 8) return;
+        std::size_t off = 0;
+        while (off + 8 <= container.size()) {
+            const std::uint32_t rawSize = be32(container, off);
+            const std::string_view type(reinterpret_cast<const char*>(container.data() + off + 4), 4);
+            std::size_t headerSize = 8;
+            std::uint64_t boxSize = rawSize;
+            if (rawSize == 0) {
+                boxSize = container.size() - off;
+            } else if (rawSize == 1) {
+                if (off + 16 > container.size()) break;
+                headerSize = 16;
+                boxSize = be64(container, off + 8);
+            }
+            if (boxSize < headerSize || boxSize > container.size() - off) break;
+            const auto payload = container.subspan(off + headerSize, static_cast<std::size_t>(boxSize - headerSize));
+            if (type == "moov") {
+                self(self, payload, true, false, depth + 1);
+            } else if (inMoov && type == "trak") {
+                self(self, payload, true, true, depth + 1);
+            } else if (inMoov && type == "mvhd" && out.durationSeconds == 0 && payload.size() >= 20) {
+                const std::uint8_t version = payload[0];
+                std::uint64_t timescale = 0;
+                std::uint64_t duration = 0;
+                if (version == 0 && payload.size() >= 20) {
+                    timescale = be32(payload, 12);
+                    duration = be32(payload, 16);
+                } else if (version == 1 && payload.size() >= 28) {
+                    timescale = be32(payload, 20);
+                    duration = be64(payload, 24);
+                }
+                if (timescale > 0 && duration > 0) {
+                    out.durationSeconds = static_cast<std::uint32_t>((duration + timescale / 2) / timescale);
+                    if (out.durationSeconds == 0) out.durationSeconds = 1;
+                }
+            } else if (inTrak && type == "tkhd" && payload.size() >= 84) {
+                const std::uint8_t version = payload[0];
+                const std::size_t wOff = version == 1 ? 88 : 76;
+                if (payload.size() >= wOff + 8) {
+                    const std::uint32_t w = be32(payload, wOff) >> 16;
+                    const std::uint32_t h = be32(payload, wOff + 4) >> 16;
+                    if (w > 0 && h > 0 && (out.width == 0 || static_cast<std::uint64_t>(w) * h > static_cast<std::uint64_t>(out.width) * out.height)) {
+                        out.width = w;
+                        out.height = h;
+                    }
+                }
+            }
+            off += static_cast<std::size_t>(boxSize);
+        }
+    };
+    walk(walk, data, false, false, 0);
+    return out;
+}
+
 RichMediaFile describeVideo(std::vector<std::uint8_t> bytes, std::string fileName, std::uint32_t durationSeconds) {
     RichMediaFile file;
+    const Mp4Probe probed = probeMp4(bytes);
     file.bytes = std::move(bytes);
     file.typeCode = 2;
-    file.durationSeconds = durationSeconds;
+    file.width = probed.width;
+    file.height = probed.height;
+    file.durationSeconds = durationSeconds != 0 ? durationSeconds : probed.durationSeconds;
     file.fileName = fileName.empty() ? "video.mp4" : std::move(fileName);
     fillHashes(file);
     return file;

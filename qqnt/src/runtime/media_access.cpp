@@ -137,6 +137,15 @@ void MediaAccess::resolveRecordDownloadUrl(
                         std::move(segment), std::move(callback));
 }
 
+void MediaAccess::resolveVideoDownloadUrl(
+    bool isGroup,
+    std::uint64_t peerUin,
+    protocol::MessageSegment segment,
+    std::function<void(std::string url)> callback) {
+    resolveRichDownload(session, protocol::RichMediaKind::Video, "video", isGroup, peerUin,
+                        std::move(segment), std::move(callback));
+}
+
 void MediaAccess::resolveFileDownloadUrl(
     std::string fileId,
     std::string fileHash,

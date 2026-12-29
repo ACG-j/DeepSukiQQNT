@@ -39,6 +39,11 @@ public:
         std::uint64_t peerUin,
         protocol::MessageSegment segment,
         std::function<void(std::string url)> callback);
+    void resolveVideoDownloadUrl(
+        bool isGroup,
+        std::uint64_t peerUin,
+        protocol::MessageSegment segment,
+        std::function<void(std::string url)> callback);
     void resolveFileDownloadUrl(
         std::string fileId,
         std::string fileHash,

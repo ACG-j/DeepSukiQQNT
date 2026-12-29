@@ -3,9 +3,12 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
+import deepsuki.qqnt.crypto.hash;
 import deepsuki.qqnt.protocol.rich_media;
 
 namespace {
@@ -282,4 +285,110 @@ TEST_CASE("probeImage recognizes WebP VP8X, VP8, and VP8L containers", "[rich_sp
     CHECK(pL->extension == "webp");
     CHECK(pL->width == 16);
     CHECK(pL->height == 8);
+}
+
+TEST_CASE("describeVideo parses MP4 moov/mvhd/tkhd metadata and survives corrupt input", "[rich_split]") {
+    auto pushBe32 = [](Bytes& out, std::uint32_t v) {
+        out.push_back(static_cast<std::uint8_t>((v >> 24) & 0xffU));
+        out.push_back(static_cast<std::uint8_t>((v >> 16) & 0xffU));
+        out.push_back(static_cast<std::uint8_t>((v >> 8) & 0xffU));
+        out.push_back(static_cast<std::uint8_t>(v & 0xffU));
+    };
+    auto makeBox = [&](const char type[4], const Bytes& payload) {
+        Bytes box;
+        pushBe32(box, static_cast<std::uint32_t>(8 + payload.size()));
+        box.insert(box.end(), type, type + 4);
+        box.insert(box.end(), payload.begin(), payload.end());
+        return box;
+    };
+
+    // mvhd v0: timescale=1000, duration=12345 -> 12s
+    Bytes mvhd(20, 0);
+    mvhd[12] = 0x00; mvhd[13] = 0x00; mvhd[14] = 0x03; mvhd[15] = 0xe8;
+    mvhd[16] = 0x00; mvhd[17] = 0x00; mvhd[18] = 0x30; mvhd[19] = 0x39;
+
+    // tkhd v0: width=1280 (16.16) at offset 76, height=720 (16.16) at offset 80
+    Bytes tkhd(84, 0);
+    tkhd[76] = 0x05; tkhd[77] = 0x00; // 1280
+    tkhd[80] = 0x02; tkhd[81] = 0xd0; // 720
+
+    Bytes trakPayload = makeBox("tkhd", tkhd);
+    Bytes moovPayload = makeBox("mvhd", mvhd);
+    auto trakBox = makeBox("trak", trakPayload);
+    moovPayload.insert(moovPayload.end(), trakBox.begin(), trakBox.end());
+
+    Bytes mp4 = makeBox("ftyp", Bytes{'i', 's', 'o', 'm'});
+    auto moovBox = makeBox("moov", moovPayload);
+    mp4.insert(mp4.end(), moovBox.begin(), moovBox.end());
+
+    const auto parsed = protocol::describeVideo(mp4, "clip.mp4", 0);
+    CHECK(parsed.width == 1280);
+    CHECK(parsed.height == 720);
+    CHECK(parsed.durationSeconds == 12);
+
+    // Caller-supplied duration takes precedence
+    const auto overrideDur = protocol::describeVideo(mp4, "clip.mp4", 99);
+    CHECK(overrideDur.width == 1280);
+    CHECK(overrideDur.height == 720);
+    CHECK(overrideDur.durationSeconds == 99);
+
+    // Empty, non-MP4, and truncated boxes never crash
+    const auto empty = protocol::describeVideo({}, "empty.mp4", 0);
+    CHECK(empty.width == 0);
+    CHECK(empty.height == 0);
+    CHECK(empty.durationSeconds == 0);
+
+    Bytes truncated{0x00, 0x00, 0x01, 0x00, 'm', 'o', 'o', 'v', 0x00, 0x00};
+    const auto bad = protocol::describeVideo(truncated, "bad.mp4", 0);
+    CHECK(bad.width == 0);
+    CHECK(bad.height == 0);
+
+    // Verify cover Highway command IDs
+    CHECK(protocol::richHighwayCommandId(RichMediaKind::Video, false, true) == 1002U);
+    CHECK(protocol::richHighwayCommandId(RichMediaKind::Video, true, true) == 1006U);
+}
+
+TEST_CASE("crypto::hashFile matches in-memory hashes for small and >0x98A000 files", "[rich_split]") {
+    namespace crypto = deepsuki::qqnt::crypto;
+    const auto dir = std::filesystem::temp_directory_path() / "deepsuki_hash_test";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+
+    // Small file
+    const auto smallPath = dir / "small.bin";
+    Bytes small(12345);
+    for (std::size_t i = 0; i < small.size(); ++i) small[i] = static_cast<std::uint8_t>((i * 31U) & 0xffU);
+    {
+        std::ofstream out(smallPath, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(small.data()), static_cast<std::streamsize>(small.size()));
+    }
+    const auto smallHash = crypto::hashFile(smallPath);
+    REQUIRE(smallHash.has_value());
+    CHECK(smallHash->size == small.size());
+    CHECK(smallHash->md5 == crypto::md5(small));
+    CHECK(smallHash->sha1 == crypto::sha1(small));
+    CHECK(smallHash->md5First10m == crypto::md5(small));
+    CHECK(smallHash->triSha1 == crypto::triSha1(small));
+
+    // >0x98A000 file (10,002,432 + 4096 bytes)
+    constexpr std::size_t kMd5First10m = 0x98A000U;
+    const auto bigPath = dir / "big.bin";
+    Bytes big(kMd5First10m + 4096U, 0x5AU);
+    big[0] = 0x11U;
+    big[kMd5First10m] = 0x22U;
+    big.back() = 0x33U;
+    {
+        std::ofstream out(bigPath, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(big.data()), static_cast<std::streamsize>(big.size()));
+    }
+    const auto bigHash = crypto::hashFile(bigPath);
+    REQUIRE(bigHash.has_value());
+    CHECK(bigHash->size == big.size());
+    CHECK(bigHash->md5 == crypto::md5(big));
+    CHECK(bigHash->sha1 == crypto::sha1(big));
+    CHECK(bigHash->md5First10m == crypto::md5(std::span<const std::uint8_t>(big.data(), kMd5First10m)));
+    CHECK(bigHash->md5First10m != bigHash->md5);
+    CHECK(bigHash->triSha1 == crypto::triSha1(big));
+
+    std::filesystem::remove_all(dir, ec);
 }
