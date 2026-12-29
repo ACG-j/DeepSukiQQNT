@@ -72,13 +72,16 @@ struct GroupMemberChangeNotice {
 struct GroupMuteNotice {
     std::uint64_t groupUin{0};
     std::uint64_t operatorUin{0};
+    std::string operatorUid;
     std::uint64_t targetUin{0};
+    std::string targetUid;
     std::uint32_t duration{0};
 };
 
 struct GroupAdminNotice {
     std::uint64_t groupUin{0};
     std::uint64_t targetUin{0};
+    std::string targetUid;
     bool isSet{true};
 };
 

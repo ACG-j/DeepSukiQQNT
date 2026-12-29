@@ -291,3 +291,71 @@ TEST_CASE("Offline FS upload prefers media platform key/hosts and builds finaliz
         300, "u_r", "x", "uuid-mp", "crc-mp", fromHex("22"), 128, 7, 9, 300);
     CHECK(msgWithFin.size() > msgWithoutFin.size());
 }
+
+TEST_CASE("Group FS builds 0x6d6_4 rename and 0x6d9_0 persist OIDB requests", "[fs_split]") {
+    const auto renameReq = buildGroupFileRenameOidb(888001, "/file-id-1", "/folder-a", "renamed.pdf", 102);
+    const auto renameOidb = decodeOidb(renameReq);
+    REQUIRE(renameOidb.has_value());
+    CHECK(renameOidb->command == 0x6d6);
+    CHECK(renameOidb->service == 4);
+    {
+        deepsuki::qqnt::codec::ProtoReader outer(renameOidb->body);
+        std::uint32_t field = 0, wt = 0;
+        std::span<const std::uint8_t> innerBytes;
+        while (outer.nextField(field, wt)) {
+            if (field == 5 && wt == 2) REQUIRE(outer.readBytes(innerBytes));
+            else REQUIRE(outer.skipField(wt));
+        }
+        REQUIRE_FALSE(outer.failed());
+        REQUIRE_FALSE(innerBytes.empty());
+        std::uint64_t groupUin = 0, appId = 0, busId = 0;
+        std::string fileId, parentFolder, newName;
+        deepsuki::qqnt::codec::ProtoReader inner(innerBytes);
+        while (inner.nextField(field, wt)) {
+            if (field == 1) REQUIRE(inner.readU64(groupUin));
+            else if (field == 2) REQUIRE(inner.readU64(appId));
+            else if (field == 3) REQUIRE(inner.readU64(busId));
+            else if (field == 4) REQUIRE(inner.readString(fileId));
+            else if (field == 5) REQUIRE(inner.readString(parentFolder));
+            else if (field == 6) REQUIRE(inner.readString(newName));
+            else REQUIRE(inner.skipField(wt));
+        }
+        REQUIRE_FALSE(inner.failed());
+        CHECK(groupUin == 888001);
+        CHECK(appId == 7);
+        CHECK(busId == 102);
+        CHECK(fileId == "/file-id-1");
+        CHECK(parentFolder == "/folder-a");
+        CHECK(newName == "renamed.pdf");
+    }
+
+    const auto persistReq = buildGroupFilePersistOidb(888002, "/temp-file-2", 102);
+    const auto persistOidb = decodeOidb(persistReq);
+    REQUIRE(persistOidb.has_value());
+    CHECK(persistOidb->command == 0x6d9);
+    CHECK(persistOidb->service == 0);
+    {
+        deepsuki::qqnt::codec::ProtoReader outer(persistOidb->body);
+        std::uint32_t field = 0, wt = 0;
+        std::span<const std::uint8_t> innerBytes;
+        while (outer.nextField(field, wt)) {
+            if (field == 1 && wt == 2) REQUIRE(outer.readBytes(innerBytes));
+            else REQUIRE(outer.skipField(wt));
+        }
+        REQUIRE_FALSE(outer.failed());
+        REQUIRE_FALSE(innerBytes.empty());
+        std::uint64_t groupUin = 0, busId = 0;
+        std::string fileId;
+        deepsuki::qqnt::codec::ProtoReader inner(innerBytes);
+        while (inner.nextField(field, wt)) {
+            if (field == 1) REQUIRE(inner.readU64(groupUin));
+            else if (field == 3) REQUIRE(inner.readU64(busId));
+            else if (field == 4) REQUIRE(inner.readString(fileId));
+            else REQUIRE(inner.skipField(wt));
+        }
+        REQUIRE_FALSE(inner.failed());
+        CHECK(groupUin == 888002);
+        CHECK(busId == 102);
+        CHECK(fileId == "/temp-file-2");
+    }
+}
