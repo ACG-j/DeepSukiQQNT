@@ -277,6 +277,11 @@ public:
         std::uint64_t peerUin,
         protocol::MessageSegment segment,
         std::function<void(std::string url)> callback);
+    void resolveFileDownloadUrl(
+        std::string fileId,
+        std::string fileHash,
+        std::string fileName,
+        std::function<void(std::string url)> callback);
     void downloadMediaUrl(
         std::string url,
         std::function<void(std::expected<std::vector<std::uint8_t>, std::string>)> callback);

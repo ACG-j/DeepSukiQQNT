@@ -14,6 +14,8 @@ export namespace deepsuki::qqnt::net {
 
 using ResourceResult = std::expected<std::vector<std::uint8_t>, std::string>;
 
+[[nodiscard]] std::size_t maxResourceBytes();
+[[nodiscard]] bool isLocalResourcePathAllowed(std::string_view path);
 [[nodiscard]] ResourceResult decodeResourceBase64(std::string_view input);
 // Decode file URIs before taking the last path component. Other references stay literal.
 [[nodiscard]] std::string resourceBaseName(std::string_view ref);

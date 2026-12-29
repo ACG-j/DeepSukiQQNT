@@ -123,3 +123,14 @@ TEST_CASE("outbound preparation releases callback state after completion and fai
         CHECK(weak.expired());
     }
 }
+
+TEST_CASE("local resource path guard blocks sensitive runtime files") {
+    CHECK_FALSE(net::isLocalResourcePathAllowed("/tmp/keystore.json"));
+    CHECK_FALSE(net::isLocalResourcePathAllowed("/tmp/app/.env"));
+    CHECK_FALSE(net::isLocalResourcePathAllowed("/tmp/app/.env.stack"));
+    CHECK_FALSE(net::isLocalResourcePathAllowed("/tmp/app/admin_password"));
+    CHECK_FALSE(net::isLocalResourcePathAllowed("/tmp/app/device.json"));
+    CHECK_FALSE(net::isLocalResourcePathAllowed("/tmp/data/config.json"));
+    CHECK(net::isLocalResourcePathAllowed("/tmp/photos/cat.png"));
+    CHECK(net::maxResourceBytes() == 100U * 1024U * 1024U);
+}

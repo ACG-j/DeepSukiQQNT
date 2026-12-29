@@ -5,6 +5,7 @@ import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.protocol.account_ext;
+import deepsuki.qqnt.protocol.group_fs;
 import deepsuki.qqnt.protocol.highway_session;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.rich_media;
@@ -134,6 +135,41 @@ void MediaAccess::resolveRecordDownloadUrl(
     std::function<void(std::string url)> callback) {
     resolveRichDownload(session, protocol::RichMediaKind::Record, "record", isGroup, peerUin,
                         std::move(segment), std::move(callback));
+}
+
+void MediaAccess::resolveFileDownloadUrl(
+    std::string fileId,
+    std::string fileHash,
+    std::string fileName,
+    std::function<void(std::string url)> callback) {
+    if (!callback) return;
+    if (fileId.empty() || !session || !session->isOnline()) {
+        callback({});
+        return;
+    }
+    const std::string selfUid = session->uid();
+    if (selfUid.empty()) {
+        logging::console().warn("file", "download url failed: self uid is empty");
+        callback({});
+        return;
+    }
+    auto payload = protocol::buildOfflineFileDownloadOidb(selfUid, fileId, fileHash);
+    dispatchTypedSso(
+        session,
+        "OidbSvcTrpcTcp.0xe37_1200",
+        std::move(payload),
+        [name = std::move(fileName)](std::span<const std::uint8_t> data) {
+            return protocol::parseOfflineFileDownloadOidb(data, name);
+        },
+        [callback = std::move(callback)](
+            std::expected<protocol::PrivateFileDownloadInfo, std::string> res) mutable {
+            if (!res.has_value()) {
+                logging::console().warn("file", "download url failed: " + res.error());
+                callback({});
+                return;
+            }
+            callback(std::move(res->url));
+        });
 }
 
 void MediaAccess::downloadMediaUrl(

@@ -89,22 +89,27 @@ void SessionRequests::uploadHighway(HighwayUploadRequest request,
         state.store().credentials().a2().begin(),
         state.store().credentials().a2().end());
     const auto appId = static_cast<std::uint32_t>(config.transport.profile.appId);
-    auto frames = highway::buildUploadFrames(
+    auto stream = std::make_shared<highway::UploadFrameStream>(
         std::to_string(state.uin()),
         appId,
         request.commandId,
         request.serviceTicket,
         request.extendInfo,
         loginSig,
-        request.file,
+        std::move(request.file),
         request.chunkSize);
     cleanseBytes(loginSig);
     cleanseBytes(request.file);
-    highway::uploadHighwayFrames(
+    const std::size_t frameCount = stream->frameCount();
+    highway::uploadHighwayStream(
         loop,
         *endpoint,
-        std::move(frames),
-        std::move(callback),
+        frameCount,
+        [stream](std::size_t index) { return stream->buildFrame(index); },
+        [stream, callback = std::move(callback)](std::expected<void, std::string> result) mutable {
+            stream->cleanse();
+            if (callback) callback(std::move(result));
+        },
         net::HttpProxy{config.transport.msf.proxyHost, config.transport.msf.proxyPort});
 }
 

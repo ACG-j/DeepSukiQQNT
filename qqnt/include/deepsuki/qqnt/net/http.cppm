@@ -10,11 +10,17 @@ export module deepsuki.qqnt.net.http;
 
 export namespace deepsuki::qqnt::net {
 
+inline constexpr std::string_view kDefaultUserAgent =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) QQ/9.9.38-55398 Chrome/131.0.0.0 Electron/33.2.0 Safari/537.36";
+
 struct AsyncHttpResponse {
     int status{0};
     std::string body;
     std::string location;
     std::string contentDisposition;
+    bool keepAlive{false};
+    bool explicitKeepAlive{false};
 };
 
 struct ParsedEndpointUrl {

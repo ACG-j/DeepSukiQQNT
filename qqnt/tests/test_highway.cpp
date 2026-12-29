@@ -103,3 +103,24 @@ TEST_CASE("Highway upload frame bytes are stable for an empty file and uneven ch
     const auto explicitSize = highway::buildUploadFrames("fixture", 6, 7, ticket, info, sig, file, 1024 * 1024);
     CHECK(defaultSize == explicitSize);
 }
+
+TEST_CASE("UploadFrameStream generates frames on demand matching buildUploadFrames", "[highway]") {
+    const std::vector<std::uint8_t> file{'a', 'b', 'c', 'd', 'e'};
+    const std::vector<std::uint8_t> ticket{1, 2, 3};
+    const std::vector<std::uint8_t> info{4};
+    const std::vector<std::uint8_t> sig{5, 6};
+
+    const auto expected = highway::buildUploadFrames("fixture", 6, 7, ticket, info, sig, file, 2);
+    highway::UploadFrameStream stream("fixture", 6, 7, ticket, info, sig, file, 2);
+    REQUIRE(stream.frameCount() == expected.size());
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        CHECK(stream.buildFrame(i) == expected[i]);
+    }
+    CHECK(stream.buildFrame(expected.size()).empty());
+
+    const auto expectedEmpty = highway::buildUploadFrames("fixture", 6, 7, ticket, info, sig, {}, 2);
+    highway::UploadFrameStream emptyStream("fixture", 6, 7, ticket, info, sig, {}, 2);
+    REQUIRE(emptyStream.frameCount() == 1);
+    CHECK(emptyStream.buildFrame(0) == expectedEmpty[0]);
+    emptyStream.cleanse();
+}

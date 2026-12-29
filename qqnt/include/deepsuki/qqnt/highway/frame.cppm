@@ -38,6 +38,37 @@ struct HighwayResponse {
 [[nodiscard]] std::expected<HighwayResponse, std::string> decodeHighwayFrame(
     std::span<const std::uint8_t> packet);
 
+// Splits `file` into PicUp.DataUp frames on demand so large uploads only hold
+// one chunk frame in memory at a time. Call `cleanse()` when done.
+class UploadFrameStream {
+public:
+    UploadFrameStream(
+        std::string uin,
+        std::uint32_t appId,
+        std::uint32_t commandId,
+        std::span<const std::uint8_t> serviceTicket,
+        std::span<const std::uint8_t> extendInfo,
+        std::span<const std::uint8_t> loginSig,
+        std::vector<std::uint8_t> file,
+        std::uint32_t chunkSize = 1024U * 1024U);
+    ~UploadFrameStream();
+
+    UploadFrameStream(const UploadFrameStream&) = delete;
+    UploadFrameStream& operator=(const UploadFrameStream&) = delete;
+    UploadFrameStream(UploadFrameStream&&) noexcept;
+    UploadFrameStream& operator=(UploadFrameStream&&) noexcept;
+
+    [[nodiscard]] std::size_t frameCount() const noexcept { return frameCount_; }
+    [[nodiscard]] std::vector<std::uint8_t> buildFrame(std::size_t index) const;
+    void cleanse() noexcept;
+
+private:
+    HighwayRequestHead baseHead_;
+    std::vector<std::uint8_t> file_;
+    std::uint32_t chunkSize_{1024U * 1024U};
+    std::size_t frameCount_{1};
+};
+
 // Splits `file` into PicUp.DataUp frames. `loginSig` is copied into each frame
 // and is not logged. Callers that hold A2 must cleanse their own copies.
 [[nodiscard]] std::vector<std::vector<std::uint8_t>> buildUploadFrames(
