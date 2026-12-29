@@ -47,6 +47,36 @@ TEST_CASE("resource file reads are bounded and delivered through the event loop"
     std::filesystem::remove(path);
 }
 
+TEST_CASE("resource file URIs decode UTF-8 escapes exactly once") {
+    const auto dir = std::filesystem::temp_directory_path();
+    const auto path = dir / u8"deepsuki-中リ +%20.zip";
+    { std::ofstream out(path, std::ios::binary); out << "payload"; }
+    const auto base = dir.generic_u8string();
+    const std::string uri = "file://" + std::string(base.begin(), base.end()) +
+        "/deepsuki-%E4%B8%AD%e3%83%aa%20+%2520.zip";
+    trantor::EventLoopThread thread;
+    thread.run();
+    auto read = [&](const std::string& ref) {
+        auto promise = std::make_shared<std::promise<net::ResourceResult>>();
+        auto future = promise->get_future();
+        net::loadResource(thread.getLoop(), ref, [promise](auto value) { promise->set_value(std::move(value)); });
+        REQUIRE(future.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
+        return future.get();
+    };
+    auto result = read(uri);
+    CHECK_FALSE(read(uri + "%00.txt").has_value());
+    std::filesystem::remove(path);
+    REQUIRE(result.has_value());
+    CHECK(std::string(result->begin(), result->end()) == "payload");
+
+    const auto raw = dir / "deepsuki-literal%20.txt";
+    { std::ofstream out(raw); out << "raw"; }
+    auto literal = read(raw.string());
+    std::filesystem::remove(raw);
+    REQUIRE(literal.has_value());
+    CHECK(std::string(literal->begin(), literal->end()) == "raw");
+}
+
 TEST_CASE("resource work does not retain callbacks after event loop shutdown") {
     // The pool may still hold the file after the loop releases the callback.
     // Borrow a stable input rather than racing a Windows file deletion.
