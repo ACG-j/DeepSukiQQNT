@@ -195,23 +195,36 @@ void EventSubscription::onMessage(const protocol::BotMessage& msg, int64_t messa
                 {"file", {{"id", seg.fileId}, {"name", seg.fileName}, {"size", seg.fileSize}, {"busid", seg.busiType}}},
             });
         } else {
-            nlohmann::json fileObj = {
-                {"id", seg.fileId},
-                {"name", seg.fileName},
-                {"size", seg.fileSize},
-                {"url", seg.url},
+            const int64_t eventTime = static_cast<int64_t>(msg.timestamp ? msg.timestamp : std::time(nullptr));
+            const uint64_t selfId = meta.selfId();
+            const uint64_t senderUin = msg.senderUin;
+            auto publishOfflineFile = [this, eventTime, selfId, senderUin,
+                                       fileId = seg.fileId, fileName = seg.fileName,
+                                       fileSize = seg.fileSize, fileHash = seg.fileHash](std::string url) {
+                nlohmann::json fileObj = {
+                    {"id", fileId},
+                    {"name", fileName},
+                    {"size", fileSize},
+                    {"url", std::move(url)},
+                };
+                if (!fileHash.empty()) {
+                    fileObj["file_hash"] = fileHash;
+                }
+                broadcastEvent({
+                    {"time", eventTime},
+                    {"self_id", selfId},
+                    {"post_type", "notice"},
+                    {"notice_type", "offline_file"},
+                    {"user_id", senderUin},
+                    {"file", std::move(fileObj)},
+                });
             };
-            if (!seg.fileHash.empty()) {
-                fileObj["file_hash"] = seg.fileHash;
+            if (seg.url.empty() && !seg.fileId.empty()) {
+                client->resolveFileDownloadUrl(
+                    seg.fileId, seg.fileHash, seg.fileName, std::move(publishOfflineFile));
+            } else {
+                publishOfflineFile(seg.url);
             }
-            broadcastEvent({
-                {"time", static_cast<int64_t>(msg.timestamp ? msg.timestamp : std::time(nullptr))},
-                {"self_id", meta.selfId()},
-                {"post_type", "notice"},
-                {"notice_type", "offline_file"},
-                {"user_id", msg.senderUin},
-                {"file", std::move(fileObj)},
-            });
         }
     }
 }

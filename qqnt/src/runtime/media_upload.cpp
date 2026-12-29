@@ -74,11 +74,75 @@ void withHighwaySession(
         });
 }
 
-std::string highwayUrl(const protocol::HighwaySessionResult& session, const std::vector<std::string>& fallback) {
-    if (const auto it = session.serversByServiceType.find(1); it != session.serversByServiceType.end() && !it->second.empty()) {
-        return it->second.front();
+std::vector<std::string> highwayUrls(
+    const protocol::HighwaySessionResult& session,
+    const std::vector<std::string>& preferred) {
+    std::vector<std::string> urls;
+    auto pushUnique = [&urls](const std::string& candidate) {
+        if (candidate.empty()) return;
+        for (const auto& existing : urls) {
+            if (existing == candidate) return;
+        }
+        urls.push_back(candidate);
+    };
+    for (const auto& url : preferred) {
+        pushUnique(url);
     }
-    return fallback.empty() ? std::string() : fallback.front();
+    if (const auto it = session.serversByServiceType.find(1);
+        it != session.serversByServiceType.end()) {
+        for (const auto& url : it->second) {
+            pushUnique(url);
+        }
+    }
+    return urls;
+}
+
+bool isFatalHighwayError(std::string_view err) {
+    return err.starts_with("Highway block rejected") ||
+           err.starts_with("Highway segment rejected") ||
+           err.starts_with("Highway HTTPS upload is not implemented");
+}
+
+void putHighwayAttempt(
+    const std::shared_ptr<session::BotSession>& session,
+    std::vector<std::string> candidates,
+    std::size_t index,
+    std::uint32_t commandId,
+    std::vector<std::uint8_t> serviceTicket,
+    std::vector<std::uint8_t> ext,
+    std::vector<std::uint8_t> file,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    const bool hasNext = index + 1 < candidates.size();
+    session::BotSession::HighwayUploadRequest req;
+    req.url = candidates[index];
+    req.commandId = commandId;
+    req.serviceTicket = hasNext ? serviceTicket : std::move(serviceTicket);
+    req.extendInfo = hasNext ? ext : std::move(ext);
+    req.file = hasNext ? file : std::move(file);
+    session->uploadHighway(
+        std::move(req),
+        [session,
+         candidates = std::move(candidates),
+         index,
+         commandId,
+         serviceTicket = hasNext ? std::move(serviceTicket) : std::vector<std::uint8_t>{},
+         ext = hasNext ? std::move(ext) : std::vector<std::uint8_t>{},
+         file = hasNext ? std::move(file) : std::vector<std::uint8_t>{},
+         callback = std::move(callback)](std::expected<void, std::string> result) mutable {
+            if (result.has_value() || index + 1 >= candidates.size() || isFatalHighwayError(result.error())) {
+                callback(std::move(result));
+                return;
+            }
+            putHighwayAttempt(
+                session,
+                std::move(candidates),
+                index + 1,
+                commandId,
+                std::move(serviceTicket),
+                std::move(ext),
+                std::move(file),
+                std::move(callback));
+        });
 }
 
 void putHighway(
@@ -89,18 +153,20 @@ void putHighway(
     std::vector<std::uint8_t> file,
     const std::vector<std::string>& fallbackUrls,
     std::function<void(std::expected<void, std::string>)> callback) {
-    const auto url = highwayUrl(ticket, fallbackUrls);
-    if (url.empty()) {
+    auto urls = highwayUrls(ticket, fallbackUrls);
+    if (urls.empty()) {
         callback(std::unexpected(std::string("Highway session did not include an upload server")));
         return;
     }
-    session::BotSession::HighwayUploadRequest req;
-    req.url = url;
-    req.commandId = commandId;
-    req.serviceTicket = ticket.sigSession;
-    req.extendInfo = std::move(ext);
-    req.file = std::move(file);
-    session->uploadHighway(std::move(req), std::move(callback));
+    putHighwayAttempt(
+        session,
+        std::move(urls),
+        0,
+        commandId,
+        ticket.sigSession,
+        std::move(ext),
+        std::move(file),
+        std::move(callback));
 }
 
 } // namespace

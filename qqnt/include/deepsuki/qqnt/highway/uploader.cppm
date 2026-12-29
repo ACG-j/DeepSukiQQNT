@@ -11,6 +11,16 @@ import deepsuki.qqnt.net.http;
 
 export namespace deepsuki::qqnt::highway {
 
+// Posts Highway frames generated on demand to one HTTP endpoint, in order,
+// without buffering the entire file as encoded frames in memory.
+void uploadHighwayStream(
+    trantor::EventLoop* loop,
+    const net::ParsedEndpointUrl& endpoint,
+    std::size_t frameCount,
+    std::function<std::vector<std::uint8_t>(std::size_t index)> frameProvider,
+    std::function<void(std::expected<void, std::string>)> callback,
+    net::HttpProxy proxy = {});
+
 // Posts prebuilt Highway frames to one HTTP endpoint, in order, without
 // blocking the EventLoop. Frame bytes may contain a login signature; they are
 // not written to logs and are released after each response. The caller owns

@@ -71,4 +71,35 @@ TEST_CASE("HttpResponseReader extracts Location and Content-Disposition headers"
     CHECK((*res)->status == 302);
     CHECK((*res)->location == "https://cdn.example.com/file.bin");
     CHECK((*res)->contentDisposition == "attachment; filename=\"file.bin\"");
+    CHECK((*res)->keepAlive);
+}
+
+TEST_CASE("Default User-Agent aligns with QQNT client profile", "[http]") {
+    CHECK(kDefaultUserAgent.find("QQ/9.9.38-55398") != std::string_view::npos);
+    CHECK(kDefaultUserAgent.find("Electron/") != std::string_view::npos);
+    CHECK(kDefaultUserAgent.find("DeepSukiQQNT") == std::string_view::npos);
+}
+
+TEST_CASE("HttpResponseReader tracks keep-alive state across HTTP versions", "[http]") {
+    {
+        deepsuki::qqnt::net::detail::HttpResponseReader reader(1024);
+        auto res = reader.feed("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok");
+        REQUIRE(res.has_value());
+        REQUIRE(res->has_value());
+        CHECK_FALSE((*res)->keepAlive);
+    }
+    {
+        deepsuki::qqnt::net::detail::HttpResponseReader reader(1024);
+        auto res = reader.feed("HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok");
+        REQUIRE(res.has_value());
+        REQUIRE(res->has_value());
+        CHECK_FALSE((*res)->keepAlive);
+    }
+    {
+        deepsuki::qqnt::net::detail::HttpResponseReader reader(1024);
+        auto res = reader.feed("HTTP/1.0 200 OK\r\nConnection: keep-alive\r\nContent-Length: 2\r\n\r\nok");
+        REQUIRE(res.has_value());
+        REQUIRE(res->has_value());
+        CHECK((*res)->keepAlive);
+    }
 }

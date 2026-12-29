@@ -17,7 +17,19 @@ export namespace deepsuki::qqnt::highway::detail {
 struct UploadBudget {
     std::chrono::milliseconds frame{std::chrono::seconds(60)};
     std::chrono::milliseconds total{std::chrono::minutes(15)};
+    std::size_t maxChunkRetries{0};
 };
+
+using FrameProvider = std::function<std::vector<std::uint8_t>(std::size_t index)>;
+
+void uploadWithBudget(
+    trantor::EventLoop* loop,
+    const net::ParsedEndpointUrl& endpoint,
+    std::size_t frameCount,
+    FrameProvider frameProvider,
+    std::function<void(std::expected<void, std::string>)> callback,
+    UploadBudget budget,
+    net::HttpProxy proxy = {});
 
 void uploadWithBudget(
     trantor::EventLoop* loop,

@@ -54,6 +54,8 @@ public:
         if (eof && phase_ == Phase::untilClose) phase_ = Phase::done;
         if (phase_ == Phase::done) {
             if (!bytes.empty()) return fail("Unexpected bytes after HTTP response");
+            response_.keepAlive = !eof && !connectionClose_ && (http11_ || connectionKeepAlive_) && !untilClose_;
+            response_.explicitKeepAlive = !eof && !connectionClose_ && connectionKeepAlive_ && !untilClose_;
             return std::move(response_);
         }
         if (eof) return fail("HTTP connection closed before a complete response");
@@ -67,6 +69,9 @@ private:
     bool head_;
     bool http11_{false};
     bool chunked_{false};
+    bool untilClose_{false};
+    bool connectionClose_{false};
+    bool connectionKeepAlive_{false};
     std::optional<std::size_t> length_;
     std::size_t metadataLeft_{65536};
     std::size_t remaining_{0};
@@ -125,6 +130,7 @@ private:
                 remaining_ = *length_;
                 phase_ = remaining_ == 0 ? Phase::done : Phase::fixed;
             } else {
+                untilClose_ = true;
                 phase_ = Phase::untilClose;
             }
             return nullptr;
@@ -149,6 +155,14 @@ private:
             response_.location = trimAscii(line.substr(colon + 1));
         } else if (name == "content-disposition" && phase_ == Phase::headers) {
             response_.contentDisposition = trimAscii(line.substr(colon + 1));
+        } else if (name == "connection" && phase_ == Phase::headers) {
+            const auto value = toLowerAscii(trimAscii(line.substr(colon + 1)));
+            if (value.find("close") != std::string::npos) {
+                connectionClose_ = true;
+            }
+            if (value.find("keep-alive") != std::string::npos) {
+                connectionKeepAlive_ = true;
+            }
         }
         return nullptr;
     }

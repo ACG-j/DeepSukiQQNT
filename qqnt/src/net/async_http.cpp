@@ -158,7 +158,7 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
             req << name << ": " << value << "\r\n";
         }
         if (!hasUserAgent) {
-            req << "User-Agent: DeepSukiQQNT/1.0\r\n";
+            req << "User-Agent: " << kDefaultUserAgent << "\r\n";
         }
         if (!hasLengthHeader) {
             req << "Content-Length: " << requestBody.size() << "\r\n";
