@@ -332,4 +332,19 @@ void setGroupPortrait(
     }, session->httpProxy());
 }
 
+void setPinGroup(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const uint64_t groupId = getJsonU64(params, "group_id");
+    if (groupId == 0) { finish(errResp(10002, "Missing 'group_id'")); return; }
+    const bool isPin = params.contains("is_pin")
+                           ? getJsonBool(params, "is_pin", true)
+                           : getJsonBool(params, "pin", true);
+    client.setPinGroup(groupId, isPin, [finish = std::move(finish)](auto res) {
+        if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+        finish(okResp(nullptr));
+    });
+}
+
 } // namespace deepsuki::qqnt::onebot11

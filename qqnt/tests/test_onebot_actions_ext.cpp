@@ -348,4 +348,15 @@ TEST_CASE("Phase 3 wired group file, set_group_owner, and extended set_online_st
     CHECK(invoke(loop, server, "trans_group_file", {{"group_id", 666001}, {"file_id", "/a.txt"}}).at("retcode") == 10003);
     CHECK(invoke(loop, server, "persist_group_file", {{"group_id", 666001}}).at("retcode") == 10002);
     CHECK(invoke(loop, server, "persist_group_file", {{"group_id", 666001}, {"file_id", "/a.txt"}}).at("retcode") == 10003);
+
+    // Phase 6 wired helpers: get_clientkey, set_pin_group, set_pin_friend, get_friend_requests
+    CHECK(invoke(loop, server, "get_clientkey", {}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "set_pin_group", {}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "set_pin_group", {{"group_id", 666001}, {"is_pin", true}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "set_group_top", {{"group_id", 666001}, {"pin", false}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "set_pin_friend", {}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "set_pin_friend", {{"user_id", 10001}, {"is_pin", true}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "set_friend_top", {{"user_id", 10001}, {"pin", false}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "get_friend_requests", {}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "get_doubt_friends_add_request", {}).at("retcode") == 10003);
 }

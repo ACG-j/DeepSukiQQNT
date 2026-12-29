@@ -63,4 +63,13 @@ void getRecentContact(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void setPinFriend(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
+void getFriendRequests(
+    runtime::BotClient& client,
+    ActionCompletion finish);
+
 } // namespace deepsuki::qqnt::onebot11

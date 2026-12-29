@@ -50,4 +50,8 @@ void setQqAvatar(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void getClientKey(
+    runtime::BotClient& client,
+    ActionCompletion finish);
+
 } // namespace deepsuki::qqnt::onebot11

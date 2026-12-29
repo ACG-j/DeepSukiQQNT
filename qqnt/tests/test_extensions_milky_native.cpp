@@ -371,5 +371,22 @@ TEST_CASE("MilkyServer and Native C ABI operate cleanly against BotClient") {
     auto [nrc, njson] = nativeFuture.get();
     CHECK(nrc == 0);
     CHECK(nlohmann::json::parse(njson).at("data").at("app_name") == "DeepSuki-QQNT");
+
+    // Repeated invoke reuses the persistent internal OneBot11Server cleanly
+    std::promise<std::pair<int32_t, std::string>> nativePromise2;
+    auto nativeFuture2 = nativePromise2.get_future();
+    REQUIRE(ds_qqnt_invoke_onebot11(
+                native,
+                "get_status",
+                "{}",
+                [](int32_t rc, const char* json, void* ud) {
+                    static_cast<std::promise<std::pair<int32_t, std::string>>*>(ud)->set_value(
+                        {rc, json ? json : ""});
+                },
+                &nativePromise2) == 0);
+    REQUIRE(nativeFuture2.wait_for(3s) == std::future_status::ready);
+    auto [nrc2, njson2] = nativeFuture2.get();
+    CHECK(nrc2 == 0);
+    CHECK(nlohmann::json::parse(njson2).at("data").at("online") == false);
     ds_qqnt_destroy(native);
 }

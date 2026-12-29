@@ -388,4 +388,45 @@ void getRecentContact(
     finish(okResp(std::move(out)));
 }
 
+void setPinFriend(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    const uint64_t userId = getJsonU64(params, "user_id");
+    if (userId == 0) { finish(errResp(10002, "Missing 'user_id'")); return; }
+    const bool isPin = params.contains("is_pin")
+                           ? getJsonBool(params, "is_pin", true)
+                           : getJsonBool(params, "pin", true);
+    client.setPinFriend(userId, isPin, [finish = std::move(finish)](auto res) {
+        if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+        finish(okResp(nullptr));
+    });
+}
+
+void getFriendRequests(
+    runtime::BotClient& client,
+    ActionCompletion finish) {
+    client.fetchFriendRequests([finish = std::move(finish)](auto res) {
+        if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+        nlohmann::json list = nlohmann::json::array();
+        for (const auto& item : *res) {
+            list.push_back({
+                {"flag", item.initiatorUid},
+                {"uin", std::to_string(item.initiatorUin)},
+                {"user_id", item.initiatorUin},
+                {"uid", item.initiatorUid},
+                {"target_uin", item.targetUin},
+                {"target_uid", item.targetUid},
+                {"msg", item.message},
+                {"comment", item.message},
+                {"source", item.source},
+                {"time", item.timestamp},
+                {"state", item.state},
+                {"filtered", item.isFiltered},
+            });
+        }
+        finish(okResp(std::move(list)));
+    });
+}
+
 } // namespace deepsuki::qqnt::onebot11

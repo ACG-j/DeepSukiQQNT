@@ -23,6 +23,8 @@ struct ds_qqnt_instance {
     std::shared_ptr<deepsuki::qqnt::runtime::BotClient> client;
     std::unique_ptr<deepsuki::qqnt::onebot11::OneBot11Server> ob11;
     std::unique_ptr<deepsuki::qqnt::milky::MilkyServer> milky;
+    std::mutex invokeMutex;
+    std::shared_ptr<deepsuki::qqnt::onebot11::OneBot11Server> invokeRunner;
 
     ds_qqnt_event_cb eventCb{nullptr};
     void* userData{nullptr};
@@ -107,6 +109,10 @@ void ds_qqnt_destroy(ds_qqnt_handle_t handle) {
             if (handle->ob11) {
                 handle->ob11->stop();
                 handle->ob11.reset();
+            }
+            {
+                std::lock_guard lock(handle->invokeMutex);
+                handle->invokeRunner.reset();
             }
             if (handle->milky) {
                 handle->milky->stop();
@@ -226,12 +232,19 @@ int32_t ds_qqnt_invoke_onebot11(
             return -1;
         }
     }
-    deepsuki::qqnt::onebot11::OneBot11Config cfg;
-    cfg.enableHttp = false;
-    cfg.enableWs = false;
-    cfg.enableHeartbeats = false;
-    auto runner = std::make_shared<deepsuki::qqnt::onebot11::OneBot11Server>(
-        handle->loopThread->getLoop(), handle->client, cfg);
+    std::shared_ptr<deepsuki::qqnt::onebot11::OneBot11Server> runner;
+    {
+        std::lock_guard lock(handle->invokeMutex);
+        if (!handle->invokeRunner) {
+            deepsuki::qqnt::onebot11::OneBot11Config cfg;
+            cfg.enableHttp = false;
+            cfg.enableWs = false;
+            cfg.enableHeartbeats = false;
+            handle->invokeRunner = std::make_shared<deepsuki::qqnt::onebot11::OneBot11Server>(
+                handle->loopThread->getLoop(), handle->client, cfg);
+        }
+        runner = handle->invokeRunner;
+    }
     runner->invokeAction(action, params, [runner, cb, user_data](nlohmann::json resp) {
         if (!cb) return;
         const int32_t rc = resp.contains("retcode") ? resp["retcode"].get<int32_t>() : 0;
