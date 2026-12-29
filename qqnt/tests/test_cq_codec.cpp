@@ -52,4 +52,10 @@ TEST_CASE("CQ codec includes file_hash in file array segments") {
     CHECK(data.at("name") == "notes.txt");
     CHECK(data.at("file_size") == "512");
     CHECK(data.at("file_hash") == "crc-hash-xyz");
+    CHECK_FALSE(data.contains("busid"));
+
+    seg.busiType = 102;
+    const auto withBus = onebot11::segmentsToJsonArray({seg});
+    REQUIRE(withBus.size() == 1);
+    CHECK(withBus[0].at("data").at("busid") == 102);
 }

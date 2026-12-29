@@ -17,6 +17,7 @@ import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.contact_cache;
 import deepsuki.qqnt.runtime.media_pipeline;
 import deepsuki.qqnt.runtime.media_upload;
+import deepsuki.qqnt.runtime.message_id_store;
 import deepsuki.qqnt.runtime.outbound_types;
 import deepsuki.qqnt.session.bot_session;
 
@@ -65,19 +66,46 @@ void uploadFile(
             return;
         }
     }
-    runtime::prepareOutboundSegments(
-        client.session(),
-        isGroup ? protocol::ChatType::Group : protocol::ChatType::Private,
-        isGroup ? groupId : userId,
-        client.contacts().resolveUid(userId),
-        {seg},
-        {},
-        [finish = std::move(finish)](auto prepared) {
-            if (!prepared.has_value()) { finish(errResp(10003, prepared.error())); return; }
-            std::string fileId;
-            if (!prepared->segments.empty()) fileId = prepared->segments.front().fileId;
-            finish(okResp({{"file_id", fileId}}));
+    auto runUpload = [&client, isGroup, groupId, userId, seg, finish = std::move(finish)](std::string peerUid) mutable {
+        runtime::prepareOutboundSegments(
+            client.session(),
+            isGroup ? protocol::ChatType::Group : protocol::ChatType::Private,
+            isGroup ? groupId : userId,
+            peerUid,
+            {seg},
+            {},
+            [&client, isGroup, userId, peerUid, finish = std::move(finish)](auto prepared) mutable {
+                if (!prepared.has_value()) { finish(errResp(10003, prepared.error())); return; }
+                std::string fileId;
+                if (!prepared->segments.empty()) fileId = prepared->segments.front().fileId;
+                if (!isGroup && !fileId.empty()) {
+                    protocol::BotMessage msg;
+                    msg.chatType = protocol::ChatType::Private;
+                    msg.peerUin = userId;
+                    msg.peerUid = peerUid;
+                    if (client.session()) {
+                        msg.senderUin = client.session()->uin();
+                        msg.senderUid = client.session()->uid();
+                    }
+                    msg.isOutgoing = true;
+                    msg.timestamp = static_cast<std::uint64_t>(std::time(nullptr));
+                    if (prepared->alreadySent.has_value()) {
+                        msg.sequence = prepared->alreadySent->sequence;
+                    }
+                    msg.segments = prepared->segments;
+                    client.messageStore().record(msg);
+                }
+                finish(okResp({{"file_id", fileId}}));
+            });
+    };
+    const std::string cachedUid = isGroup ? std::string{} : client.contacts().resolveUid(userId);
+    if (!isGroup && cachedUid.empty()) {
+        client.fetchFriends(true, [&client, userId, runUpload = std::move(runUpload)](auto) mutable {
+            runUpload(client.contacts().resolveUid(userId));
         });
+        return;
+    }
+    runUpload(cachedUid);
 }
 
 void getGroupFiles(
@@ -96,15 +124,36 @@ void getGroupFiles(
     opts.protocol = codec::ServiceProtocol::Protocol12;
     opts.encrypt = codec::EncryptType::D2Key;
     opts.signIfWhitelisted = true;
-    client.session()->sendSsoRequest(std::move(opts), [finish = std::move(finish)](auto resp) {
+    client.session()->sendSsoRequest(std::move(opts), [groupId, finish = std::move(finish)](auto resp) {
         if (!resp.has_value() || resp->retcode != 0) {
             finish(errResp(10003, resp.has_value() ? "group file list failed" : resp.error().message));
             return;
         }
         auto parsed = protocol::parseGroupFileListOidb(resp->payload);
         if (!parsed.has_value()) { finish(errResp(10003, parsed.error())); return; }
-        auto toJson = [](const protocol::GroupFsEntry& entry) {
+        auto toFileJson = [groupId](const protocol::GroupFsEntry& entry) {
             return nlohmann::json{
+                {"group_id", groupId},
+                {"file_id", entry.id},
+                {"file_name", entry.name},
+                {"file_size", entry.size},
+                {"busid", entry.busId},
+                {"id", entry.id},
+                {"parent_id", entry.parentId},
+                {"name", entry.name},
+                {"size", entry.size},
+                {"uploader", entry.uploaderUin},
+                {"upload_time", entry.uploadTime},
+                {"modify_time", entry.modifyTime},
+                {"download_times", entry.downloadTimes},
+                {"is_folder", entry.folder},
+            };
+        };
+        auto toFolderJson = [groupId](const protocol::GroupFsEntry& entry) {
+            return nlohmann::json{
+                {"group_id", groupId},
+                {"folder_id", entry.id},
+                {"folder_name", entry.name},
                 {"id", entry.id},
                 {"parent_id", entry.parentId},
                 {"name", entry.name},
@@ -119,8 +168,8 @@ void getGroupFiles(
         };
         nlohmann::json files = nlohmann::json::array();
         nlohmann::json folders = nlohmann::json::array();
-        for (const auto& file : parsed->files) files.push_back(toJson(file));
-        for (const auto& folder : parsed->folders) folders.push_back(toJson(folder));
+        for (const auto& file : parsed->files) files.push_back(toFileJson(file));
+        for (const auto& folder : parsed->folders) folders.push_back(toFolderJson(folder));
         finish(okResp({{"files", std::move(files)}, {"folders", std::move(folders)}, {"end", parsed->end}}));
     });
 }
@@ -132,13 +181,14 @@ void getGroupFileUrl(
     const uint64_t groupId = getJsonU64(params, "group_id");
     const std::string fileId = getJsonString(params, "file_id");
     const std::string fileName = getJsonString(params, "name");
+    const uint32_t busId = static_cast<uint32_t>(getJsonU64(params, "busid"));
     if (groupId == 0 || fileId.empty() || !client.session()) {
         finish(errResp(10002, "Missing 'group_id' or 'file_id'"));
         return;
     }
     msf::SsoRequestOptions opts;
     opts.command = "OidbSvcTrpcTcp.0x6d6_2";
-    opts.payload = protocol::buildGroupFileDownloadOidb(groupId, fileId);
+    opts.payload = protocol::buildGroupFileDownloadOidb(groupId, fileId, busId);
     opts.protocol = codec::ServiceProtocol::Protocol12;
     opts.encrypt = codec::EncryptType::D2Key;
     opts.signIfWhitelisted = true;
@@ -159,15 +209,24 @@ void getPrivateFileUrl(
     ActionCompletion finish) {
     std::string fileId = getJsonString(params, "file_id");
     if (fileId.empty()) fileId = getJsonString(params, "file");
-    const std::string fileHash = getJsonString(params, "file_hash");
-    const std::string fileName = getJsonString(params, "name");
+    std::string fileHash = getJsonString(params, "file_hash");
+    std::string fileName = getJsonString(params, "name");
     if (fileId.empty() || !client.session()) {
         finish(errResp(10002, "Missing 'file_id'"));
         return;
     }
+    std::string receiverUid = client.session()->uid();
+    if (auto cached = client.messageStore().findFile(fileId);
+        cached.has_value() && cached->chatType != protocol::ChatType::Group) {
+        if (fileHash.empty()) fileHash = cached->segment.fileHash;
+        if (fileName.empty()) fileName = cached->segment.fileName;
+        if (!cached->peerUid.empty() && cached->senderUid == client.session()->uid()) {
+            receiverUid = cached->peerUid;
+        }
+    }
     msf::SsoRequestOptions opts;
     opts.command = "OidbSvcTrpcTcp.0xe37_1200";
-    opts.payload = protocol::buildOfflineFileDownloadOidb(client.session()->uid(), fileId, fileHash);
+    opts.payload = protocol::buildOfflineFileDownloadOidb(receiverUid, fileId, fileHash);
     opts.protocol = codec::ServiceProtocol::Protocol12;
     opts.encrypt = codec::EncryptType::D2Key;
     opts.signIfWhitelisted = true;
@@ -193,6 +252,23 @@ void getFile(
     ActionCompletion finish) {
     if (getJsonU64(params, "group_id") != 0) {
         return getGroupFileUrl(client, params, std::move(finish));
+    }
+    std::string fileId = getJsonString(params, "file_id");
+    if (fileId.empty()) fileId = getJsonString(params, "file");
+    if (!fileId.empty()) {
+        if (auto cached = client.messageStore().findFile(fileId);
+            cached.has_value() && cached->chatType == protocol::ChatType::Group && cached->peerUin != 0) {
+            nlohmann::json resolved = params;
+            resolved["group_id"] = cached->peerUin;
+            resolved["file_id"] = fileId;
+            if (getJsonString(resolved, "name").empty() && !cached->segment.fileName.empty()) {
+                resolved["name"] = cached->segment.fileName;
+            }
+            if (getJsonU64(resolved, "busid") == 0 && cached->segment.busiType != 0) {
+                resolved["busid"] = cached->segment.busiType;
+            }
+            return getGroupFileUrl(client, resolved, std::move(finish));
+        }
     }
     return getPrivateFileUrl(client, params, std::move(finish));
 }
@@ -259,11 +335,23 @@ std::unordered_map<std::string, std::string> parseDownloadHeaders(const nlohmann
     return headers;
 }
 
+std::filesystem::path resolveDownloadDir() {
+    if (const char* envDir = std::getenv("DEEPSUKI_DOWNLOAD_DIR"); envDir != nullptr && envDir[0] != '\0') {
+        return std::filesystem::path(envDir);
+    }
+    std::error_code ec;
+    const std::filesystem::path containerDir("/files");
+    if (std::filesystem::exists(containerDir, ec) && std::filesystem::is_directory(containerDir, ec)) {
+        return containerDir;
+    }
+    return std::filesystem::temp_directory_path() / "deepsuki-downloads";
+}
+
 std::expected<std::string, std::string> saveDownloadedBytes(
     std::span<const std::uint8_t> bytes,
     std::string fileName) {
     static std::atomic<std::uint64_t> counter{0};
-    const auto dir = std::filesystem::temp_directory_path() / "deepsuki-downloads";
+    const auto dir = resolveDownloadDir();
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     if (ec) return std::unexpected("Failed to create download directory: " + ec.message());
@@ -362,8 +450,9 @@ void mutateGroupFiles(
     if (action == "delete_group_file") {
         const std::string fileId = getJsonString(params, "file_id");
         if (fileId.empty()) { finish(errResp(10002, "Missing 'file_id'")); return; }
+        const uint32_t busId = static_cast<uint32_t>(getJsonU64(params, "busid"));
         opts.command = "OidbSvcTrpcTcp.0x6d6_3";
-        opts.payload = protocol::buildGroupFileDeleteOidb(groupId, fileId);
+        opts.payload = protocol::buildGroupFileDeleteOidb(groupId, fileId, busId);
         responseField = 4;
     } else if (action == "delete_group_folder") {
         const std::string folderId = getJsonString(params, "folder_id");

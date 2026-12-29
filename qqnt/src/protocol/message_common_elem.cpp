@@ -170,9 +170,14 @@ std::optional<MessageSegment> parseCommonElem(
             }
         });
         return MessageSegment::makeFace(faceId, true, true);
-    } else if (outCommonServiceType == 48 && (outCommonBusiType == 10 || outCommonBusiType == 20)) {
+    } else if (outCommonServiceType == 48 &&
+               (outCommonBusiType == 10 || outCommonBusiType == 20 ||
+                outCommonBusiType == 11 || outCommonBusiType == 21 ||
+                outCommonBusiType == 12 || outCommonBusiType == 22)) {
         MessageSegment seg;
-        seg.kind = SegmentKind::Image;
+        const bool isVideo = outCommonBusiType == 11 || outCommonBusiType == 21;
+        const bool isRecord = outCommonBusiType == 12 || outCommonBusiType == 22;
+        seg.kind = isVideo ? SegmentKind::Video : (isRecord ? SegmentKind::Record : SegmentKind::Image);
         seg.busiType = outCommonBusiType;
         visitFields(pbElem, [&](ProtoReader& mr, std::uint32_t mf, ProtoWireType mwt) {
             if (mf == 1 && mwt == Wire::LengthDelimited && seg.fileId.empty()) {
@@ -192,7 +197,7 @@ std::optional<MessageSegment> parseCommonElem(
             }
         });
         if (seg.summary.empty()) {
-            seg.summary = "[图片]";
+            seg.summary = isVideo ? "[视频]" : (isRecord ? "[语音]" : "[图片]");
         }
         return seg;
     }

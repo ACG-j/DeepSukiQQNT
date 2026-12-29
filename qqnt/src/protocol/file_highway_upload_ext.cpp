@@ -22,7 +22,8 @@ std::vector<std::uint8_t> buildFileUploadExt(
     std::span<const std::uint8_t> uploadKey,
     std::string_view host,
     std::uint32_t port,
-    bool group) {
+    bool group,
+    std::uint32_t busId) {
     ProtoWriter ext;
     ext.varintField(1, 100);
     ext.varintField(2, 1);
@@ -32,6 +33,9 @@ std::vector<std::uint8_t> buildFileUploadExt(
             entry.nestedField(
                 100,
                 [&](ProtoWriter& busi) {
+                    if (group && busId != 0) {
+                        busi.varintField(1, busId);
+                    }
                     busi.varintField(100, senderUin);
                     if (group) {
                         busi.varintField(200, groupUin);

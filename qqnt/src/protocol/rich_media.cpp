@@ -15,6 +15,12 @@ std::uint32_t le16(std::span<const std::uint8_t> b, std::size_t off) {
     return static_cast<std::uint32_t>(b[off]) | (static_cast<std::uint32_t>(b[off + 1]) << 8);
 }
 
+std::uint32_t le24(std::span<const std::uint8_t> b, std::size_t off) {
+    return static_cast<std::uint32_t>(b[off]) |
+           (static_cast<std::uint32_t>(b[off + 1]) << 8) |
+           (static_cast<std::uint32_t>(b[off + 2]) << 16);
+}
+
 bool startsWith(std::span<const std::uint8_t> data, std::string_view text) {
     if (data.size() < text.size()) {
         return false;
@@ -139,7 +145,30 @@ std::expected<ImageProbe, std::string> probeImage(std::span<const std::uint8_t> 
         }
         return probe;
     }
-    return std::unexpected(std::string("unsupported image container; expected png, jpeg, gif, or bmp"));
+    if (bytes.size() >= 12 &&
+        bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F' &&
+        bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P') {
+        probe.format = 1002;
+        probe.extension = "webp";
+        if (bytes.size() >= 30 && bytes[12] == 'V' && bytes[13] == 'P' && bytes[14] == '8' && bytes[15] == 'X') {
+            probe.width = le24(bytes, 24) + 1;
+            probe.height = le24(bytes, 27) + 1;
+        } else if (bytes.size() >= 30 && bytes[12] == 'V' && bytes[13] == 'P' && bytes[14] == '8' && bytes[15] == ' ' &&
+                   bytes[23] == 0x9d && bytes[24] == 0x01 && bytes[25] == 0x2a) {
+            probe.width = le16(bytes, 26) & 0x3fffU;
+            probe.height = le16(bytes, 28) & 0x3fffU;
+        } else if (bytes.size() >= 25 && bytes[12] == 'V' && bytes[13] == 'P' && bytes[14] == '8' && bytes[15] == 'L' &&
+                   bytes[20] == 0x2f) {
+            const std::uint32_t bits = static_cast<std::uint32_t>(bytes[21]) |
+                                       (static_cast<std::uint32_t>(bytes[22]) << 8) |
+                                       (static_cast<std::uint32_t>(bytes[23]) << 16) |
+                                       (static_cast<std::uint32_t>(bytes[24]) << 24);
+            probe.width = (bits & 0x3fffU) + 1;
+            probe.height = ((bits >> 14) & 0x3fffU) + 1;
+        }
+        return probe;
+    }
+    return std::unexpected(std::string("unsupported image container; expected png, jpeg, gif, bmp, or webp"));
 }
 
 std::expected<AudioProbe, std::string> probeAudio(std::span<const std::uint8_t> bytes) {

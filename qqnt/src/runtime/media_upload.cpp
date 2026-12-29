@@ -21,8 +21,30 @@ using detail::fileNameOf;
 using protocol::RichMediaFile;
 using protocol::RichMediaKind;
 
+constexpr std::size_t kMd5First10mBytes = 0x98A000U;
+
 std::span<const std::uint8_t> first10m(const std::vector<std::uint8_t>& bytes) {
-    return std::span<const std::uint8_t>(bytes.data(), std::min<std::size_t>(bytes.size(), 10U * 1024U * 1024U));
+    return std::span<const std::uint8_t>(bytes.data(), std::min<std::size_t>(bytes.size(), kMd5First10mBytes));
+}
+
+bool isLoadableRef(std::string_view ref) {
+    if (ref.empty()) return false;
+    if (ref.starts_with("http://") || ref.starts_with("https://") ||
+        ref.starts_with("file://") || ref.starts_with("base64://")) {
+        return true;
+    }
+    std::error_code ec;
+    return std::filesystem::exists(std::filesystem::path(ref), ec);
+}
+
+std::string selectMediaRef(const protocol::MessageSegment& segment) {
+    if (isLoadableRef(segment.fileId)) {
+        return segment.fileId;
+    }
+    if (!segment.url.empty()) {
+        return segment.url;
+    }
+    return segment.fileId;
 }
 
 std::uint32_t nextRandomU32() {
@@ -119,8 +141,8 @@ void detail::uploadRich(
     const auto kind = segment.kind == protocol::SegmentKind::Record
                           ? RichMediaKind::Record
                           : (segment.kind == protocol::SegmentKind::Video ? RichMediaKind::Video : RichMediaKind::Image);
-    const std::string ref = !segment.fileId.empty() ? segment.fileId : segment.url;
-    net::loadResource(session->eventLoop(), ref, [=, &segment, callback = std::move(callback)](auto loaded) mutable {
+    const std::string ref = selectMediaRef(segment);
+    net::loadResource(session->eventLoop(), ref, [session, isGroup, peerUin, peerUid, kind, ref, &segment, callback = std::move(callback)](auto loaded) mutable {
         if (!loaded.has_value()) {
             callback(std::unexpected(loaded.error()));
             return;
@@ -149,14 +171,15 @@ void detail::uploadRich(
             callback(std::unexpected(main.error()));
             return;
         }
+        auto mainFile = std::make_shared<RichMediaFile>(std::move(*main));
         auto onError = callback;
-        auto sendUpload = [=, &segment, callback = std::move(callback)](std::optional<RichMediaFile> cover) mutable {
-            const auto random = static_cast<std::uint64_t>(segment.fileSize ^ main->bytes.size() ^ peerUin);
+        auto sendUpload = [session, isGroup, peerUin, peerUid, kind, mainFile, &segment, callback = std::move(callback)](std::optional<RichMediaFile> cover) mutable {
+            const auto random = static_cast<std::uint64_t>(segment.fileSize ^ mainFile->bytes.size() ^ peerUin);
             auto payload = protocol::buildRichUploadOidb(
-                kind, isGroup, isGroup ? peerUin : 0, peerUid, *main, cover ? &*cover : nullptr,
+                kind, isGroup, isGroup ? peerUin : 0, peerUid, *mainFile, cover ? &*cover : nullptr,
                 segment.subType, segment.summary, random == 0 ? 1 : random);
             detail::sendMediaRequest(session, protocol::oidbTrpcCommand(protocol::richUploadCommand(kind, isGroup), 100), std::move(payload),
-                [=, &segment, callback = std::move(callback)](auto body) mutable {
+                [session, isGroup, kind, mainFile, &segment, callback = std::move(callback)](auto body) mutable {
                     if (!body.has_value()) {
                         callback(std::unexpected(body.error()));
                         return;
@@ -185,16 +208,17 @@ void detail::uploadRich(
                         finish(*parsed);
                         return;
                     }
-                    withHighwaySession(session, [=, finish = std::move(finish), callback = std::move(callback), parsed = std::move(*parsed)](auto ticket) mutable {
+                    withHighwaySession(session, [session, isGroup, kind, mainFile, finish = std::move(finish), callback = std::move(callback), parsed = std::move(*parsed)](auto ticket) mutable {
                         if (!ticket.has_value()) {
                             callback(std::unexpected(ticket.error()));
                             return;
                         }
                         auto ext = protocol::buildNtv2HighwayExt(
                             parsed.fileUuid, parsed.uKey, parsed.fileSha1Hex, parsed.httpUrls, parsed.msgInfo);
+                        auto fileBytes = std::move(mainFile->bytes);
                         putHighway(session, *ticket, protocol::richHighwayCommandId(kind, isGroup, false), std::move(ext),
-                                   main->bytes, parsed.httpUrls,
-                                   [=, finish = std::move(finish), callback = std::move(callback)](auto put) mutable {
+                                   std::move(fileBytes), parsed.httpUrls,
+                                   [finish = std::move(finish), callback = std::move(callback), parsed = std::move(parsed)](auto put) mutable {
                                        if (!put.has_value()) {
                                            callback(std::unexpected(put.error()));
                                            return;

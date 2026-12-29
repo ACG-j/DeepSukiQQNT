@@ -78,14 +78,16 @@ struct PrivateFileDownloadInfo {
     std::uint64_t fileSize,
     std::span<const std::uint8_t> sha1,
     std::span<const std::uint8_t> triSha1,
-    std::span<const std::uint8_t> md5);
+    std::span<const std::uint8_t> md5,
+    std::uint32_t busId = 102);
 
 [[nodiscard]] std::expected<GroupFsUploadTicket, std::string> parseGroupFileUploadOidb(
     std::span<const std::uint8_t> payload);
 
 [[nodiscard]] std::vector<std::uint8_t> buildGroupFileDownloadOidb(
     std::uint64_t groupUin,
-    std::string_view fileId);
+    std::string_view fileId,
+    std::uint32_t busId = 102);
 
 [[nodiscard]] std::expected<std::string, std::string> parseGroupFileDownloadOidb(
     std::span<const std::uint8_t> payload,
@@ -93,13 +95,15 @@ struct PrivateFileDownloadInfo {
 
 [[nodiscard]] std::vector<std::uint8_t> buildGroupFileDeleteOidb(
     std::uint64_t groupUin,
-    std::string_view fileId);
+    std::string_view fileId,
+    std::uint32_t busId = 102);
 
 [[nodiscard]] std::vector<std::uint8_t> buildGroupFileMoveOidb(
     std::uint64_t groupUin,
     std::string_view fileId,
     std::string_view parentFolderId,
-    std::string_view destFolderId);
+    std::string_view destFolderId,
+    std::uint32_t busId = 102);
 
 [[nodiscard]] std::vector<std::uint8_t> buildGroupFolderCreateOidb(
     std::uint64_t groupUin,
@@ -140,7 +144,8 @@ struct PrivateFileDownloadInfo {
 [[nodiscard]] std::vector<std::uint8_t> buildGroupFileFeedOidb(
     std::uint64_t groupUin,
     std::string_view fileId,
-    std::uint32_t random);
+    std::uint32_t random,
+    std::uint32_t busId = 102);
 
 [[nodiscard]] std::vector<std::uint8_t> buildFileUploadExt(
     std::uint64_t senderUin,
@@ -155,7 +160,8 @@ struct PrivateFileDownloadInfo {
     std::span<const std::uint8_t> uploadKey,
     std::string_view host,
     std::uint32_t port,
-    bool group);
+    bool group,
+    std::uint32_t busId = 102);
 
 [[nodiscard]] std::vector<std::uint8_t> buildOfflineFileUploadOidb(
     std::string_view senderUid,

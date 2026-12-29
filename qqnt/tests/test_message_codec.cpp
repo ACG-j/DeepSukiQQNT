@@ -419,3 +419,63 @@ TEST_CASE("Message codec decodes group and private flash images (CommonElem serv
     REQUIRE(plainMsg.segments.size() == 1);
     CHECK(plainMsg.segments[0].kind == protocol::SegmentKind::Text);
 }
+
+TEST_CASE("parseMsgPush decodes CommonElem 48 video and record business types", "[message_codec]") {
+    auto buildRichPush = [](std::uint32_t busiType, std::string_view fileId, std::string_view path) {
+        ProtoWriter elemBody;
+        elemBody.nestedField(1, [&](ProtoWriter& body) {
+            body.nestedField(1, [&](ProtoWriter& idx) {
+                idx.stringField(2, fileId);
+            });
+            body.nestedField(2, [&](ProtoWriter& media) {
+                media.stringField(1, path);
+                media.stringField(3, "multimedia.nt.qq.com.cn");
+            });
+        });
+        ProtoWriter push;
+        push.nestedField(1, [&](ProtoWriter& cm) {
+            cm.nestedField(1, [](ProtoWriter& h) {
+                h.varintField(1, 20001);
+                h.nestedField(8, [](ProtoWriter& g) { g.varintField(1, 90001); });
+            });
+            cm.nestedField(2, [](ProtoWriter& ch) {
+                ch.varintField(1, 82);
+                ch.varintField(5, 77);
+                ch.varintField(6, 1700000001);
+            });
+            cm.nestedField(3, [&](ProtoWriter& b) {
+                b.nestedField(1, [&](ProtoWriter& rt) {
+                    rt.nestedField(2, [&](ProtoWriter& elem) {
+                        elem.nestedField(53, [&](ProtoWriter& ce) {
+                            ce.varintField(1, 48);
+                            ce.bytesField(2, elemBody.data());
+                            ce.varintField(3, busiType);
+                        });
+                    });
+                });
+            });
+        });
+        return push;
+    };
+
+    for (const auto busiType : {11U, 21U}) {
+        const auto ev = protocol::parseMsgPush(buildRichPush(busiType, "vid-uuid", "/download?vid=1").data(), 10001);
+        REQUIRE(ev.has_value());
+        const auto& msg = std::get<protocol::BotMessage>(*ev);
+        REQUIRE(msg.segments.size() == 1);
+        CHECK(msg.segments[0].kind == protocol::SegmentKind::Video);
+        CHECK(msg.segments[0].fileId == "vid-uuid");
+        CHECK(msg.segments[0].busiType == busiType);
+        CHECK(msg.segments[0].summary == "[视频]");
+    }
+    for (const auto busiType : {12U, 22U}) {
+        const auto ev = protocol::parseMsgPush(buildRichPush(busiType, "rec-uuid", "/download?rec=1").data(), 10001);
+        REQUIRE(ev.has_value());
+        const auto& msg = std::get<protocol::BotMessage>(*ev);
+        REQUIRE(msg.segments.size() == 1);
+        CHECK(msg.segments[0].kind == protocol::SegmentKind::Record);
+        CHECK(msg.segments[0].fileId == "rec-uuid");
+        CHECK(msg.segments[0].busiType == busiType);
+        CHECK(msg.segments[0].summary == "[语音]");
+    }
+}

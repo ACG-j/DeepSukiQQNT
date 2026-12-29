@@ -5,6 +5,7 @@
 #include <vector>
 
 import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.net.http_response_reader;
 import deepsuki.qqnt.net.http_server;
 import deepsuki.qqnt.net.websocket;
 
@@ -55,4 +56,19 @@ TEST_CASE("WebSocket frame length switches at both extended boundaries", "[http-
         CHECK(length == size);
         CHECK(frame[2 + extra] == 0x42);
     }
+}
+
+TEST_CASE("HttpResponseReader extracts Location and Content-Disposition headers", "[http]") {
+    deepsuki::qqnt::net::detail::HttpResponseReader reader(1024);
+    const std::string_view raw =
+        "HTTP/1.1 302 Found\r\n"
+        "Location: https://cdn.example.com/file.bin\r\n"
+        "Content-Disposition: attachment; filename=\"file.bin\"\r\n"
+        "Content-Length: 0\r\n\r\n";
+    auto res = reader.feed(raw);
+    REQUIRE(res.has_value());
+    REQUIRE(res->has_value());
+    CHECK((*res)->status == 302);
+    CHECK((*res)->location == "https://cdn.example.com/file.bin");
+    CHECK((*res)->contentDisposition == "attachment; filename=\"file.bin\"");
 }

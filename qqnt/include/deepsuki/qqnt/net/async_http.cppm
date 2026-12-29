@@ -20,6 +20,7 @@ void asyncHttp(
     std::string body,
     std::size_t maxBodyBytes,
     std::function<void(std::expected<AsyncHttpResponse, std::string>)> callback,
-    HttpProxy proxy = {});
+    HttpProxy proxy = {},
+    double timeoutSeconds = 120.0);
 
 } // namespace deepsuki::qqnt::net

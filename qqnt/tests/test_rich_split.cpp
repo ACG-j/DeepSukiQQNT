@@ -31,7 +31,7 @@ TEST_CASE("Rich media keeps probe failures separate from image description fallb
     const Bytes unknown{'a', 'b', 'c'};
     const auto probe = protocol::probeImage(unknown);
     REQUIRE_FALSE(probe.has_value());
-    CHECK(probe.error() == "unsupported image container; expected png, jpeg, gif, or bmp");
+    CHECK(probe.error() == "unsupported image container; expected png, jpeg, gif, bmp, or webp");
     const auto fallback = protocol::describeImage(unknown, "custom");
     CHECK(fallback.fileName == "custom.jpg");
     CHECK(fallback.picFormat == 1000);
@@ -237,4 +237,49 @@ TEST_CASE("Rich media message elements wrap compatQMsg only for images", "[rich_
     CHECK_FALSE(protocol::extractRecordRichTextCompat(Bytes{0x22, 0x00}).has_value());
     CHECK_FALSE(protocol::extractRecordRichTextCompat(Bytes{0x0a, 0x01, 'x'}).has_value());
     CHECK_FALSE(protocol::extractRecordRichTextCompat(Bytes{0x22, 0x05, 0x01}).has_value());
+}
+
+TEST_CASE("probeImage recognizes WebP VP8X, VP8, and VP8L containers", "[rich_split]") {
+    // VP8X: 320x240 (stored as 319=0x00013f, 239=0x0000ef)
+    Bytes vp8x{
+        'R', 'I', 'F', 'F', 0x16, 0x00, 0x00, 0x00, 'W', 'E', 'B', 'P',
+        'V', 'P', '8', 'X', 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x3f, 0x01, 0x00, 0xef, 0x00, 0x00
+    };
+    const auto pX = protocol::probeImage(vp8x);
+    REQUIRE(pX.has_value());
+    CHECK(pX->format == 1002);
+    CHECK(pX->extension == "webp");
+    CHECK(pX->width == 320);
+    CHECK(pX->height == 240);
+
+    // VP8 (lossy): 640x480
+    Bytes vp8{
+        'R', 'I', 'F', 'F', 0x16, 0x00, 0x00, 0x00, 'W', 'E', 'B', 'P',
+        'V', 'P', '8', ' ', 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x9d, 0x01, 0x2a, 0x80, 0x02, 0xe0, 0x01
+    };
+    const auto pV = protocol::probeImage(vp8);
+    REQUIRE(pV.has_value());
+    CHECK(pV->format == 1002);
+    CHECK(pV->extension == "webp");
+    CHECK(pV->width == 640);
+    CHECK(pV->height == 480);
+
+    // VP8L (lossless): 16x8 (width-1=15, height-1=7)
+    const std::uint32_t bits = 15U | (7U << 14);
+    Bytes vp8l{
+        'R', 'I', 'F', 'F', 0x11, 0x00, 0x00, 0x00, 'W', 'E', 'B', 'P',
+        'V', 'P', '8', 'L', 0x05, 0x00, 0x00, 0x00, 0x2f,
+        static_cast<std::uint8_t>(bits & 0xffU),
+        static_cast<std::uint8_t>((bits >> 8) & 0xffU),
+        static_cast<std::uint8_t>((bits >> 16) & 0xffU),
+        static_cast<std::uint8_t>((bits >> 24) & 0xffU),
+    };
+    const auto pL = protocol::probeImage(vp8l);
+    REQUIRE(pL.has_value());
+    CHECK(pL->format == 1002);
+    CHECK(pL->extension == "webp");
+    CHECK(pL->width == 16);
+    CHECK(pL->height == 8);
 }

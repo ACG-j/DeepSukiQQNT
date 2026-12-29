@@ -11,6 +11,48 @@ import mcpplibs.mwrap.trantor;
 namespace deepsuki::qqnt::net {
 namespace {
 
+constexpr int kMaxRedirects = 5;
+
+std::string formatHostHeader(const ParsedEndpointUrl& endpoint) {
+    const auto host = endpoint.host.find(':') == std::string::npos
+        ? endpoint.host : "[" + endpoint.host + "]";
+    const std::uint16_t defaultPort = endpoint.scheme == "https" ? 443 : 80;
+    if (endpoint.port == 0 || endpoint.port == defaultPort) {
+        return host;
+    }
+    return host + ":" + std::to_string(endpoint.port);
+}
+
+bool isRedirectStatus(int status) {
+    return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+}
+
+std::optional<ParsedEndpointUrl> resolveRedirectUrl(const ParsedEndpointUrl& base, std::string_view location) {
+    if (location.empty()) return std::nullopt;
+    if (location.starts_with("http://") || location.starts_with("https://")) {
+        return parseSimpleUrl(location);
+    }
+    std::string full = base.scheme + "://" + formatHostHeader(base);
+    if (location.starts_with("//")) {
+        full = base.scheme + ":" + std::string(location);
+    } else if (location.starts_with('/')) {
+        full.append(location);
+    } else {
+        std::string_view basePath = base.path.empty() ? "/" : base.path;
+        if (const auto q = basePath.find_first_of("?#"); q != std::string_view::npos) {
+            basePath = basePath.substr(0, q);
+        }
+        const auto slash = basePath.rfind('/');
+        if (slash != std::string_view::npos) {
+            full.append(basePath.substr(0, slash + 1));
+        } else {
+            full.push_back('/');
+        }
+        full.append(location);
+    }
+    return parseSimpleUrl(full);
+}
+
 struct HttpJob : std::enable_shared_from_this<HttpJob> {
     trantor::EventLoop* loop{nullptr};
     std::string method;
@@ -18,6 +60,9 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
     HttpProxy proxy;
     std::unordered_map<std::string, std::string> headers;
     std::string requestBody;
+    std::size_t maxBodyBytes{8U * 1024U * 1024U};
+    double timeoutSeconds{120.0};
+    int redirectsLeft{kMaxRedirects};
     detail::HttpResponseReader reader;
     detail::HttpProxyHandshake proxyHandshake;
     bool proxyHandshakePending{false};
@@ -29,7 +74,7 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
     bool settled{false};
     trantor::TimerId timeoutTimer{0};
 
-    HttpJob(std::size_t limit, bool head) : reader(limit, head) {}
+    HttpJob(std::size_t limit, bool head) : maxBodyBytes(limit), reader(limit, head) {}
 
     void finish(std::expected<AsyncHttpResponse, std::string> result) {
         if (settled) {
@@ -49,13 +94,45 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
         }
     }
 
+    void followRedirect(ParsedEndpointUrl nextEndpoint, int status) {
+        if (redirectsLeft <= 0) {
+            finish(std::unexpected(std::string("HTTP too many redirects")));
+            return;
+        }
+        --redirectsLeft;
+        client.reset();
+        resolver.reset();
+        proxyHandshakePending = false;
+        proxyHandshake = {};
+        requestSent = false;
+        endpoint = std::move(nextEndpoint);
+        if ((status == 301 || status == 302 || status == 303) && method != "HEAD") {
+            method = "GET";
+            requestBody.clear();
+        }
+        reader = detail::HttpResponseReader(maxBodyBytes, method == "HEAD");
+        start();
+    }
+
     void feedResponseBytes(std::string_view bytes, bool eof) {
         if (settled) {
             return;
         }
         auto result = reader.feed(bytes, eof);
-        if (!result) finish(std::unexpected(std::move(result.error())));
-        else if (*result) finish(std::move(**result));
+        if (!result) {
+            finish(std::unexpected(std::move(result.error())));
+        } else if (*result) {
+            if (isRedirectStatus((*result)->status) && !(*result)->location.empty()) {
+                auto next = resolveRedirectUrl(endpoint, (*result)->location);
+                if (!next.has_value() || (next->scheme != "http" && next->scheme != "https")) {
+                    finish(std::unexpected(std::string("HTTP redirect target URL is invalid")));
+                    return;
+                }
+                followRedirect(std::move(*next), (*result)->status);
+                return;
+            }
+            finish(std::move(**result));
+        }
     }
 
     void sendRequest(const trantor::TcpConnectionPtr& conn) {
@@ -66,17 +143,22 @@ struct HttpJob : std::enable_shared_from_this<HttpJob> {
         std::ostringstream req;
         const std::string path = endpoint.path.empty() ? "/" : endpoint.path;
         req << method << " " << path << " HTTP/1.1\r\n";
-        const auto host = endpoint.host.find(':') == std::string::npos
-            ? endpoint.host : "[" + endpoint.host + "]";
-        req << "Host: " << host << ":" << endpoint.port << "\r\n";
+        req << "Host: " << formatHostHeader(endpoint) << "\r\n";
         req << "Connection: close\r\n";
         req << "Accept-Encoding: identity\r\n";
         bool hasLengthHeader = false;
+        bool hasUserAgent = false;
         for (const auto& [name, value] : headers) {
-            if (toLowerAscii(name) == "content-length") {
+            const auto lower = toLowerAscii(name);
+            if (lower == "content-length") {
                 hasLengthHeader = true;
+            } else if (lower == "user-agent") {
+                hasUserAgent = true;
             }
             req << name << ": " << value << "\r\n";
+        }
+        if (!hasUserAgent) {
+            req << "User-Agent: DeepSukiQQNT/1.0\r\n";
         }
         if (!hasLengthHeader) {
             req << "Content-Length: " << requestBody.size() << "\r\n";
@@ -236,7 +318,8 @@ void asyncHttp(
     std::string body,
     std::size_t maxBodyBytes,
     std::function<void(std::expected<AsyncHttpResponse, std::string>)> callback,
-    HttpProxy proxy) {
+    HttpProxy proxy,
+    double timeoutSeconds) {
     if (loop == nullptr) {
         if (callback) {
             callback(std::unexpected(std::string("HTTP request requires an EventLoop")));
@@ -257,9 +340,10 @@ void asyncHttp(
     job->proxy = std::move(proxy);
     job->headers = std::move(headers);
     job->requestBody = std::move(body);
+    job->timeoutSeconds = timeoutSeconds > 0.0 ? timeoutSeconds : 120.0;
     job->callback = std::move(callback);
     loop->runInLoop([job] {
-        job->timeoutTimer = job->loop->runAfter(15.0, [weak = job->weak_from_this()] {
+        job->timeoutTimer = job->loop->runAfter(job->timeoutSeconds, [weak = job->weak_from_this()] {
             if (auto active = weak.lock()) active->finish(std::unexpected(std::string("HTTP request timed out")));
         });
         job->start();

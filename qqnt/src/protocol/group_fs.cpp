@@ -15,14 +15,18 @@ using group_fs_request_ids::kFileBusId;
 
 }  // namespace
 
-std::vector<std::uint8_t> buildGroupFileDeleteOidb(std::uint64_t groupUin, std::string_view fileId) {
+std::vector<std::uint8_t> buildGroupFileDeleteOidb(
+    std::uint64_t groupUin,
+    std::string_view fileId,
+    std::uint32_t busId) {
+    const std::uint32_t effectiveBusId = busId == 0 ? kFileBusId : busId;
     ProtoWriter body;
     body.nestedField(
         4,
         [&](ProtoWriter& req) {
             req.varintField(1, groupUin);
             req.varintField(2, kApplicationId);
-            req.varintField(3, kFileBusId);
+            req.varintField(3, effectiveBusId);
             req.stringField(5, fileId);
         },
         true);
@@ -33,14 +37,16 @@ std::vector<std::uint8_t> buildGroupFileMoveOidb(
     std::uint64_t groupUin,
     std::string_view fileId,
     std::string_view parentFolderId,
-    std::string_view destFolderId) {
+    std::string_view destFolderId,
+    std::uint32_t busId) {
+    const std::uint32_t effectiveBusId = busId == 0 ? kFileBusId : busId;
     ProtoWriter body;
     body.nestedField(
         6,
         [&](ProtoWriter& req) {
             req.varintField(1, groupUin);
             req.varintField(2, kApplicationId);
-            req.varintField(3, kFileBusId);
+            req.varintField(3, effectiveBusId);
             req.stringField(4, fileId);
             req.stringField(5, parentFolderId);
             req.stringField(6, destFolderId);

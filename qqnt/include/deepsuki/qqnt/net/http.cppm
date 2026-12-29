@@ -13,6 +13,8 @@ export namespace deepsuki::qqnt::net {
 struct AsyncHttpResponse {
     int status{0};
     std::string body;
+    std::string location;
+    std::string contentDisposition;
 };
 
 struct ParsedEndpointUrl {
