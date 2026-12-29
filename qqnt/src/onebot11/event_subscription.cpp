@@ -12,11 +12,14 @@ import deepsuki.qqnt.onebot11.message_payload;
 import deepsuki.qqnt.onebot11.meta_events;
 import deepsuki.qqnt.onebot11.server_lifetime;
 import deepsuki.qqnt.onebot11.webhook_sender;
+import deepsuki.qqnt.protocol.contact_types;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.protocol.push_events;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.bot_client_callbacks;
+import deepsuki.qqnt.runtime.contact_cache;
 import deepsuki.qqnt.runtime.message_id_store;
+import deepsuki.qqnt.session.bot_session;
 
 namespace deepsuki::qqnt::onebot11 {
 
@@ -118,12 +121,21 @@ void EventSubscription::onMessage(const protocol::BotMessage& msg, int64_t messa
             {"font", 0},
         };
         if (msg.chatType == protocol::ChatType::Group) {
+            const char* role = "member";
+            if (auto member = current->client->contacts().findGroupMember(msg.peerUin, msg.senderUin);
+                member.has_value()) {
+                if (member->permission == protocol::GroupMemberPermission::Owner) {
+                    role = "owner";
+                } else if (member->permission == protocol::GroupMemberPermission::Admin) {
+                    role = "admin";
+                }
+            }
             ev["group_id"] = msg.peerUin;
             ev["sender"] = {
                 {"user_id", msg.senderUin},
                 {"nickname", msg.senderName.empty() ? msg.senderCard : msg.senderName},
                 {"card", msg.senderCard},
-                {"role", "member"},
+                {"role", role},
             };
         } else {
             ev["sender"] = {
@@ -270,6 +282,41 @@ void EventSubscription::onNotice(const protocol::PushEvent& notice) {
             {"action", nudge->action},
             {"suffix", nudge->suffix},
         });
+    } else if (const auto* fnudge = std::get_if<protocol::FriendNudgeNotice>(&notice)) {
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "notice"},
+            {"notice_type", "notify"},
+            {"sub_type", "poke"},
+            {"user_id", fnudge->operatorUin},
+            {"sender_id", fnudge->operatorUin},
+            {"target_id", fnudge->targetUin},
+            {"action", fnudge->action},
+            {"suffix", fnudge->suffix},
+        });
+    } else if (const auto* mute = std::get_if<protocol::GroupMuteNotice>(&notice)) {
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "notice"},
+            {"notice_type", "group_ban"},
+            {"sub_type", mute->duration == 0 ? "lift_ban" : "ban"},
+            {"group_id", mute->groupUin},
+            {"operator_id", mute->operatorUin},
+            {"user_id", mute->targetUin},
+            {"duration", mute->duration},
+        });
+    } else if (const auto* admin = std::get_if<protocol::GroupAdminNotice>(&notice)) {
+        broadcastEvent({
+            {"time", now},
+            {"self_id", meta.selfId()},
+            {"post_type", "notice"},
+            {"notice_type", "group_admin"},
+            {"sub_type", admin->isSet ? "set" : "unset"},
+            {"group_id", admin->groupUin},
+            {"user_id", admin->targetUin},
+        });
     } else if (const auto* react = std::get_if<protocol::GroupReactionNotice>(&notice)) {
         const auto msgId = client->messageStore().findIdBySeq(
             protocol::ChatType::Group, react->groupUin, react->sequence);
@@ -324,29 +371,97 @@ void EventSubscription::onRequest(const protocol::PushEvent& reqEv) {
             {"flag", fr->sourceUid},
         });
     } else if (const auto* jr = std::get_if<protocol::GroupJoinRequestNotice>(&reqEv)) {
-        broadcastEvent({
-            {"time", now},
-            {"self_id", meta.selfId()},
-            {"post_type", "request"},
-            {"request_type", "group"},
-            {"sub_type", "add"},
-            {"group_id", jr->groupUin},
-            {"user_id", jr->targetUin},
-            {"comment", jr->comment},
-            {"flag", std::to_string(jr->groupUin) + ":0:1"},
-        });
+        const uint64_t groupUin = jr->groupUin;
+        const uint64_t targetUin = jr->targetUin;
+        const std::string targetUid = jr->targetUid;
+        const std::string comment = jr->comment;
+        const uint64_t selfId = meta.selfId();
+        auto emitJoin = [weak = weak_from_this(), now, selfId, groupUin, targetUin, comment](uint64_t seq) {
+            if (auto self = weak.lock(); self && self->lifetime->running.load()) {
+                self->broadcastEvent({
+                    {"time", now},
+                    {"self_id", selfId},
+                    {"post_type", "request"},
+                    {"request_type", "group"},
+                    {"sub_type", "add"},
+                    {"group_id", groupUin},
+                    {"user_id", targetUin},
+                    {"comment", comment},
+                    {"flag", std::to_string(groupUin) + ":" + std::to_string(seq) + ":1"},
+                });
+            }
+        };
+        if (client->session() && client->session()->isOnline()) {
+            client->fetchGroupNotifications(
+                20, false,
+                [groupUin, targetUin, targetUid, emitJoin = std::move(emitJoin)](auto res) {
+                    uint64_t seq = 0;
+                    if (res.has_value()) {
+                        for (const auto& item : *res) {
+                            if (item.groupUin != groupUin ||
+                                item.kind != protocol::BotGroupNotificationKind::JoinRequest) {
+                                continue;
+                            }
+                            if ((!targetUid.empty() && item.targetUid == targetUid) ||
+                                (targetUin != 0 && item.targetUin == targetUin)) {
+                                seq = item.sequence;
+                                break;
+                            }
+                        }
+                    }
+                    emitJoin(seq);
+                });
+        } else {
+            emitJoin(0);
+        }
     } else if (const auto* inv = std::get_if<protocol::GroupInviteNotice>(&reqEv)) {
-        broadcastEvent({
-            {"time", now},
-            {"self_id", meta.selfId()},
-            {"post_type", "request"},
-            {"request_type", "group"},
-            {"sub_type", "invite"},
-            {"group_id", inv->groupUin},
-            {"user_id", inv->targetUin},
-            {"comment", ""},
-            {"flag", std::to_string(inv->groupUin) + ":0:22"},
-        });
+        const uint64_t groupUin = inv->groupUin;
+        const uint64_t targetUin = inv->targetUin;
+        const std::string targetUid = inv->targetUid;
+        const uint64_t selfId = meta.selfId();
+        auto emitInvite = [weak = weak_from_this(), now, selfId, groupUin, targetUin](uint64_t seq) {
+            if (auto self = weak.lock(); self && self->lifetime->running.load()) {
+                self->broadcastEvent({
+                    {"time", now},
+                    {"self_id", selfId},
+                    {"post_type", "request"},
+                    {"request_type", "group"},
+                    {"sub_type", "invite"},
+                    {"group_id", groupUin},
+                    {"user_id", targetUin},
+                    {"comment", ""},
+                    {"flag", std::to_string(groupUin) + ":" + std::to_string(seq) + ":22"},
+                });
+            }
+        };
+        if (client->session() && client->session()->isOnline()) {
+            client->fetchGroupNotifications(
+                20, false,
+                [groupUin, targetUin, targetUid, emitInvite = std::move(emitInvite)](auto res) {
+                    uint64_t seq = 0;
+                    if (res.has_value()) {
+                        for (const auto& item : *res) {
+                            const bool isInvite =
+                                item.kind == protocol::BotGroupNotificationKind::InviteSelf ||
+                                item.kind == protocol::BotGroupNotificationKind::InviteOther;
+                            if (item.groupUin != groupUin || !isInvite) {
+                                continue;
+                            }
+                            if ((!targetUid.empty() && item.targetUid == targetUid) ||
+                                (targetUin != 0 && item.targetUin == targetUin) || seq == 0) {
+                                seq = item.sequence;
+                                if ((!targetUid.empty() && item.targetUid == targetUid) ||
+                                    (targetUin != 0 && item.targetUin == targetUin)) {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    emitInvite(seq);
+                });
+        } else {
+            emitInvite(0);
+        }
     }
 }
 

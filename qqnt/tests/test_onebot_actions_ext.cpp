@@ -301,3 +301,38 @@ TEST_CASE("Avatar extra, set_qq_profile OIDB, and validation for new profile/ava
     CHECK(invoke(loop, server, "set_group_portrait", {{"group_id", 666001}, {"file", "base64://YQ=="}}).at("retcode") == 10003);
     CHECK(invoke(loop, server, "qzone_like", {}).at("retcode") == 10003);
 }
+
+TEST_CASE("Phase 3 wired group file, set_group_owner, and extended set_online_status actions validate params", "[onebot_ext]") {
+    trantor::EventLoopThread thread;
+    thread.run();
+    auto* loop = thread.getLoop();
+    auto session = std::make_shared<session::BotSession>(loop, session::BotSessionConfig{});
+    auto client = std::make_shared<runtime::BotClient>(session);
+    onebot11::OneBot11Config cfg;
+    cfg.enableHttp = cfg.enableWs = cfg.enableHeartbeats = false;
+    onebot11::OneBot11Server server(loop, client, cfg);
+
+    // Group file actions routed and validated (10002 missing params, 10003 offline session)
+    CHECK(invoke(loop, server, "get_group_files_by_folder", {}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "get_group_files_by_folder", {{"group_id", 666001}, {"folder_id", "/sub"}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "get_group_file_system_info", {}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "get_group_file_system_info", {{"group_id", 666001}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "move_group_file", {{"group_id", 666001}}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "move_group_file", {{"group_id", 666001}, {"file_id", "/a.txt"}, {"target_directory", "/sub"}}).at("retcode") == 10003);
+    CHECK(invoke(loop, server, "rename_group_file_folder", {{"group_id", 666001}}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "rename_group_file_folder", {{"group_id", 666001}, {"folder_id", "/sub"}, {"new_folder_name", "renamed"}}).at("retcode") == 10003);
+
+    // set_group_owner wired to BotClient::transferGroupOwner
+    CHECK(invoke(loop, server, "set_group_owner", {{"group_id", 666001}}).at("retcode") == 10002);
+    CHECK(invoke(loop, server, "set_group_owner", {{"group_id", 666001}, {"user_id", 10001}}).at("retcode") == 10003);
+
+    // set_online_status accepts ext_status, battery_status, and custom fields
+    CHECK(invoke(loop, server, "set_online_status", {
+        {"status", 10},
+        {"ext_status", 1000},
+        {"battery_status", 80},
+        {"custom_face_id", 123},
+        {"custom_wording", "coding"},
+        {"custom_face_type", 1},
+    }).at("retcode") == 10003);
+}

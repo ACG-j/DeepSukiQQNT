@@ -21,6 +21,11 @@ void getGroupFiles(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void getGroupFileSystemInfo(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 void getGroupFileUrl(
     runtime::BotClient& client,
     const nlohmann::json& params,

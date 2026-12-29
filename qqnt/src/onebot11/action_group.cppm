@@ -69,6 +69,11 @@ void setGroupAdmin(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void setGroupOwner(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 void getGroupShutList(
     runtime::BotClient& client,
     const nlohmann::json& params,
