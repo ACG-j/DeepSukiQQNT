@@ -17,7 +17,10 @@ void prepareForwardImages(
     std::vector<protocol::MessageSegment*> pending;
     for (const auto index : inlineNodes) {
         for (auto& part : (*state)[index].content) {
-            if (part.kind == protocol::SegmentKind::Image && part.preparedElems.empty() && part.rawElem.empty()) {
+            const bool isRich = part.kind == protocol::SegmentKind::Image ||
+                                part.kind == protocol::SegmentKind::Record ||
+                                part.kind == protocol::SegmentKind::Video;
+            if (isRich && part.preparedElems.empty() && part.rawElem.empty()) {
                 pending.push_back(&part);
             }
         }

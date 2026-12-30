@@ -7,6 +7,7 @@ import deepsuki.qqnt.protocol.message_codec;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.runtime.contact_cache;
 import deepsuki.qqnt.runtime.contact_directory;
+import deepsuki.qqnt.runtime.media_access;
 import deepsuki.qqnt.runtime.media_pipeline;
 import deepsuki.qqnt.runtime.message_id_store;
 import deepsuki.qqnt.runtime.outbound_types;
@@ -25,13 +26,48 @@ std::uint64_t peerUinOf(const protocol::OutboundMessageTarget& target) {
     return target.chatType == protocol::ChatType::Group ? target.groupUin : target.peerUin;
 }
 
+bool needsCachedUrlLookup(const protocol::MessageSegment& seg) {
+    if (seg.kind != protocol::SegmentKind::Image &&
+        seg.kind != protocol::SegmentKind::Record &&
+        seg.kind != protocol::SegmentKind::Video) {
+        return false;
+    }
+    if (!seg.preparedElems.empty() || !seg.url.empty() || seg.fileId.empty()) {
+        return false;
+    }
+    if (seg.fileId.starts_with("http://") || seg.fileId.starts_with("https://") ||
+        seg.fileId.starts_with("file://") || seg.fileId.starts_with("base64://")) {
+        return false;
+    }
+    std::error_code ec;
+    return !std::filesystem::exists(std::filesystem::path(seg.fileId), ec);
+}
+
+void collectCachedMediaTargets(
+    std::vector<protocol::MessageSegment>& segs,
+    std::vector<protocol::MessageSegment*>& out) {
+    for (auto& seg : segs) {
+        if (needsCachedUrlLookup(seg)) {
+            out.push_back(&seg);
+        } else if (seg.kind == protocol::SegmentKind::Forward) {
+            for (auto& node : seg.forwardNodes) {
+                collectCachedMediaTargets(node.content, out);
+            }
+        }
+    }
+}
+
 } // namespace
 
 MessageSender::MessageSender(
     std::shared_ptr<ContactDirectory> directory,
     std::shared_ptr<MessageIdStore> messageStore,
-    std::stop_token stop)
-    : directory_(std::move(directory)), messageStore_(std::move(messageStore)), stop_(std::move(stop)) {}
+    std::stop_token stop,
+    std::shared_ptr<MediaAccess> media)
+    : directory_(std::move(directory)),
+      messageStore_(std::move(messageStore)),
+      media_(std::move(media)),
+      stop_(std::move(stop)) {}
 
 bool MessageSender::checkOnline(const Callback& callback) const {
     if (directory_->session && directory_->session->isOnline()) {
@@ -147,57 +183,112 @@ std::shared_ptr<MessageSender> MessageSender::lockForSend(
     return sender;
 }
 
+void MessageSender::resolveCachedMediaUrls(
+    const std::shared_ptr<MessageSender>& sender,
+    std::shared_ptr<Segments> segments,
+    std::function<void()> done) {
+    auto pending = std::make_shared<std::vector<protocol::MessageSegment*>>();
+    collectCachedMediaTargets(*segments, *pending);
+    if (pending->empty()) {
+        done();
+        return;
+    }
+    auto step = std::make_shared<std::function<void()>>();
+    std::weak_ptr<std::function<void()>> weakStep = step;
+    auto idx = std::make_shared<std::size_t>(0);
+    *step = [sender, segments, pending, idx, weakStep, done = std::move(done)]() mutable {
+        while (*idx < pending->size()) {
+            auto* seg = (*pending)[(*idx)++];
+            std::optional<MessageIdStore::CachedImage> cached;
+            if (seg->kind == protocol::SegmentKind::Image) {
+                cached = sender->messageStore_->findImage(seg->fileId);
+            } else if (seg->kind == protocol::SegmentKind::Record) {
+                cached = sender->messageStore_->findRecord(seg->fileId);
+            } else if (seg->kind == protocol::SegmentKind::Video) {
+                cached = sender->messageStore_->findVideo(seg->fileId);
+            }
+            if (!cached.has_value()) {
+                continue;
+            }
+            if (!sender->media_) {
+                if (!cached->segment.url.empty()) seg->url = cached->segment.url;
+                continue;
+            }
+            const bool isGroup = cached->chatType == protocol::ChatType::Group;
+            const std::string fallbackUrl = cached->segment.url;
+            auto onUrl = [seg, fallbackUrl, next = weakStep.lock()](std::string url) {
+                if (!url.empty()) seg->url = std::move(url);
+                else if (!fallbackUrl.empty()) seg->url = fallbackUrl;
+                if (next) (*next)();
+            };
+            if (seg->kind == protocol::SegmentKind::Image) {
+                sender->media_->resolveImageDownloadUrl(isGroup, cached->peerUin, std::move(cached->segment), std::move(onUrl));
+            } else if (seg->kind == protocol::SegmentKind::Record) {
+                sender->media_->resolveRecordDownloadUrl(isGroup, cached->peerUin, std::move(cached->segment), std::move(onUrl));
+            } else {
+                sender->media_->resolveVideoDownloadUrl(isGroup, cached->peerUin, std::move(cached->segment), std::move(onUrl));
+            }
+            return;
+        }
+        done();
+    };
+    (*step)();
+}
+
 void MessageSender::prepare(
     std::weak_ptr<MessageSender> weak, Target target, Segments segments, Callback callback) {
     auto sender = lockForSend(weak, target, callback);
     if (!sender) return;
 
-    prepareOutboundSegments(
-        sender->directory_->session,
-        target.chatType,
-        peerUinOf(target),
-        target.peerUid,
-        std::move(segments),
-        // As in the original lookup, keep the sender (and its history) pinned
-        // for media preparation. The SSO reply itself only retains a weak lock.
-        [sender](std::int64_t id) -> std::optional<CachedOutboundMessage> {
-            auto rec = sender->messageStore_->findById(id);
-            if (!rec.has_value()) {
-                return std::nullopt;
-            }
-            CachedOutboundMessage cached;
-            cached.senderUin = rec->senderUin;
-            cached.senderUid = rec->senderUid;
-            cached.senderName = rec->senderName;
-            cached.time = rec->timestamp;
-            cached.segments = rec->segments;
-            return cached;
-        },
-        [weak, target, callback = std::move(callback)](
-            std::expected<PreparedOutbound, std::string> prepared) mutable {
-            // Preparation errors and upload-only success precede the second
-            // online/stop check, just as in the original send paths.
-            if (!prepared.has_value()) {
-                if (callback) {
-                    callback(std::unexpected(prepared.error()));
+    auto segHolder = std::make_shared<Segments>(std::move(segments));
+    resolveCachedMediaUrls(sender, segHolder, [weak, sender, target = std::move(target), segHolder, callback = std::move(callback)]() mutable {
+        prepareOutboundSegments(
+            sender->directory_->session,
+            target.chatType,
+            peerUinOf(target),
+            target.peerUid,
+            std::move(*segHolder),
+            // As in the original lookup, keep the sender (and its history) pinned
+            // for media preparation. The SSO reply itself only retains a weak lock.
+            [sender](std::int64_t id) -> std::optional<CachedOutboundMessage> {
+                auto rec = sender->messageStore_->findById(id);
+                if (!rec.has_value()) {
+                    return std::nullopt;
                 }
-                return;
-            }
-            if (prepared->alreadySent.has_value()) {
-                std::erase_if(prepared->segments, [](const protocol::MessageSegment& seg) {
-                    return seg.kind == protocol::SegmentKind::File;
-                });
-                if (prepared->segments.empty()) {
+                CachedOutboundMessage cached;
+                cached.senderUin = rec->senderUin;
+                cached.senderUid = rec->senderUid;
+                cached.senderName = rec->senderName;
+                cached.time = rec->timestamp;
+                cached.segments = rec->segments;
+                return cached;
+            },
+            [weak, target, callback = std::move(callback)](
+                std::expected<PreparedOutbound, std::string> prepared) mutable {
+                // Preparation errors and upload-only success precede the second
+                // online/stop check, just as in the original send paths.
+                if (!prepared.has_value()) {
                     if (callback) {
-                        SentMessageInfo info;
-                        info.protocolResult = *prepared->alreadySent;
-                        callback(std::move(info));
+                        callback(std::unexpected(prepared.error()));
                     }
                     return;
                 }
-            }
-            sendPrepared(weak, std::move(target), std::move(prepared->segments), std::move(callback));
-        });
+                if (prepared->alreadySent.has_value()) {
+                    std::erase_if(prepared->segments, [](const protocol::MessageSegment& seg) {
+                        return seg.kind == protocol::SegmentKind::File;
+                    });
+                    if (prepared->segments.empty()) {
+                        if (callback) {
+                            SentMessageInfo info;
+                            info.protocolResult = *prepared->alreadySent;
+                            callback(std::move(info));
+                        }
+                        return;
+                    }
+                }
+                sendPrepared(weak, std::move(target), std::move(prepared->segments), std::move(callback));
+            });
+    });
 }
 
 void MessageSender::sendPrepared(

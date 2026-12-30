@@ -14,6 +14,7 @@ import deepsuki.qqnt.msf.sso_types;
 import deepsuki.qqnt.protocol.message_codec;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.runtime.contact_directory;
+import deepsuki.qqnt.runtime.media_access;
 import deepsuki.qqnt.runtime.message_id_store;
 
 export namespace deepsuki::qqnt::runtime::detail {
@@ -25,7 +26,8 @@ public:
     MessageSender(
         std::shared_ptr<ContactDirectory> directory,
         std::shared_ptr<MessageIdStore> messageStore,
-        std::stop_token stop);
+        std::stop_token stop,
+        std::shared_ptr<MediaAccess> media = {});
 
     void sendGroupMessage(
         std::uint64_t groupUin,
@@ -47,6 +49,10 @@ private:
 
     static std::shared_ptr<MessageSender> lockForSend(
         const std::weak_ptr<MessageSender>& weak, const Target& target, const Callback& callback);
+    static void resolveCachedMediaUrls(
+        const std::shared_ptr<MessageSender>& sender,
+        std::shared_ptr<Segments> segments,
+        std::function<void()> done);
     static void prepare(
         std::weak_ptr<MessageSender> weak, Target target, Segments segments, Callback callback);
     static void sendPrepared(
@@ -61,6 +67,7 @@ private:
 
     const std::shared_ptr<ContactDirectory> directory_;
     const std::shared_ptr<MessageIdStore> messageStore_;
+    const std::shared_ptr<MediaAccess> media_;
     const std::stop_token stop_;
     std::atomic<std::uint64_t> clientSequence_{1000};
 };

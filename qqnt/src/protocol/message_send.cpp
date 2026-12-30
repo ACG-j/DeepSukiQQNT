@@ -89,6 +89,44 @@ std::vector<std::vector<std::uint8_t>> encodeSegmentElems(const MessageSegment& 
             }
             break;
         }
+        case SegmentKind::Dice:
+        case SegmentKind::Rps: {
+            if (!segment.rawElem.empty()) {
+                out.push_back(segment.rawElem);
+                break;
+            }
+            // Verified against QQ emoji_config.json (358->stickerId 33, 359->stickerId 34,
+            // aniStickerPackId "1", aniStickerType 2) and acidify QBigFaceExtra.kt (servtype 37).
+            const bool isDice = segment.kind == SegmentKind::Dice;
+            const std::uint32_t qsid = isDice ? 358U : 359U;
+            const std::string_view stickerId = isDice ? "33" : "34";
+            const std::string_view text = isDice ? "/骰子" : "/包剪锤";
+            const std::uint32_t maxResult = isDice ? 6U : 3U;
+
+            ProtoWriter qface;
+            qface.stringField(1, "1");
+            qface.stringField(2, stickerId);
+            qface.varintField(3, qsid);
+            qface.varintField(4, 1U);
+            qface.varintField(5, 2U);
+            if (segment.subType >= 1U && segment.subType <= maxResult) {
+                qface.stringField(6, std::to_string(segment.subType));
+            }
+            qface.stringField(7, text);
+            qface.varintField(9, 1U);
+
+            ProtoWriter elem;
+            elem.nestedField(
+                53,
+                [&](ProtoWriter& common) {
+                    common.varintField(1, 37U);
+                    common.bytesField(2, qface.data());
+                    common.varintField(3, 2U);
+                },
+                true);
+            out.push_back(elem.take());
+            break;
+        }
         case SegmentKind::Reply: {
             ProtoWriter resv;
             resv.varintField(2, 2);
@@ -182,8 +220,6 @@ std::vector<std::vector<std::uint8_t>> encodeSegmentElems(const MessageSegment& 
         case SegmentKind::Video:
         case SegmentKind::File:
         case SegmentKind::Forward:
-        case SegmentKind::Dice:
-        case SegmentKind::Rps:
         case SegmentKind::Poke:
         case SegmentKind::Raw: {
             if (!segment.rawElem.empty()) {

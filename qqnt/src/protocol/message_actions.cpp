@@ -94,4 +94,36 @@ std::expected<void, std::string> parseSetEssenceOidb(std::span<const std::uint8_
     return {};
 }
 
+std::vector<std::uint8_t> buildGroupReadReportRequest(
+    std::uint64_t groupUin,
+    std::uint64_t startSequence) {
+    // Verified against LagrangeDev/acidify SsoReadedReport.kt
+    ProtoWriter req;
+    req.nestedField(
+        1,
+        [&](ProtoWriter& group) {
+            group.varintField(1, groupUin);
+            group.varintField(2, startSequence);
+        },
+        true);
+    return req.take();
+}
+
+std::vector<std::uint8_t> buildC2CReadReportRequest(
+    std::string_view targetUid,
+    std::uint64_t startSequence,
+    std::uint64_t timestamp) {
+    // Verified against LagrangeDev/acidify SsoReadedReport.kt
+    ProtoWriter req;
+    req.nestedField(
+        2,
+        [&](ProtoWriter& c2c) {
+            c2c.stringField(2, targetUid);
+            c2c.varintField(3, timestamp);
+            c2c.varintField(4, startSequence);
+        },
+        true);
+    return req.take();
+}
+
 }  // namespace deepsuki::qqnt::protocol

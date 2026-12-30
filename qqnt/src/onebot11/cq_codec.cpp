@@ -103,6 +103,16 @@ nlohmann::json segmentToJson(const protocol::MessageSegment& seg) {
                 {"type", "poke"},
                 {"data", {{"type", std::to_string(seg.busiType)}, {"id", std::to_string(seg.subType)}}},
             };
+        case protocol::SegmentKind::Dice: {
+            nlohmann::json data = nlohmann::json::object();
+            if (seg.subType != 0) data["result"] = std::to_string(seg.subType);
+            return {{"type", "dice"}, {"data", std::move(data)}};
+        }
+        case protocol::SegmentKind::Rps: {
+            nlohmann::json data = nlohmann::json::object();
+            if (seg.subType != 0) data["result"] = std::to_string(seg.subType);
+            return {{"type", "rps"}, {"data", std::move(data)}};
+        }
         default:
             return {{"type", "text"}, {"data", {{"text", seg.text}}}};
     }
@@ -361,6 +371,16 @@ std::string segmentsToCqString(const std::vector<protocol::MessageSegment>& segm
                 out.append(buildCqTag(
                     "poke",
                     {{"type", std::to_string(seg.busiType)}, {"id", std::to_string(seg.subType)}}));
+                break;
+            case protocol::SegmentKind::Dice:
+                out.append(buildCqTag(
+                    "dice",
+                    {{"result", seg.subType != 0 ? std::to_string(seg.subType) : ""}}));
+                break;
+            case protocol::SegmentKind::Rps:
+                out.append(buildCqTag(
+                    "rps",
+                    {{"result", seg.subType != 0 ? std::to_string(seg.subType) : ""}}));
                 break;
             default:
                 out.append(escapeCqText(seg.text));

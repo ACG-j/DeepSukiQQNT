@@ -95,6 +95,84 @@ void MessageHistory::setEssenceMessage(
         std::move(callback));
 }
 
+void MessageHistory::markMessageReadById(
+    std::int64_t messageId,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    auto rec = store_->findById(messageId);
+    if (!rec.has_value()) {
+        if (callback) {
+            callback(std::unexpected("Unknown message_id: " + std::to_string(messageId)));
+        }
+        return;
+    }
+    const auto seq = rec->sequence != 0 ? rec->sequence : rec->clientSequence;
+    if (rec->chatType == protocol::ChatType::Group) {
+        markGroupMessagesRead(rec->peerUin, seq, std::move(callback));
+        return;
+    }
+    if (!rec->peerUid.empty()) {
+        dispatchTypedSso(
+            directory_->session,
+            "trpc.msg.msg_svc.MsgService.SsoReadedReport",
+            protocol::buildC2CReadReportRequest(
+                rec->peerUid, seq, rec->timestamp != 0 ? rec->timestamp : static_cast<std::uint64_t>(std::time(nullptr))),
+            [](std::span<const std::uint8_t>) -> std::expected<void, std::string> { return {}; },
+            std::move(callback));
+        return;
+    }
+    markPrivateMessagesRead(rec->peerUin, seq, rec->timestamp, std::move(callback));
+}
+
+void MessageHistory::markGroupMessagesRead(
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    dispatchTypedSso(
+        directory_->session,
+        "trpc.msg.msg_svc.MsgService.SsoReadedReport",
+        protocol::buildGroupReadReportRequest(groupUin, sequence),
+        [](std::span<const std::uint8_t>) -> std::expected<void, std::string> { return {}; },
+        std::move(callback));
+}
+
+void MessageHistory::markPrivateMessagesRead(
+    std::uint64_t userUin,
+    std::uint64_t sequence,
+    std::uint64_t timestamp,
+    std::function<void(std::expected<void, std::string>)> callback) {
+    const auto effectiveTime = timestamp != 0 ? timestamp : static_cast<std::uint64_t>(std::time(nullptr));
+    auto sendWithUid = [session = directory_->session, userUin, sequence, effectiveTime,
+                        callback = std::move(callback)](std::string uid) mutable {
+        if (uid.empty()) {
+            if (callback) {
+                callback(std::unexpected(
+                    "Cannot mark C2C message read: UID unavailable for UIN " + std::to_string(userUin)));
+            }
+            return;
+        }
+        dispatchTypedSso(
+            session,
+            "trpc.msg.msg_svc.MsgService.SsoReadedReport",
+            protocol::buildC2CReadReportRequest(uid, sequence, effectiveTime),
+            [](std::span<const std::uint8_t>) -> std::expected<void, std::string> { return {}; },
+            std::move(callback));
+    };
+    std::string uid = directory_->contacts.resolveUid(userUin);
+    if (!uid.empty()) {
+        sendWithUid(std::move(uid));
+        return;
+    }
+    directory_->fetchFriends(
+        false,
+        [weakDir = std::weak_ptr{directory_}, userUin, sendWithUid = std::move(sendWithUid)](auto) mutable {
+            std::string resolved;
+            if (auto dir = weakDir.lock()) {
+                resolved = dir->contacts.resolveUid(userUin);
+            }
+            sendWithUid(std::move(resolved));
+        });
+}
+
 void MessageHistory::fetch(std::string command, std::vector<std::uint8_t> payload, Parser parser,
                            std::function<void(Result)> callback) {
     const auto& session = directory_->session;

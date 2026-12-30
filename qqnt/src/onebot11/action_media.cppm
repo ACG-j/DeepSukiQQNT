@@ -22,6 +22,11 @@ void getRecord(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void getVideo(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 void getRKeys(
     runtime::BotClient& client,
     ActionCompletion finish);

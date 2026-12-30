@@ -115,7 +115,7 @@ TEST_CASE("outbound preparation releases callback state after completion and fai
         std::weak_ptr<int> weak = token;
         bool called = false;
         std::vector<protocol::MessageSegment> segments;
-        if (invalid) { protocol::MessageSegment s; s.kind = protocol::SegmentKind::Dice; segments.push_back(s); }
+        if (invalid) { protocol::MessageSegment s; s.kind = protocol::SegmentKind::Forward; segments.push_back(s); }
         runtime::prepareOutboundSegments({}, protocol::ChatType::Group, 0, {}, std::move(segments), {},
             [token, &called](auto) { called = true; });
         token.reset();
