@@ -24,6 +24,7 @@ nlohmann::json milkyErr(int64_t retcode, std::string message);
 
 std::expected<std::vector<protocol::MessageSegment>, std::string> parseMilkyOutgoingSegments(
     const nlohmann::json& arr);
+nlohmann::json toMilkySegments(const std::vector<protocol::MessageSegment>& segs);
 nlohmann::json toMilkyIncomingMessage(const protocol::BotMessage& msg);
 
 // Event name and payload, materialized only by the adapter and the server.

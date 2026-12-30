@@ -82,6 +82,18 @@ struct MilkyServer::Impl {
                     return;
                 }
                 self->broadcastEvent("message_receive", toMilkyIncomingMessage(msg));
+                if (msg.chatType == protocol::ChatType::Group) {
+                    for (const auto& seg : msg.segments) {
+                        if (seg.kind != protocol::SegmentKind::File) continue;
+                        self->broadcastEvent("group_file_upload", {
+                            {"group_id", msg.peerUin},
+                            {"user_id", msg.senderUin},
+                            {"file_id", seg.fileId},
+                            {"file_name", seg.fileName},
+                            {"file_size", seg.fileSize},
+                        });
+                    }
+                }
             }
         };
         cbs.onNotice = [weakThis](const protocol::PushEvent& notice) {
