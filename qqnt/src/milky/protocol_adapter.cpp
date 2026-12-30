@@ -72,14 +72,64 @@ std::expected<std::vector<protocol::MessageSegment>, std::string> parseMilkyOutg
             out.push_back(protocol::MessageSegment::makeReply(jU64(data, "message_seq"), 0));
         } else if (type == "light_app") {
             out.push_back(protocol::MessageSegment::makeLightApp(jStr(data, "json_payload")));
+        } else if (type == "image") {
+            protocol::MessageSegment seg;
+            seg.kind = protocol::SegmentKind::Image;
+            seg.fileId = jStr(data, "uri");
+            if (seg.fileId.empty()) {
+                return std::unexpected(std::string("Milky 'image' segment missing 'uri'"));
+            }
+            seg.subType = (jStr(data, "sub_type", "normal") == "sticker") ? 1U : 0U;
+            seg.summary = jStr(data, "summary");
+            out.push_back(std::move(seg));
+        } else if (type == "record") {
+            protocol::MessageSegment seg;
+            seg.kind = protocol::SegmentKind::Record;
+            seg.fileId = jStr(data, "uri");
+            if (seg.fileId.empty()) {
+                return std::unexpected(std::string("Milky 'record' segment missing 'uri'"));
+            }
+            out.push_back(std::move(seg));
+        } else if (type == "video") {
+            protocol::MessageSegment seg;
+            seg.kind = protocol::SegmentKind::Video;
+            seg.fileId = jStr(data, "uri");
+            if (seg.fileId.empty()) {
+                return std::unexpected(std::string("Milky 'video' segment missing 'uri'"));
+            }
+            seg.coverRef = jStr(data, "thumb_uri");
+            out.push_back(std::move(seg));
+        } else if (type == "forward") {
+            if (!data.contains("messages") || !data.at("messages").is_array()) {
+                return std::unexpected(std::string("Milky 'forward' segment missing 'messages' array"));
+            }
+            protocol::MessageSegment seg;
+            seg.kind = protocol::SegmentKind::Forward;
+            seg.summary = jStr(data, "title");
+            seg.text = jStr(data, "summary");
+            for (const auto& m : data.at("messages")) {
+                if (!m.is_object()) {
+                    return std::unexpected(std::string("Milky 'forward' message entry must be an object"));
+                }
+                auto nested = parseMilkyOutgoingSegments(
+                    m.contains("segments") ? m.at("segments") : nlohmann::json::array());
+                if (!nested.has_value()) {
+                    return std::unexpected(nested.error());
+                }
+                protocol::ForwardNode node;
+                node.uin = jU64(m, "user_id");
+                node.name = jStr(m, "sender_name");
+                node.time = jU64(m, "time");
+                node.content = std::move(*nested);
+                seg.forwardNodes.push_back(std::move(node));
+            }
+            out.push_back(std::move(seg));
         } else {
             return std::unexpected("Unsupported Milky outgoing segment type: " + type);
         }
     }
     return out;
 }
-
-namespace {
 
 nlohmann::json toMilkySegments(const std::vector<protocol::MessageSegment>& segs) {
     nlohmann::json arr = nlohmann::json::array();
@@ -119,6 +169,50 @@ nlohmann::json toMilkySegments(const std::vector<protocol::MessageSegment>& segs
             case protocol::SegmentKind::Video:
                 arr.push_back({{"type", "video"}, {"data", {{"resource_id", s.fileId}, {"temp_url", s.url}, {"width", s.width}, {"height", s.height}, {"duration", s.duration}}}});
                 break;
+            case protocol::SegmentKind::File: {
+                nlohmann::json fileData = {
+                    {"file_id", s.fileId},
+                    {"file_name", s.fileName},
+                    {"file_size", s.fileSize},
+                };
+                if (!s.fileHash.empty()) {
+                    fileData["file_hash"] = s.fileHash;
+                }
+                arr.push_back({{"type", "file"}, {"data", std::move(fileData)}});
+                break;
+            }
+            case protocol::SegmentKind::Forward: {
+                nlohmann::json preview = nlohmann::json::array();
+                for (const auto& node : s.forwardNodes) {
+                    std::string line = node.name.empty() ? std::to_string(node.uin) : node.name;
+                    if (!node.content.empty() && !node.content.front().text.empty()) {
+                        line += ": " + node.content.front().text;
+                    }
+                    preview.push_back(std::move(line));
+                }
+                arr.push_back({
+                    {"type", "forward"},
+                    {"data", {
+                        {"forward_id", s.fileId},
+                        {"title", s.summary},
+                        {"preview", std::move(preview)},
+                        {"summary", s.text},
+                    }},
+                });
+                break;
+            }
+            case protocol::SegmentKind::MarketFace:
+                arr.push_back({
+                    {"type", "market_face"},
+                    {"data", {
+                        {"emoji_package_id", s.packageId},
+                        {"emoji_id", s.fileId},
+                        {"key", s.key},
+                        {"summary", s.summary},
+                        {"url", s.url},
+                    }},
+                });
+                break;
             case protocol::SegmentKind::LightApp:
                 arr.push_back({{"type", "light_app"}, {"data", {{"app_name", ""}, {"json_payload", s.appPayload}}}});
                 break;
@@ -129,8 +223,6 @@ nlohmann::json toMilkySegments(const std::vector<protocol::MessageSegment>& segs
     }
     return arr;
 }
-
-} // namespace
 
 nlohmann::json toMilkyIncomingMessage(const protocol::BotMessage& msg) {
     const std::string scene =
