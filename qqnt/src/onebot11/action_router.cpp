@@ -93,6 +93,9 @@ void ActionRouter::invokeAction(
     if (action == "get_record") {
         return getRecord(*impl_->client, params, std::move(finish));
     }
+    if (action == "get_video") {
+        return getVideo(*impl_->client, params, std::move(finish));
+    }
     if (action == "fetch_ptt_text" || action == "get_ptt_text" || action == "get_record_text") {
         return impl_->pttTrans->fetchPttText(params, std::move(finish));
     }
@@ -104,6 +107,10 @@ void ActionRouter::invokeAction(
     }
     if (action == "delete_msg") {
         return deleteMessage(*impl_->client, params, std::move(finish));
+    }
+    if (action == "mark_msg_as_read" || action == "mark_group_msg_as_read" ||
+        action == "mark_private_msg_as_read" || action == "_mark_all_as_read") {
+        return markMessageAsRead(*impl_->client, action, params, std::move(finish));
     }
     if (action == "get_friend_list") {
         return getFriendList(*impl_->client, params, std::move(finish));

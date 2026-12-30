@@ -167,14 +167,12 @@ std::expected<protocol::MessageSegment, std::string> parseOneSegmentObject(const
         return seg;
     }
     if (type == "dice") {
-        protocol::MessageSegment seg;
-        seg.kind = protocol::SegmentKind::Dice;
-        return seg;
+        return protocol::MessageSegment::makeDice(
+            static_cast<uint32_t>(jsonFieldAsU64(data, "result")));
     }
     if (type == "rps") {
-        protocol::MessageSegment seg;
-        seg.kind = protocol::SegmentKind::Rps;
-        return seg;
+        return protocol::MessageSegment::makeRps(
+            static_cast<uint32_t>(jsonFieldAsU64(data, "result")));
     }
     if (type == "music" || type == "share") {
         const std::string title = jsonFieldAsString(data, "title");

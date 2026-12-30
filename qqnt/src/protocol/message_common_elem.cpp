@@ -162,14 +162,32 @@ std::optional<MessageSegment> parseCommonElem(
         return MessageSegment::makeFace(faceId, false, true);
     } else if (outCommonServiceType == 37) {
         std::uint32_t faceId = 0;
+        std::string resultId;
+        std::string preview;
         visitFields(pbElem, [&](ProtoReader& fr, std::uint32_t ff, ProtoWireType fwt) {
             if (ff == 3 && fwt == Wire::Varint) {
                 (void)fr.readU32(faceId);
+            } else if (ff == 6 && fwt == Wire::LengthDelimited) {
+                (void)fr.readString(resultId);
+            } else if (ff == 7 && fwt == Wire::LengthDelimited) {
+                (void)fr.readString(preview);
             } else {
                 (void)fr.skipField(fwt);
             }
         });
-        return MessageSegment::makeFace(faceId, true, true);
+        std::uint32_t parsedResult = 0;
+        if (!resultId.empty()) {
+            const auto* end = resultId.data() + resultId.size();
+            const auto [ptr, ec] = std::from_chars(resultId.data(), end, parsedResult);
+            if (ec != std::errc{} || ptr != end) parsedResult = 0;
+        }
+        if (faceId == 358U) {
+            return MessageSegment::makeDice(parsedResult);
+        }
+        if (faceId == 359U) {
+            return MessageSegment::makeRps(parsedResult);
+        }
+        return MessageSegment::makeFace(faceId, true, true, std::move(preview));
     } else if (outCommonServiceType == 48 &&
                (outCommonBusiType == 10 || outCommonBusiType == 20 ||
                 outCommonBusiType == 11 || outCommonBusiType == 21 ||

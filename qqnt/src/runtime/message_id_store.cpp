@@ -195,6 +195,21 @@ std::optional<MessageIdStore::CachedImage> MessageIdStore::findRecord(std::strin
     return std::nullopt;
 }
 
+std::optional<MessageIdStore::CachedImage> MessageIdStore::findVideo(std::string_view fileId) const {
+    if (fileId.empty()) return std::nullopt;
+    std::lock_guard lock(mutex_);
+    for (auto it = order_.rbegin(); it != order_.rend(); ++it) {
+        const auto& record = byId_.at(*it);
+        if (record.recalled) continue;
+        for (const auto& segment : record.segments) {
+            if (segment.kind == protocol::SegmentKind::Video && segment.fileId == fileId) {
+                return CachedImage{record.chatType, record.peerUin, segment};
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 std::optional<MessageIdStore::CachedFile> MessageIdStore::findFile(std::string_view fileId) const {
     if (fileId.empty()) return std::nullopt;
     std::lock_guard lock(mutex_);
@@ -208,6 +223,20 @@ std::optional<MessageIdStore::CachedFile> MessageIdStore::findFile(std::string_v
         }
     }
     return std::nullopt;
+}
+
+std::vector<MessageRecord> MessageIdStore::latestPerPeer() const {
+    std::lock_guard lock(mutex_);
+    std::vector<MessageRecord> out;
+    std::set<std::pair<protocol::ChatType, std::uint64_t>> seen;
+    for (auto it = order_.rbegin(); it != order_.rend(); ++it) {
+        const auto& rec = byId_.at(*it);
+        if (rec.recalled || rec.peerUin == 0 || rec.sequence == 0) continue;
+        if (seen.emplace(rec.chatType, rec.peerUin).second) {
+            out.push_back(rec);
+        }
+    }
+    return out;
 }
 
 std::optional<MessageRecord> MessageIdStore::findById(std::int64_t messageId) const {

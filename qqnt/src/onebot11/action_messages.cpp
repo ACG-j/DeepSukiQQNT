@@ -262,4 +262,104 @@ void getForwardMessage(
         });
 }
 
+void markMessageAsRead(
+    runtime::BotClient& client,
+    const std::string& action,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    auto done = [finish = std::move(finish)](std::expected<void, std::string> res) mutable {
+        if (!res.has_value()) {
+            finish(errResp(10003, res.error()));
+            return;
+        }
+        finish(okResp(nullptr));
+    };
+
+    if (action == "_mark_all_as_read") {
+        auto peers = std::make_shared<std::vector<runtime::MessageRecord>>(
+            client.messageStore().latestPerPeer());
+        if (peers->empty()) {
+            done({});
+            return;
+        }
+        auto idx = std::make_shared<std::size_t>(0);
+        auto step = std::make_shared<std::function<void()>>();
+        std::weak_ptr<std::function<void()>> weakStep = step;
+        *step = [&client, peers, idx, weakStep, done = std::move(done)]() mutable {
+            if (*idx >= peers->size()) {
+                done({});
+                return;
+            }
+            const auto& rec = (*peers)[(*idx)++];
+            auto next = [s = weakStep.lock()](std::expected<void, std::string>) {
+                if (s) (*s)();
+            };
+            if (rec.chatType == protocol::ChatType::Group) {
+                client.markGroupMessagesRead(rec.peerUin, rec.sequence, std::move(next));
+            } else {
+                client.markPrivateMessagesRead(rec.peerUin, rec.sequence, rec.timestamp, std::move(next));
+            }
+        };
+        (*step)();
+        return;
+    }
+
+    const int64_t messageId = getJsonI64(params, "message_id");
+    const uint64_t groupId = getJsonU64(params, "group_id");
+    const uint64_t userId = getJsonU64(params, "user_id");
+    const uint64_t seq = getJsonU64(params, "message_seq");
+
+    if (messageId != 0 && action != "mark_group_msg_as_read" && groupId == 0 && userId == 0) {
+        client.markMessageReadById(messageId, std::move(done));
+        return;
+    }
+    if (action == "mark_group_msg_as_read" || (action == "mark_msg_as_read" && groupId != 0)) {
+        if (groupId == 0) {
+            done(std::unexpected(std::string("Missing 'group_id'")));
+            return;
+        }
+        if (seq != 0) {
+            client.markGroupMessagesRead(groupId, seq, std::move(done));
+            return;
+        }
+        if (messageId != 0) {
+            if (auto rec = client.messageStore().findById(messageId); rec.has_value() && rec->sequence != 0) {
+                client.markGroupMessagesRead(groupId, rec->sequence, std::move(done));
+                return;
+            }
+        }
+        client.fetchGroupExtra(groupId, [&client, groupId, done = std::move(done)](auto extra) mutable {
+            if (!extra.has_value()) {
+                done(std::unexpected(extra.error()));
+                return;
+            }
+            client.markGroupMessagesRead(groupId, extra->latestMessageSeq, std::move(done));
+        });
+        return;
+    }
+    if (action == "mark_private_msg_as_read" || (action == "mark_msg_as_read" && userId != 0)) {
+        if (userId == 0) {
+            done(std::unexpected(std::string("Missing 'user_id'")));
+            return;
+        }
+        if (messageId != 0 && seq == 0) {
+            if (auto rec = client.messageStore().findById(messageId); rec.has_value()) {
+                client.markPrivateMessagesRead(
+                    userId,
+                    rec->sequence != 0 ? rec->sequence : rec->clientSequence,
+                    rec->timestamp,
+                    std::move(done));
+                return;
+            }
+        }
+        client.markPrivateMessagesRead(userId, seq, getJsonU64(params, "time"), std::move(done));
+        return;
+    }
+    if (messageId != 0) {
+        client.markMessageReadById(messageId, std::move(done));
+        return;
+    }
+    finish(errResp(10002, "Missing 'message_id', 'group_id', or 'user_id'"));
+}
+
 } // namespace deepsuki::qqnt::onebot11

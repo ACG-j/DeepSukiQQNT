@@ -56,24 +56,33 @@ std::vector<std::uint8_t> buildOneCommonMessage(
     msg.nestedField(
         3,
         [&](ProtoWriter& body) {
-            body.nestedField(
-                1,
-                [&](ProtoWriter& rich) {
-                    for (const auto& seg : node.content) {
-                        if (!seg.preparedElems.empty()) {
-                            for (const auto& elem : seg.preparedElems) {
-                                rich.messageField(2, elem);
-                            }
-                        } else if (!seg.rawElem.empty()) {
-                            rich.messageField(2, seg.rawElem);
-                        } else {
-                            for (const auto& elem : encodeSegmentElems(seg, isGroup)) {
-                                rich.messageField(2, elem);
-                            }
-                        }
+            ProtoWriter rich;
+            std::size_t recordCount = 0;
+            std::span<const std::uint8_t> voiceCompat;
+            for (const auto& seg : node.content) {
+                if (seg.kind == SegmentKind::Record) {
+                    ++recordCount;
+                    if (!seg.preparedRichText.empty()) {
+                        voiceCompat = seg.preparedRichText;
                     }
-                },
-                true);
+                }
+                if (!seg.preparedElems.empty()) {
+                    for (const auto& elem : seg.preparedElems) {
+                        rich.messageField(2, elem);
+                    }
+                } else if (!seg.rawElem.empty()) {
+                    rich.messageField(2, seg.rawElem);
+                } else {
+                    for (const auto& elem : encodeSegmentElems(seg, isGroup)) {
+                        rich.messageField(2, elem);
+                    }
+                }
+            }
+            auto richBytes = rich.take();
+            if (!isGroup && recordCount == 1 && !voiceCompat.empty()) {
+                richBytes.insert(richBytes.end(), voiceCompat.begin(), voiceCompat.end());
+            }
+            body.messageField(1, richBytes);
         },
         true);
     return msg.take();

@@ -156,6 +156,24 @@ struct MessageSegment {
         return seg;
     }
 
+    static MessageSegment makeDice(std::uint32_t result = 0) {
+        MessageSegment seg;
+        seg.kind = SegmentKind::Dice;
+        seg.faceId = 358;
+        seg.subType = result;
+        seg.summary = "/骰子";
+        return seg;
+    }
+
+    static MessageSegment makeRps(std::uint32_t result = 0) {
+        MessageSegment seg;
+        seg.kind = SegmentKind::Rps;
+        seg.faceId = 359;
+        seg.subType = result;
+        seg.summary = "/包剪锤";
+        return seg;
+    }
+
     static MessageSegment makeImageRef(
         std::string fileRef,
         std::string urlValue = {},

@@ -27,6 +27,12 @@ void deleteMessage(
     const nlohmann::json& params,
     ActionCompletion finish);
 
+void markMessageAsRead(
+    runtime::BotClient& client,
+    const std::string& action,
+    const nlohmann::json& params,
+    ActionCompletion finish);
+
 void setEssenceMessage(
     runtime::BotClient& client,
     const std::string& action,

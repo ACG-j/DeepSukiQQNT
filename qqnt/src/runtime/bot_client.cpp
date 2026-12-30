@@ -39,8 +39,8 @@ struct BotClient::Impl {
     std::stop_source stop;
     std::shared_ptr<detail::ContactDirectory> directory;
     std::shared_ptr<MessageIdStore> store;
-    std::shared_ptr<detail::MessageSender> sender;
     std::shared_ptr<detail::MediaAccess> media;
+    std::shared_ptr<detail::MessageSender> sender;
     std::shared_ptr<detail::ClientEvents> events;
     detail::MessageHistory history;
     detail::GroupActions groups;
@@ -49,8 +49,8 @@ struct BotClient::Impl {
     Impl(std::shared_ptr<session::BotSession> session, std::size_t maxMessageHistory)
         : directory(std::make_shared<detail::ContactDirectory>(session, stop.get_token())),
           store(std::make_shared<MessageIdStore>(maxMessageHistory)),
-          sender(std::make_shared<detail::MessageSender>(directory, store, stop.get_token())),
           media(std::make_shared<detail::MediaAccess>(std::move(session))),
+          sender(std::make_shared<detail::MessageSender>(directory, store, stop.get_token(), media)),
           events(std::make_shared<detail::ClientEvents>(directory, store, sender, media, stop.get_token())),
           history(directory, store), groups(directory), social(directory) {}
 };
@@ -136,6 +136,25 @@ void BotClient::setEssenceMessage(
     bool enable,
     Completion<void> callback) {
     impl_->history.setEssenceMessage(groupUin, sequence, random, enable, std::move(callback));
+}
+
+void BotClient::markMessageReadById(std::int64_t messageId, Completion<void> callback) {
+    impl_->history.markMessageReadById(messageId, std::move(callback));
+}
+
+void BotClient::markGroupMessagesRead(
+    std::uint64_t groupUin,
+    std::uint64_t sequence,
+    Completion<void> callback) {
+    impl_->history.markGroupMessagesRead(groupUin, sequence, std::move(callback));
+}
+
+void BotClient::markPrivateMessagesRead(
+    std::uint64_t userUin,
+    std::uint64_t sequence,
+    std::uint64_t timestamp,
+    Completion<void> callback) {
+    impl_->history.markPrivateMessagesRead(userUin, sequence, timestamp, std::move(callback));
 }
 
 void BotClient::getGroupHistory(

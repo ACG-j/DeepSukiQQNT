@@ -61,7 +61,9 @@ public:
     };
     [[nodiscard]] std::optional<CachedImage> findImage(std::string_view fileId) const;
     [[nodiscard]] std::optional<CachedImage> findRecord(std::string_view fileId) const;
+    [[nodiscard]] std::optional<CachedImage> findVideo(std::string_view fileId) const;
     [[nodiscard]] std::optional<CachedFile> findFile(std::string_view fileId) const;
+    [[nodiscard]] std::vector<MessageRecord> latestPerPeer() const;
     [[nodiscard]] std::optional<MessageRecord> findById(std::int64_t messageId) const;
     [[nodiscard]] std::optional<std::int64_t> findIdBySeq(
         protocol::ChatType chatType,

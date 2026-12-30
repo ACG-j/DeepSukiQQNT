@@ -154,6 +154,44 @@ void getRecord(
         });
 }
 
+void getVideo(
+    runtime::BotClient& client,
+    const nlohmann::json& params,
+    ActionCompletion finish) {
+    auto file = getJsonString(params, "file");
+    if (file.empty()) file = getJsonString(params, "file_id");
+    if (file.empty()) {
+        finish(errResp(10002, "Missing required parameter 'file'"));
+        return;
+    }
+    auto video = client.messageStore().findVideo(file);
+    if (!video) {
+        finish(errResp(10004, "Video not found in message cache"));
+        return;
+    }
+    const auto& seg = video->segment;
+    nlohmann::json data = {
+        {"file", file},
+        {"file_id", file},
+        {"file_name", seg.fileName},
+        {"file_size", seg.fileSize},
+        {"width", seg.width},
+        {"height", seg.height},
+        {"duration", seg.duration},
+    };
+    const bool isGroup = video->chatType == protocol::ChatType::Group;
+    client.resolveVideoDownloadUrl(
+        isGroup, video->peerUin, std::move(video->segment),
+        [finish = std::move(finish), data = std::move(data)](std::string url) mutable {
+            if (url.empty()) {
+                finish(errResp(10003, "Video download URL unavailable"));
+                return;
+            }
+            data["url"] = std::move(url);
+            finish(okResp(std::move(data)));
+        });
+}
+
 void getRKeys(
     runtime::BotClient& client,
     ActionCompletion finish) {

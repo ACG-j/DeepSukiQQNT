@@ -42,6 +42,21 @@ public:
         bool enable,
         std::function<void(std::expected<void, std::string>)> callback);
 
+    void markMessageReadById(
+        std::int64_t messageId,
+        std::function<void(std::expected<void, std::string>)> callback);
+
+    void markGroupMessagesRead(
+        std::uint64_t groupUin,
+        std::uint64_t sequence,
+        std::function<void(std::expected<void, std::string>)> callback);
+
+    void markPrivateMessagesRead(
+        std::uint64_t userUin,
+        std::uint64_t sequence,
+        std::uint64_t timestamp,
+        std::function<void(std::expected<void, std::string>)> callback);
+
     void getGroupHistory(
         std::uint64_t groupUin,
         std::uint64_t startSequence,

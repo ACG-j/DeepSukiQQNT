@@ -108,4 +108,13 @@ struct ParsedMsgPushPacket {
 [[nodiscard]] std::expected<void, std::string> parseSetEssenceOidb(
     std::span<const std::uint8_t> oidbPayload);
 
+// Read receipts (trpc.msg.msg_svc.MsgService.SsoReadedReport)
+[[nodiscard]] std::vector<std::uint8_t> buildGroupReadReportRequest(
+    std::uint64_t groupUin,
+    std::uint64_t startSequence);
+[[nodiscard]] std::vector<std::uint8_t> buildC2CReadReportRequest(
+    std::string_view targetUid,
+    std::uint64_t startSequence,
+    std::uint64_t timestamp = 0);
+
 }  // namespace deepsuki::qqnt::protocol
