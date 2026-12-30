@@ -8,6 +8,7 @@ import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.platform.profile;
 import deepsuki.qqnt.protocol.long_msg;
 import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.runtime.file_upload;
 import deepsuki.qqnt.runtime.forward_images;
 import deepsuki.qqnt.runtime.forward_sources;
 import deepsuki.qqnt.runtime.media_upload;
@@ -63,39 +64,36 @@ void prepareOutboundSegments(
             return;
         }
         if (seg.kind == protocol::SegmentKind::File) {
-            const std::string ref = !seg.fileId.empty() ? seg.fileId : seg.url;
-            net::loadResource(session->eventLoop(), ref, [=, &seg](auto bytes) mutable {
-                if (!bytes.has_value()) {
-                    callback(std::unexpected(bytes.error()));
-                    return;
-                }
-                const std::string name = seg.fileName.empty() ? detail::fileNameOf(ref) : seg.fileName;
-                if (chatType == protocol::ChatType::Group) {
-                    uploadGroupFileBytes(session, peerUin, "/", name, std::move(*bytes), [=, &seg](auto id) mutable {
-                        if (!id.has_value()) {
-                            callback(std::unexpected(id.error()));
-                            return;
-                        }
-                        seg.fileId = *id;
-                        seg.fileName = name;
-                        protocol::SendMessageResult sent;
-                        sent.result = 0;
-                        state->alreadySent = sent;
-                        next();
-                    });
-                } else {
-                    uploadPrivateFileBytes(session, peerUin, peerUid, name, std::move(*bytes), [=, &seg](auto sent) mutable {
-                        if (!sent.has_value()) {
-                            callback(std::unexpected(sent.error()));
-                            return;
-                        }
-                        seg.fileId = sent->fileId;
-                        seg.fileName = name;
-                        state->alreadySent = sent->sent;
-                        next();
-                    });
-                }
-            }, session->httpProxy());
+            const std::string ref = detail::selectMediaRef(seg);
+            if (chatType == protocol::ChatType::Group) {
+                uploadGroupFileRef(session, peerUin, "/", ref, seg.fileName, [=, &seg](auto uploaded) mutable {
+                    if (!uploaded.has_value()) {
+                        callback(std::unexpected(uploaded.error()));
+                        return;
+                    }
+                    seg.fileId = std::move(uploaded->fileId);
+                    seg.fileName = std::move(uploaded->fileName);
+                    seg.fileSize = uploaded->fileSize;
+                    seg.busiType = uploaded->busId;
+                    protocol::SendMessageResult sent;
+                    sent.result = 0;
+                    state->alreadySent = sent;
+                    next();
+                }, seg.busiType);
+            } else {
+                uploadPrivateFileRef(session, peerUin, peerUid, ref, seg.fileName, [=, &seg](auto sent) mutable {
+                    if (!sent.has_value()) {
+                        callback(std::unexpected(sent.error()));
+                        return;
+                    }
+                    seg.fileId = std::move(sent->fileId);
+                    seg.fileName = std::move(sent->fileName);
+                    seg.fileSize = sent->fileSize;
+                    seg.fileHash = std::move(sent->fileHash);
+                    state->alreadySent = std::move(sent->sent);
+                    next();
+                });
+            }
             return;
         }
         if (seg.kind == protocol::SegmentKind::Forward && seg.preparedElems.empty()) {

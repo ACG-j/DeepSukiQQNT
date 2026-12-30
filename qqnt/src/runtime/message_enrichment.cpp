@@ -84,6 +84,17 @@ void enrichEvent(ContactCache& contacts, MessageIdStore& messageStore, protocol:
         if (inv->invitorUin == 0) {
             inv->invitorUin = contacts.resolveUin(inv->invitorUid);
         }
+    } else if (auto* mute = std::get_if<protocol::GroupMuteNotice>(&ev)) {
+        if (mute->operatorUin == 0 && !mute->operatorUid.empty()) {
+            mute->operatorUin = contacts.resolveUin(mute->operatorUid);
+        }
+        if (mute->targetUin == 0 && !mute->targetUid.empty()) {
+            mute->targetUin = contacts.resolveUin(mute->targetUid);
+        }
+    } else if (auto* admin = std::get_if<protocol::GroupAdminNotice>(&ev)) {
+        if (admin->targetUin == 0 && !admin->targetUid.empty()) {
+            admin->targetUin = contacts.resolveUin(admin->targetUid);
+        }
     }
 }
 

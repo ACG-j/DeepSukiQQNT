@@ -41,11 +41,6 @@ void getFile(
     const nlohmann::json& params,
     ActionCompletion finish);
 
-void downloadFile(
-    runtime::BotClient& client,
-    const nlohmann::json& params,
-    ActionCompletion finish);
-
 void mutateGroupFiles(
     runtime::BotClient& client,
     const std::string& action,

@@ -150,17 +150,80 @@ std::optional<std::filesystem::path> localResourcePath(std::string_view ref) {
     }
 }
 
-struct FileResult {
+template <typename T>
+struct AsyncResultSlot {
     std::mutex mutex;
-    std::optional<ResourceResult> value;
+    std::optional<T> value;
 };
 
-struct FileJob {
-    std::filesystem::path path;
-    std::size_t maxBytes{kDefaultMaxResourceMiB * kBytesPerMiB};
-    std::weak_ptr<FileResult> result;
-    std::function<void()> onReady;
+template <typename T>
+struct AsyncDelivery {
+    std::shared_ptr<AsyncResultSlot<T>> slot{std::make_shared<AsyncResultSlot<T>>()};
+    std::function<void(T)> callback;
+    trantor::EventLoop* loop{nullptr};
+    trantor::TimerId timer{0};
+    std::atomic<bool> done{false};
+
+    void deliver(T value) {
+        if (done.exchange(true, std::memory_order_acq_rel)) return;
+        if (timer != 0 && loop) loop->invalidateTimer(std::exchange(timer, 0));
+        if (callback) std::exchange(callback, nullptr)(std::move(value));
+    }
 };
+
+ResourceResult readLocalFileBytes(
+    const std::filesystem::path& path,
+    std::size_t maxBytes,
+    std::stop_token stop,
+    const std::weak_ptr<AsyncResultSlot<ResourceResult>>& wanted) {
+#ifndef _WIN32
+    const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0) return std::unexpected(std::string("resource file could not be opened"));
+    struct FdGuard { int fd; ~FdGuard() { ::close(fd); } } guard{fd};
+    struct stat info{};
+    if (::fstat(fd, &info) != 0 || !S_ISREG(info.st_mode))
+        return std::unexpected(std::string("resource is not a regular file"));
+    if (info.st_size < 0 || static_cast<std::uint64_t>(info.st_size) > maxBytes)
+        return std::unexpected(sizeLimitError(maxBytes));
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(static_cast<std::size_t>(info.st_size));
+    std::array<std::uint8_t, 65536> chunk{};
+    while (!stop.stop_requested() && !wanted.expired()) {
+        const auto count = ::read(fd, chunk.data(), chunk.size());
+        if (count == 0) return bytes;
+        if (count < 0) {
+            if (errno == EINTR) continue;
+            return std::unexpected(std::string("resource file could not be read"));
+        }
+        if (static_cast<std::size_t>(count) > maxBytes - bytes.size())
+            return std::unexpected(sizeLimitError(maxBytes));
+        bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + count);
+    }
+    return std::unexpected(std::string("resource read cancelled"));
+#else
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec))
+        return std::unexpected(std::string("resource is not a regular file"));
+    const auto size = std::filesystem::file_size(path, ec);
+    if (ec) return std::unexpected(std::string("resource file size is unavailable"));
+    if (size > maxBytes) return std::unexpected(sizeLimitError(maxBytes));
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return std::unexpected(std::string("resource file could not be opened"));
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(static_cast<std::size_t>(size));
+    std::array<char, 65536> chunk{};
+    while (file && !stop.stop_requested() && !wanted.expired()) {
+        file.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+        const auto count = static_cast<std::size_t>(file.gcount());
+        if (count > maxBytes - bytes.size())
+            return std::unexpected(sizeLimitError(maxBytes));
+        bytes.insert(bytes.end(), chunk.data(), chunk.data() + count);
+    }
+    if (stop.stop_requested() || wanted.expired()) return std::unexpected(std::string("resource read cancelled"));
+    if (!file.eof()) return std::unexpected(std::string("resource file could not be read"));
+    return bytes;
+#endif
+}
 
 class FileReadPool {
 public:
@@ -168,96 +231,81 @@ public:
         for (auto& worker : workers_) worker = std::jthread([this](std::stop_token stop) { run(stop); });
     }
 
-    bool submit(FileJob job) {
+    bool submit(std::function<void(std::stop_token)> task) {
         std::lock_guard lock(mutex_);
-        if (jobs_.size() >= 8) return false;
-        jobs_.push_back(std::move(job));
+        if (tasks_.size() >= 64) return false;
+        tasks_.push_back(std::move(task));
         ready_.notify_one();
         return true;
     }
 
 private:
-    static ResourceResult read(const std::filesystem::path& path, std::size_t maxBytes, std::stop_token stop, const std::weak_ptr<FileResult>& wanted) {
-#ifndef _WIN32
-        const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
-        if (fd < 0) return std::unexpected(std::string("resource file could not be opened"));
-        struct FdGuard { int fd; ~FdGuard() { ::close(fd); } } guard{fd};
-        struct stat info{};
-        if (::fstat(fd, &info) != 0 || !S_ISREG(info.st_mode))
-            return std::unexpected(std::string("resource is not a regular file"));
-        if (info.st_size < 0 || static_cast<std::uint64_t>(info.st_size) > maxBytes)
-            return std::unexpected(sizeLimitError(maxBytes));
-        std::vector<std::uint8_t> bytes;
-        bytes.reserve(static_cast<std::size_t>(info.st_size));
-        std::array<std::uint8_t, 65536> chunk{};
-        while (!stop.stop_requested() && !wanted.expired()) {
-            const auto count = ::read(fd, chunk.data(), chunk.size());
-            if (count == 0) return bytes;
-            if (count < 0) {
-                if (errno == EINTR) continue;
-                return std::unexpected(std::string("resource file could not be read"));
-            }
-            if (static_cast<std::size_t>(count) > maxBytes - bytes.size())
-                return std::unexpected(sizeLimitError(maxBytes));
-            bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + count);
-        }
-        return std::unexpected(std::string("resource read cancelled"));
-#else
-        std::error_code ec;
-        if (!std::filesystem::is_regular_file(path, ec))
-            return std::unexpected(std::string("resource is not a regular file"));
-        const auto size = std::filesystem::file_size(path, ec);
-        if (ec) return std::unexpected(std::string("resource file size is unavailable"));
-        if (size > maxBytes) return std::unexpected(sizeLimitError(maxBytes));
-        std::ifstream file(path, std::ios::binary);
-        if (!file) return std::unexpected(std::string("resource file could not be opened"));
-        std::vector<std::uint8_t> bytes;
-        bytes.reserve(static_cast<std::size_t>(size));
-        std::array<char, 65536> chunk{};
-        while (file && !stop.stop_requested() && !wanted.expired()) {
-            file.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
-            const auto count = static_cast<std::size_t>(file.gcount());
-            if (count > maxBytes - bytes.size())
-                return std::unexpected(sizeLimitError(maxBytes));
-            bytes.insert(bytes.end(), chunk.data(), chunk.data() + count);
-        }
-        if (stop.stop_requested() || wanted.expired()) return std::unexpected(std::string("resource read cancelled"));
-        if (!file.eof()) return std::unexpected(std::string("resource file could not be read"));
-        return bytes;
-#endif
-    }
-
     void run(std::stop_token stop) {
         while (!stop.stop_requested()) {
-            FileJob job;
+            std::function<void(std::stop_token)> task;
             {
                 std::unique_lock lock(mutex_);
-                if (!ready_.wait(lock, stop, [this] { return !jobs_.empty(); })) return;
-                job = std::move(jobs_.front());
-                jobs_.pop_front();
+                if (!ready_.wait(lock, stop, [this] { return !tasks_.empty(); })) return;
+                task = std::move(tasks_.front());
+                tasks_.pop_front();
             }
-            if (!job.result.expired()) {
-                auto value = read(job.path, job.maxBytes, stop, job.result);
-                if (auto result = job.result.lock()) {
-                    {
-                        std::lock_guard lock(result->mutex);
-                        result->value.emplace(std::move(value));
-                    }
-                    if (job.onReady) job.onReady();
-                }
-            }
+            if (task) task(stop);
         }
     }
 
     std::mutex mutex_;
     std::condition_variable_any ready_;
-    std::deque<FileJob> jobs_;
-    std::array<std::jthread, 2> workers_;
+    std::deque<std::function<void(std::stop_token)>> tasks_;
+    std::array<std::jthread, 4> workers_;
 };
 
 FileReadPool& fileReadPool() {
     static FileReadPool pool;
     return pool;
+}
+
+template <typename T, typename Work>
+void submitPoolWork(
+    trantor::EventLoop* loop,
+    double timeoutSeconds,
+    const char* timeoutError,
+    std::function<void(T)> callback,
+    Work work) {
+    if (!loop) {
+        callback(std::unexpected(std::string("event loop is unavailable")));
+        return;
+    }
+    auto state = std::make_shared<AsyncDelivery<T>>();
+    state->callback = std::move(callback);
+    state->loop = loop;
+    state->timer = loop->runAfter(timeoutSeconds, [state, timeoutError] {
+        state->deliver(std::unexpected(std::string(timeoutError)));
+    });
+    std::weak_ptr<AsyncResultSlot<T>> weakSlot = state->slot;
+    std::weak_ptr<AsyncDelivery<T>> weakState = state;
+    auto task = [loop, weakSlot, weakState, work = std::move(work)](std::stop_token stop) mutable {
+        if (weakSlot.expired()) return;
+        auto value = work(stop, weakSlot);
+        if (auto slot = weakSlot.lock()) {
+            {
+                std::lock_guard lock(slot->mutex);
+                slot->value.emplace(std::move(value));
+            }
+            loop->queueInLoop([weakState] {
+                auto s = weakState.lock();
+                if (!s) return;
+                std::optional<T> out;
+                {
+                    std::lock_guard lock(s->slot->mutex);
+                    if (s->slot->value) out.emplace(std::move(*s->slot->value));
+                }
+                if (out) s->deliver(std::move(*out));
+            });
+        }
+    };
+    if (!fileReadPool().submit(std::move(task))) {
+        state->deliver(std::unexpected(std::string("resource read queue is full")));
+    }
 }
 
 } // namespace
@@ -274,6 +322,30 @@ bool isLocalResourcePathAllowed(std::string_view ref) {
     if (ec) canonical = *path;
     if (isSensitiveRuntimeFile(canonical)) return false;
     return checkAllowedLocalDirs(canonical);
+}
+
+std::expected<std::optional<std::filesystem::path>, std::string>
+resolveLocalResourceFile(std::string_view ref) {
+    if (ref.starts_with("base64://") || ref.starts_with("http://") || ref.starts_with("https://")) {
+        return std::optional<std::filesystem::path>{std::nullopt};
+    }
+    auto path = localResourcePath(ref);
+    if (!path) {
+        return std::unexpected(std::string("invalid resource file path"));
+    }
+    std::error_code ec;
+    auto canonical = std::filesystem::weakly_canonical(*path, ec);
+    if (ec) canonical = *path;
+    if (isSensitiveRuntimeFile(canonical) || !checkAllowedLocalDirs(canonical)) {
+        return std::unexpected(std::string("local resource path is not allowed"));
+    }
+    if (!std::filesystem::exists(*path, ec)) {
+        return std::unexpected(std::string("resource file could not be opened"));
+    }
+    if (!std::filesystem::is_regular_file(*path, ec)) {
+        return std::unexpected(std::string("resource is not a regular file"));
+    }
+    return std::optional<std::filesystem::path>{std::move(*path)};
 }
 
 std::string resourceBaseName(std::string_view ref) {
@@ -349,47 +421,20 @@ void loadResource(trantor::EventLoop* loop, const std::string& ref,
         callback(std::unexpected(std::string("local resource path is not allowed")));
         return;
     }
-    struct ReadState {
-        std::shared_ptr<FileResult> result;
-        std::function<void(ResourceResult)> callback;
-        trantor::EventLoop* loop{nullptr};
-        trantor::TimerId timer{0};
-        std::atomic<bool> done{false};
-
-        void deliver(ResourceResult value) {
-            if (done.exchange(true, std::memory_order_acq_rel)) return;
-            if (timer != 0 && loop) {
-                loop->invalidateTimer(std::exchange(timer, 0));
-            }
-            if (callback) {
-                auto cb = std::move(callback);
-                callback = nullptr;
-                cb(std::move(value));
-            }
-        }
-    };
-    auto state = std::make_shared<ReadState>();
-    state->result = std::make_shared<FileResult>();
-    state->callback = std::move(callback);
-    state->loop = loop;
-    state->timer = loop->runAfter(30.0, [state] {
-        state->deliver(std::unexpected(std::string("resource read timed out")));
-    });
-    auto onReady = [loop, weak = std::weak_ptr<ReadState>(state)] {
-        loop->queueInLoop([weak] {
-            auto s = weak.lock();
-            if (!s) return;
-            std::optional<ResourceResult> value;
-            {
-                std::lock_guard lock(s->result->mutex);
-                if (s->result->value) value.emplace(std::move(*s->result->value));
-            }
-            if (value) s->deliver(std::move(*value));
+    submitPoolWork<ResourceResult>(
+        loop, 30.0, "resource read timed out", std::move(callback),
+        [p = std::move(*path), maxBytes](std::stop_token stop, const auto& wanted) {
+            return readLocalFileBytes(p, maxBytes, stop, wanted);
         });
-    };
-    if (!fileReadPool().submit({std::move(*path), maxBytes, state->result, std::move(onReady)})) {
-        state->deliver(std::unexpected(std::string("resource read queue is full")));
-    }
+}
+
+void hashResourceFile(trantor::EventLoop* loop, std::filesystem::path path,
+                      std::function<void(FileHashResult)> callback) {
+    submitPoolWork<FileHashResult>(
+        loop, 300.0, "resource hash timed out", std::move(callback),
+        [p = std::move(path)](std::stop_token, const auto&) {
+            return crypto::hashFile(p);
+        });
 }
 
 } // namespace deepsuki::qqnt::net

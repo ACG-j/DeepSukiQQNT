@@ -51,6 +51,17 @@ public:
         std::span<const std::uint8_t> loginSig,
         std::vector<std::uint8_t> file,
         std::uint32_t chunkSize = 1024U * 1024U);
+    UploadFrameStream(
+        std::string uin,
+        std::uint32_t appId,
+        std::uint32_t commandId,
+        std::span<const std::uint8_t> serviceTicket,
+        std::span<const std::uint8_t> extendInfo,
+        std::span<const std::uint8_t> loginSig,
+        std::filesystem::path filePath,
+        std::uint64_t fileSize,
+        std::span<const std::uint8_t> fileMd5,
+        std::uint32_t chunkSize = 1024U * 1024U);
     ~UploadFrameStream();
 
     UploadFrameStream(const UploadFrameStream&) = delete;
@@ -65,6 +76,9 @@ public:
 private:
     HighwayRequestHead baseHead_;
     std::vector<std::uint8_t> file_;
+    std::filesystem::path filePath_;
+    std::uint64_t fileSize_{0};
+    bool diskBacked_{false};
     std::uint32_t chunkSize_{1024U * 1024U};
     std::size_t frameCount_{1};
 };

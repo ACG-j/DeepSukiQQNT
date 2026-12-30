@@ -156,13 +156,41 @@ UploadFrameStream::UploadFrameStream(
     std::vector<std::uint8_t> file,
     std::uint32_t chunkSize)
     : file_(std::move(file)),
+      fileSize_(file_.size()),
       chunkSize_(chunkSize == 0 ? 1024U * 1024U : chunkSize) {
     const auto fileMd5 = crypto::md5(file_);
-    frameCount_ = file_.empty() ? 1 : 1 + (file_.size() - 1) / chunkSize_;
+    frameCount_ = file_.empty() ? 1 : static_cast<std::size_t>(1 + (fileSize_ - 1) / chunkSize_);
     baseHead_.uin = std::move(uin);
     baseHead_.appId = appId;
     baseHead_.commandId = commandId;
-    baseHead_.fileSize = file_.size();
+    baseHead_.fileSize = fileSize_;
+    baseHead_.serviceTicket.assign(serviceTicket.begin(), serviceTicket.end());
+    baseHead_.fileMd5.assign(fileMd5.begin(), fileMd5.end());
+    baseHead_.extendInfo.assign(extendInfo.begin(), extendInfo.end());
+    baseHead_.loginSig.assign(loginSig.begin(), loginSig.end());
+    baseHead_.loginAppId = appId;
+}
+
+UploadFrameStream::UploadFrameStream(
+    std::string uin,
+    std::uint32_t appId,
+    std::uint32_t commandId,
+    std::span<const std::uint8_t> serviceTicket,
+    std::span<const std::uint8_t> extendInfo,
+    std::span<const std::uint8_t> loginSig,
+    std::filesystem::path filePath,
+    std::uint64_t fileSize,
+    std::span<const std::uint8_t> fileMd5,
+    std::uint32_t chunkSize)
+    : filePath_(std::move(filePath)),
+      fileSize_(fileSize),
+      diskBacked_(true),
+      chunkSize_(chunkSize == 0 ? 1024U * 1024U : chunkSize) {
+    frameCount_ = fileSize_ == 0 ? 1 : static_cast<std::size_t>(1 + (fileSize_ - 1) / chunkSize_);
+    baseHead_.uin = std::move(uin);
+    baseHead_.appId = appId;
+    baseHead_.commandId = commandId;
+    baseHead_.fileSize = fileSize_;
     baseHead_.serviceTicket.assign(serviceTicket.begin(), serviceTicket.end());
     baseHead_.fileMd5.assign(fileMd5.begin(), fileMd5.end());
     baseHead_.extendInfo.assign(extendInfo.begin(), extendInfo.end());
@@ -177,8 +205,13 @@ UploadFrameStream::~UploadFrameStream() {
 UploadFrameStream::UploadFrameStream(UploadFrameStream&& other) noexcept
     : baseHead_(std::move(other.baseHead_)),
       file_(std::move(other.file_)),
+      filePath_(std::move(other.filePath_)),
+      fileSize_(other.fileSize_),
+      diskBacked_(other.diskBacked_),
       chunkSize_(other.chunkSize_),
       frameCount_(other.frameCount_) {
+    other.fileSize_ = 0;
+    other.diskBacked_ = false;
     other.frameCount_ = 0;
 }
 
@@ -187,8 +220,13 @@ UploadFrameStream& UploadFrameStream::operator=(UploadFrameStream&& other) noexc
         cleanse();
         baseHead_ = std::move(other.baseHead_);
         file_ = std::move(other.file_);
+        filePath_ = std::move(other.filePath_);
+        fileSize_ = other.fileSize_;
+        diskBacked_ = other.diskBacked_;
         chunkSize_ = other.chunkSize_;
         frameCount_ = other.frameCount_;
+        other.fileSize_ = 0;
+        other.diskBacked_ = false;
         other.frameCount_ = 0;
     }
     return *this;
@@ -207,19 +245,44 @@ void UploadFrameStream::cleanse() noexcept {
         OPENSSL_cleanse(file_.data(), file_.size());
         std::vector<std::uint8_t>{}.swap(file_);
     }
+    filePath_.clear();
+    fileSize_ = 0;
+    diskBacked_ = false;
 }
 
 std::vector<std::uint8_t> UploadFrameStream::buildFrame(std::size_t index) const {
     if (index >= frameCount_) return {};
     HighwayRequestHead head = baseHead_;
     head.seq = static_cast<std::uint32_t>(index + 1);
+    const std::uint64_t offset = static_cast<std::uint64_t>(index) * chunkSize_;
+    if (diskBacked_) {
+        if (fileSize_ == 0) {
+            return encodeHighwayFrame(head, {});
+        }
+        if (offset >= fileSize_) return {};
+        const auto len = static_cast<std::size_t>(std::min<std::uint64_t>(chunkSize_, fileSize_ - offset));
+        std::ifstream in(filePath_, std::ios::binary);
+        if (!in) return {};
+        in.seekg(static_cast<std::streamoff>(offset), std::ios::beg);
+        if (!in) return {};
+        std::vector<std::uint8_t> chunk(len);
+        in.read(reinterpret_cast<char*>(chunk.data()), static_cast<std::streamsize>(len));
+        if (static_cast<std::size_t>(in.gcount()) != len) return {};
+        const auto chunkMd5 = crypto::md5(chunk);
+        head.dataOffset = offset;
+        head.dataLength = static_cast<std::uint32_t>(len);
+        head.chunkMd5.assign(chunkMd5.begin(), chunkMd5.end());
+        auto encoded = encodeHighwayFrame(head, chunk);
+        OPENSSL_cleanse(chunk.data(), chunk.size());
+        return encoded;
+    }
     if (file_.empty()) {
         return encodeHighwayFrame(head, {});
     }
-    const std::size_t offset = index * chunkSize_;
     if (offset >= file_.size()) return {};
+    const auto memOffset = static_cast<std::size_t>(offset);
     const auto chunk = std::span<const std::uint8_t>(file_).subspan(
-        offset, std::min<std::size_t>(chunkSize_, file_.size() - offset));
+        memOffset, std::min<std::size_t>(chunkSize_, file_.size() - memOffset));
     const auto chunkMd5 = crypto::md5(chunk);
     head.dataOffset = offset;
     head.dataLength = static_cast<std::uint32_t>(chunk.size());
