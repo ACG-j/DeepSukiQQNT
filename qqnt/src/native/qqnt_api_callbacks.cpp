@@ -6,7 +6,9 @@ import deepsuki.qqnt.runtime.bot_client_callbacks;
 import deepsuki.qqnt.session.bot_session_types;
 
 import deepsuki.qqnt.net.http;
+import deepsuki.qqnt.onebot11.message_payload;
 import deepsuki.qqnt.protocol.message_types;
+import deepsuki.qqnt.protocol.push_events;
 import deepsuki.qqnt.session.qr_login_state;
 
 #include "qqnt_api_internal.hpp"
@@ -61,7 +63,122 @@ runtime::BotClientCallbacks makeBotClientCallbacks(
             {"peer_uin", msg.peerUin},
             {"sender_uin", msg.senderUin},
             {"sequence", msg.sequence},
+            {"segments", onebot11::buildMessagePayloadJson(msg.segments, "array")},
         });
+    };
+    callbacks.onNotice = [event_cb, user_data](const protocol::PushEvent& notice) {
+        nlohmann::json payload;
+        if (const auto* fr = std::get_if<protocol::FriendRecallNotice>(&notice)) {
+            payload = {
+                {"notice_type", "friend_recall"},
+                {"from_uin", fr->fromUin},
+                {"to_uin", fr->toUin},
+                {"sequence", fr->sequence},
+                {"tip", fr->tip},
+            };
+        } else if (const auto* gr = std::get_if<protocol::GroupRecallNotice>(&notice)) {
+            payload = {
+                {"notice_type", "group_recall"},
+                {"group_id", gr->groupUin},
+                {"operator_id", gr->operatorUin},
+                {"user_id", gr->authorUin},
+                {"sequence", gr->sequence},
+                {"tip", gr->tip},
+            };
+        } else if (const auto* gn = std::get_if<protocol::GroupNudgeNotice>(&notice)) {
+            payload = {
+                {"notice_type", "notify"},
+                {"sub_type", "poke"},
+                {"group_id", gn->groupUin},
+                {"user_id", gn->operatorUin},
+                {"target_id", gn->targetUin},
+                {"action", gn->action},
+                {"suffix", gn->suffix},
+            };
+        } else if (const auto* fn = std::get_if<protocol::FriendNudgeNotice>(&notice)) {
+            payload = {
+                {"notice_type", "notify"},
+                {"sub_type", "poke"},
+                {"user_id", fn->operatorUin},
+                {"target_id", fn->targetUin},
+                {"action", fn->action},
+                {"suffix", fn->suffix},
+            };
+        } else if (const auto* mute = std::get_if<protocol::GroupMuteNotice>(&notice)) {
+            payload = {
+                {"notice_type", "group_ban"},
+                {"sub_type", mute->duration == 0 ? "lift_ban" : "ban"},
+                {"group_id", mute->groupUin},
+                {"operator_id", mute->operatorUin},
+                {"operator_uid", mute->operatorUid},
+                {"user_id", mute->targetUin},
+                {"user_uid", mute->targetUid},
+                {"duration", mute->duration},
+            };
+        } else if (const auto* admin = std::get_if<protocol::GroupAdminNotice>(&notice)) {
+            payload = {
+                {"notice_type", "group_admin"},
+                {"sub_type", admin->isSet ? "set" : "unset"},
+                {"group_id", admin->groupUin},
+                {"user_id", admin->targetUin},
+                {"user_uid", admin->targetUid},
+            };
+        } else if (const auto* react = std::get_if<protocol::GroupReactionNotice>(&notice)) {
+            payload = {
+                {"notice_type", "group_msg_emoji_like"},
+                {"group_id", react->groupUin},
+                {"sequence", react->sequence},
+                {"user_id", react->operatorUin},
+                {"code", react->code},
+                {"count", react->count},
+                {"is_add", react->isAdd},
+            };
+        } else if (const auto* mc = std::get_if<protocol::GroupMemberChangeNotice>(&notice)) {
+            payload = {
+                {"notice_type", mc->isIncrease ? "group_increase" : "group_decrease"},
+                {"sub_type", mc->subType},
+                {"group_id", mc->groupUin},
+                {"user_id", mc->memberUin},
+                {"operator_id", mc->operatorUin},
+            };
+        } else {
+            return;
+        }
+        emitEvent(event_cb, user_data, "notice", payload);
+    };
+    callbacks.onRequest = [event_cb, user_data](const protocol::PushEvent& req) {
+        nlohmann::json payload;
+        if (const auto* fr = std::get_if<protocol::FriendRequestNotice>(&req)) {
+            payload = {
+                {"request_type", "friend"},
+                {"user_id", fr->sourceUin},
+                {"user_uid", fr->sourceUid},
+                {"comment", fr->message},
+                {"source", fr->source},
+            };
+        } else if (const auto* jr = std::get_if<protocol::GroupJoinRequestNotice>(&req)) {
+            payload = {
+                {"request_type", "group"},
+                {"sub_type", "add"},
+                {"group_id", jr->groupUin},
+                {"user_id", jr->targetUin},
+                {"user_uid", jr->targetUid},
+                {"comment", jr->comment},
+            };
+        } else if (const auto* inv = std::get_if<protocol::GroupInviteNotice>(&req)) {
+            payload = {
+                {"request_type", "group"},
+                {"sub_type", "invite"},
+                {"group_id", inv->groupUin},
+                {"invitor_id", inv->invitorUin},
+                {"invitor_uid", inv->invitorUid},
+                {"user_id", inv->targetUin},
+                {"user_uid", inv->targetUid},
+            };
+        } else {
+            return;
+        }
+        emitEvent(event_cb, user_data, "request", payload);
     };
     return callbacks;
 }

@@ -144,6 +144,9 @@ void ActionRouter::invokeAction(
     if (action == "get_cookies" || action == "get_csrf_token" || action == "get_credentials") {
         return getAccountCredentials(*impl_->client, action, params, std::move(finish));
     }
+    if (action == "get_clientkey") {
+        return getClientKey(*impl_->client, std::move(finish));
+    }
     if (action == "set_group_whole_ban") {
         return setGroupWholeBan(*impl_->client, params, std::move(finish));
     }
@@ -218,6 +221,15 @@ void ActionRouter::invokeAction(
     }
     if (action == "set_group_owner") {
         return setGroupOwner(*impl_->client, params, std::move(finish));
+    }
+    if (action == "set_pin_group" || action == "set_group_top") {
+        return setPinGroup(*impl_->client, params, std::move(finish));
+    }
+    if (action == "set_pin_friend" || action == "set_friend_top") {
+        return setPinFriend(*impl_->client, params, std::move(finish));
+    }
+    if (action == "get_friend_requests" || action == "get_doubt_friends_add_request") {
+        return getFriendRequests(*impl_->client, std::move(finish));
     }
     if (action == "get_group_shut_list") {
         return getGroupShutList(*impl_->client, params, std::move(finish));

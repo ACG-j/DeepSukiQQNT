@@ -204,4 +204,13 @@ void setQqAvatar(
     }, session->httpProxy());
 }
 
+void getClientKey(
+    runtime::BotClient& client,
+    ActionCompletion finish) {
+    client.fetchClientKey([finish = std::move(finish)](auto res) {
+        if (!res.has_value()) { finish(errResp(10003, res.error())); return; }
+        finish(okResp({{"clientkey", res->key}, {"expiration", res->expiration}}));
+    });
+}
+
 } // namespace deepsuki::qqnt::onebot11
