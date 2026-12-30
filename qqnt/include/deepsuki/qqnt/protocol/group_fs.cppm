@@ -179,7 +179,7 @@ struct PrivateFileDownloadInfo {
     std::string_view senderUid,
     std::string_view receiverUid,
     std::string_view fileName,
-    std::uint32_t fileSize,
+    std::uint64_t fileSize,
     std::span<const std::uint8_t> md5,
     std::span<const std::uint8_t> md5_10m,
     std::span<const std::uint8_t> sha1,

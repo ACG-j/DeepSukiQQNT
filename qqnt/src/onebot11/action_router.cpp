@@ -6,6 +6,7 @@ import std;
 import nlohmann.json;
 import deepsuki.qqnt.onebot11.action_account;
 import deepsuki.qqnt.onebot11.action_contacts;
+import deepsuki.qqnt.onebot11.action_file_download;
 import deepsuki.qqnt.onebot11.action_files;
 import deepsuki.qqnt.onebot11.action_group;
 import deepsuki.qqnt.onebot11.action_group_web;

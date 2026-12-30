@@ -7,16 +7,14 @@ import nlohmann.json;
 import deepsuki.qqnt.codec.service_frame;
 import deepsuki.qqnt.codec.sso;
 import deepsuki.qqnt.msf.sso_types;
-import deepsuki.qqnt.net.async_http;
-import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.onebot11.action_params;
 import deepsuki.qqnt.onebot11.action_response;
 import deepsuki.qqnt.protocol.group_fs;
 import deepsuki.qqnt.protocol.message_types;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.runtime.contact_cache;
+import deepsuki.qqnt.runtime.file_upload;
 import deepsuki.qqnt.runtime.media_pipeline;
-import deepsuki.qqnt.runtime.media_upload;
 import deepsuki.qqnt.runtime.message_id_store;
 import deepsuki.qqnt.runtime.outbound_types;
 import deepsuki.qqnt.session.bot_session;
@@ -34,6 +32,7 @@ void uploadFile(
     seg.kind = protocol::SegmentKind::File;
     seg.fileId = getJsonString(params, "file");
     seg.fileName = getJsonString(params, "name");
+    seg.busiType = static_cast<std::uint32_t>(getJsonU64(params, "busid"));
     const bool isGroup = action == "upload_group_file";
     if (seg.fileId.empty() || (isGroup ? groupId == 0 : userId == 0)) {
         finish(errResp(10002, "Missing file path or target id"));
@@ -43,26 +42,17 @@ void uploadFile(
         std::string folder = getJsonString(params, "folder");
         if (folder.empty()) folder = getJsonString(params, "folder_id");
         if (!folder.empty()) {
-            const std::string ref = seg.fileId;
-            const std::string explicitName = seg.fileName;
-            net::loadResource(client.session()->eventLoop(), ref,
-                              [session = client.session(), groupId, folder, ref, explicitName,
-                               finish = std::move(finish)](auto bytes) mutable {
-                                  if (!bytes.has_value()) {
-                                      finish(errResp(10003, bytes.error()));
-                                      return;
-                                  }
-                                  const auto name = explicitName.empty() ? net::resourceBaseName(ref) : explicitName;
-                                  runtime::uploadGroupFileBytes(
-                                      session, groupId, folder, name, std::move(*bytes),
-                                      [finish = std::move(finish)](auto id) {
-                                          if (!id.has_value()) {
-                                              finish(errResp(10003, id.error()));
-                                              return;
-                                          }
-                                          finish(okResp({{"file_id", *id}}));
-                                      });
-                              }, client.session()->httpProxy());
+            runtime::uploadGroupFileRef(
+                client.session(), groupId, std::move(folder), std::move(seg.fileId),
+                std::move(seg.fileName),
+                [finish = std::move(finish)](auto uploaded) {
+                    if (!uploaded.has_value()) {
+                        finish(errResp(10003, uploaded.error()));
+                        return;
+                    }
+                    finish(okResp({{"file_id", uploaded->fileId}}));
+                },
+                seg.busiType);
             return;
         }
     }
@@ -74,15 +64,15 @@ void uploadFile(
             peerUid,
             {seg},
             {},
-            [&client, isGroup, userId, peerUid, finish = std::move(finish)](auto prepared) mutable {
+            [&client, isGroup, groupId, userId, peerUid, finish = std::move(finish)](auto prepared) mutable {
                 if (!prepared.has_value()) { finish(errResp(10003, prepared.error())); return; }
                 std::string fileId;
                 if (!prepared->segments.empty()) fileId = prepared->segments.front().fileId;
-                if (!isGroup && !fileId.empty()) {
+                if (!fileId.empty()) {
                     protocol::BotMessage msg;
-                    msg.chatType = protocol::ChatType::Private;
-                    msg.peerUin = userId;
-                    msg.peerUid = peerUid;
+                    msg.chatType = isGroup ? protocol::ChatType::Group : protocol::ChatType::Private;
+                    msg.peerUin = isGroup ? groupId : userId;
+                    msg.peerUid = isGroup ? std::string{} : peerUid;
                     if (client.session()) {
                         msg.senderUin = client.session()->uin();
                         msg.senderUid = client.session()->uid();
@@ -91,6 +81,7 @@ void uploadFile(
                     msg.timestamp = static_cast<std::uint64_t>(std::time(nullptr));
                     if (prepared->alreadySent.has_value()) {
                         msg.sequence = prepared->alreadySent->sequence;
+                        msg.clientSequence = prepared->alreadySent->clientSequence;
                     }
                     msg.segments = prepared->segments;
                     client.messageStore().record(msg);
@@ -119,8 +110,8 @@ void getGroupFiles(
     opts.payload = protocol::buildGroupFileListOidb(
         groupId,
         getJsonString(params, "folder_id"),
-        static_cast<uint32_t>(getJsonU64(params, "start")),
-        static_cast<uint32_t>(getJsonU64(params, "count")));
+        static_cast<uint32_t>(getJsonU64(params, "start_index")),
+        static_cast<uint32_t>(getJsonU64(params, "file_count") == 0 ? 50 : getJsonU64(params, "file_count")));
     opts.protocol = codec::ServiceProtocol::Protocol12;
     opts.encrypt = codec::EncryptType::D2Key;
     opts.signIfWhitelisted = true;
@@ -158,7 +149,6 @@ void getGroupFiles(
                 {"parent_id", entry.parentId},
                 {"name", entry.name},
                 {"size", entry.size},
-                {"busid", entry.busId},
                 {"uploader", entry.uploaderUin},
                 {"upload_time", entry.uploadTime},
                 {"modify_time", entry.modifyTime},
@@ -242,20 +232,27 @@ void getGroupFileUrl(
         finish(errResp(10002, "Missing 'group_id' or 'file_id'"));
         return;
     }
+    std::uint64_t cachedSize = 0;
+    if (auto cached = client.messageStore().findFile(fileId); cached.has_value()) {
+        cachedSize = cached->segment.fileSize;
+    }
     msf::SsoRequestOptions opts;
     opts.command = "OidbSvcTrpcTcp.0x6d6_2";
     opts.payload = protocol::buildGroupFileDownloadOidb(groupId, fileId, busId);
     opts.protocol = codec::ServiceProtocol::Protocol12;
     opts.encrypt = codec::EncryptType::D2Key;
     opts.signIfWhitelisted = true;
-    client.session()->sendSsoRequest(std::move(opts), [finish = std::move(finish), fileName](auto resp) {
+    client.session()->sendSsoRequest(std::move(opts), [finish = std::move(finish), fileName, cachedSize](auto resp) {
         if (!resp.has_value() || resp->retcode != 0) {
             finish(errResp(10003, resp.has_value() ? "group file url failed" : resp.error().message));
             return;
         }
         auto parsed = protocol::parseGroupFileDownloadOidb(resp->payload, fileName);
         if (!parsed.has_value()) { finish(errResp(10003, parsed.error())); return; }
-        finish(okResp({{"url", *parsed}}));
+        nlohmann::json out = {{"url", *parsed}, {"file", *parsed}};
+        if (!fileName.empty()) out["file_name"] = fileName;
+        if (cachedSize != 0) out["file_size"] = cachedSize;
+        finish(okResp(std::move(out)));
     });
 }
 
@@ -272,10 +269,12 @@ void getPrivateFileUrl(
         return;
     }
     std::string receiverUid = client.session()->uid();
+    std::uint64_t cachedSize = 0;
     if (auto cached = client.messageStore().findFile(fileId);
         cached.has_value() && cached->chatType != protocol::ChatType::Group) {
         if (fileHash.empty()) fileHash = cached->segment.fileHash;
         if (fileName.empty()) fileName = cached->segment.fileName;
+        cachedSize = cached->segment.fileSize;
         if (!cached->peerUid.empty() && cached->senderUid == client.session()->uid()) {
             receiverUid = cached->peerUid;
         }
@@ -286,18 +285,19 @@ void getPrivateFileUrl(
     opts.protocol = codec::ServiceProtocol::Protocol12;
     opts.encrypt = codec::EncryptType::D2Key;
     opts.signIfWhitelisted = true;
-    client.session()->sendSsoRequest(std::move(opts), [finish = std::move(finish), fileName](auto resp) {
+    client.session()->sendSsoRequest(std::move(opts), [finish = std::move(finish), fileName, cachedSize](auto resp) {
         if (!resp.has_value() || resp->retcode != 0) {
             finish(errResp(10003, resp.has_value() ? "private file url failed" : resp.error().message));
             return;
         }
         auto parsed = protocol::parseOfflineFileDownloadOidb(resp->payload, fileName);
         if (!parsed.has_value()) { finish(errResp(10003, parsed.error())); return; }
+        const auto reportedSize = parsed->fileSize != 0 ? parsed->fileSize : cachedSize;
         finish(okResp({
             {"url", parsed->url},
             {"file", parsed->url},
             {"file_name", parsed->fileName},
-            {"file_size", parsed->fileSize},
+            {"file_size", reportedSize},
         }));
     });
 }
@@ -327,168 +327,6 @@ void getFile(
         }
     }
     return getPrivateFileUrl(client, params, std::move(finish));
-}
-
-namespace {
-
-constexpr std::size_t kMaxDownloadBytes = 100U * 1024U * 1024U;
-
-std::string sanitizeDownloadName(std::string_view raw) {
-    const auto slash = raw.find_last_of("/\\");
-    std::string_view base = slash == std::string_view::npos ? raw : raw.substr(slash + 1);
-    std::string out;
-    out.reserve(base.size());
-    for (unsigned char ch : base) {
-        if (ch < 0x20U || ch == 0x7FU || ch == ':' || ch == '*' || ch == '?' ||
-            ch == '"' || ch == '<' || ch == '>' || ch == '|') {
-            out.push_back('_');
-        } else {
-            out.push_back(static_cast<char>(ch));
-        }
-    }
-    if (out.empty() || out == "." || out == "..") {
-        return {};
-    }
-    return out;
-}
-
-std::string deriveNameFromUrl(std::string_view url) {
-    std::string_view path = url;
-    if (const auto scheme = path.find("://"); scheme != std::string_view::npos) {
-        const auto firstSlash = path.find('/', scheme + 3);
-        path = firstSlash == std::string_view::npos ? std::string_view{} : path.substr(firstSlash);
-    }
-    if (const auto q = path.find_first_of("?#"); q != std::string_view::npos) {
-        path = path.substr(0, q);
-    }
-    return sanitizeDownloadName(path);
-}
-
-std::unordered_map<std::string, std::string> parseDownloadHeaders(const nlohmann::json& params) {
-    std::unordered_map<std::string, std::string> headers;
-    if (!params.is_object() || !params.contains("headers")) return headers;
-    const auto& raw = params.at("headers");
-    if (raw.is_object()) {
-        for (auto it = raw.begin(); it != raw.end(); ++it) {
-            if (it.value().is_string()) headers[it.key()] = it.value().get<std::string>();
-        }
-        return headers;
-    }
-    if (raw.is_array()) {
-        for (const auto& item : raw) {
-            if (!item.is_string()) continue;
-            const std::string line = item.get<std::string>();
-            const auto colon = line.find('=');
-            const auto sep = line.find(':');
-            const auto pos = (sep != std::string::npos) ? sep : colon;
-            if (pos == std::string::npos || pos == 0) continue;
-            std::string key = line.substr(0, pos);
-            std::string val = line.substr(pos + 1);
-            while (!val.empty() && (val.front() == ' ' || val.front() == '\t')) val.erase(val.begin());
-            headers[std::move(key)] = std::move(val);
-        }
-    }
-    return headers;
-}
-
-std::filesystem::path resolveDownloadDir() {
-    if (const char* envDir = std::getenv("DEEPSUKI_DOWNLOAD_DIR"); envDir != nullptr && envDir[0] != '\0') {
-        return std::filesystem::path(envDir);
-    }
-    std::error_code ec;
-    const std::filesystem::path containerDir("/files");
-    if (std::filesystem::exists(containerDir, ec) && std::filesystem::is_directory(containerDir, ec)) {
-        return containerDir;
-    }
-    return std::filesystem::temp_directory_path() / "deepsuki-downloads";
-}
-
-std::expected<std::string, std::string> saveDownloadedBytes(
-    std::span<const std::uint8_t> bytes,
-    std::string fileName) {
-    static std::atomic<std::uint64_t> counter{0};
-    const auto dir = resolveDownloadDir();
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    if (ec) return std::unexpected("Failed to create download directory: " + ec.message());
-    if (fileName.empty()) {
-        const auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::system_clock::now().time_since_epoch()).count();
-        fileName = "file-" + std::to_string(stamp) + "-" + std::to_string(++counter);
-    }
-    const auto target = dir / fileName;
-    const auto tmp = dir / (fileName + ".tmp." + std::to_string(++counter));
-    {
-        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-        if (!out) return std::unexpected(std::string("Failed to open temporary download file"));
-        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        if (!out) {
-            std::filesystem::remove(tmp, ec);
-            return std::unexpected(std::string("Failed to write downloaded file"));
-        }
-    }
-    std::filesystem::rename(tmp, target, ec);
-    if (ec) {
-        std::filesystem::remove(tmp, ec);
-        return std::unexpected("Failed to finalize downloaded file: " + ec.message());
-    }
-    return target.string();
-}
-
-}  // namespace
-
-void downloadFile(
-    runtime::BotClient& client,
-    const nlohmann::json& params,
-    ActionCompletion finish) {
-    const std::string explicitName = sanitizeDownloadName(getJsonString(params, "name"));
-    std::string base64 = getJsonString(params, "base64");
-    const std::string url = getJsonString(params, "url");
-    if (base64.empty() && url.rfind("base64://", 0) == 0) {
-        base64 = url.substr(9);
-    }
-    if (!base64.empty()) {
-        auto bytes = net::decodeResourceBase64(base64);
-        if (!bytes.has_value()) { finish(errResp(10002, bytes.error())); return; }
-        auto saved = saveDownloadedBytes(*bytes, explicitName);
-        if (!saved.has_value()) { finish(errResp(10003, saved.error())); return; }
-        finish(okResp({{"file", std::move(*saved)}}));
-        return;
-    }
-    if (url.empty()) {
-        finish(errResp(10002, "Missing required parameter 'url' or 'base64'"));
-        return;
-    }
-    if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) {
-        finish(errResp(10002, "Only http://, https://, and base64 downloads are supported"));
-        return;
-    }
-    if (!client.session() || !client.session()->eventLoop()) {
-        finish(errResp(10003, "BotSession event loop is unavailable"));
-        return;
-    }
-    std::string name = explicitName.empty() ? deriveNameFromUrl(url) : explicitName;
-    auto headers = parseDownloadHeaders(params);
-    net::asyncHttp(
-        client.session()->eventLoop(),
-        "GET",
-        url,
-        std::move(headers),
-        {},
-        kMaxDownloadBytes,
-        [finish = std::move(finish), name = std::move(name)](auto response) mutable {
-            if (!response.has_value()) { finish(errResp(10003, response.error())); return; }
-            if (response->status < 200 || response->status >= 300) {
-                finish(errResp(10003, "download HTTP status " + std::to_string(response->status)));
-                return;
-            }
-            const auto bytes = std::span<const std::uint8_t>(
-                reinterpret_cast<const std::uint8_t*>(response->body.data()),
-                response->body.size());
-            auto saved = saveDownloadedBytes(bytes, std::move(name));
-            if (!saved.has_value()) { finish(errResp(10003, saved.error())); return; }
-            finish(okResp({{"file", std::move(*saved)}}));
-        }, client.session()->httpProxy());
 }
 
 void mutateGroupFiles(

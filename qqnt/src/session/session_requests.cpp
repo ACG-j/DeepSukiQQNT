@@ -89,15 +89,27 @@ void SessionRequests::uploadHighway(HighwayUploadRequest request,
         state.store().credentials().a2().begin(),
         state.store().credentials().a2().end());
     const auto appId = static_cast<std::uint32_t>(config.transport.profile.appId);
-    auto stream = std::make_shared<highway::UploadFrameStream>(
-        std::to_string(state.uin()),
-        appId,
-        request.commandId,
-        request.serviceTicket,
-        request.extendInfo,
-        loginSig,
-        std::move(request.file),
-        request.chunkSize);
+    auto stream = !request.filePath.empty()
+        ? std::make_shared<highway::UploadFrameStream>(
+              std::to_string(state.uin()),
+              appId,
+              request.commandId,
+              request.serviceTicket,
+              request.extendInfo,
+              loginSig,
+              std::move(request.filePath),
+              request.fileSize,
+              request.fileMd5,
+              request.chunkSize)
+        : std::make_shared<highway::UploadFrameStream>(
+              std::to_string(state.uin()),
+              appId,
+              request.commandId,
+              request.serviceTicket,
+              request.extendInfo,
+              loginSig,
+              std::move(request.file),
+              request.chunkSize);
     cleanseBytes(loginSig);
     cleanseBytes(request.file);
     const std::size_t frameCount = stream->frameCount();

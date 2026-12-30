@@ -298,6 +298,10 @@ struct UploadJob : std::enable_shared_from_this<UploadJob> {
         if (currentFrame.empty() && frameProvider) {
             currentFrame = frameProvider(index);
         }
+        if (currentFrame.empty()) {
+            fail("Highway frame read failed");
+            return;
+        }
         const std::size_t generation = ++attemptGen;
         const std::chrono::duration<double> remaining = frameDeadline - now;
         timer = loop->runAfter(remaining.count(), [weak = weak_from_this(), generation] {

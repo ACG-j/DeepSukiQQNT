@@ -1,6 +1,8 @@
 module;
+#include <array>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <vector>
@@ -43,6 +45,9 @@ struct HighwayUploadRequest {
     std::vector<std::uint8_t> serviceTicket;
     std::vector<std::uint8_t> extendInfo;
     std::vector<std::uint8_t> file;
+    std::filesystem::path filePath;
+    std::uint64_t fileSize{0};
+    std::array<std::uint8_t, 16> fileMd5{};
     std::uint32_t chunkSize{1024U * 1024U};
 };
 
