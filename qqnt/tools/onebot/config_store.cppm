@@ -1,14 +1,9 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:config_store;
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-
+import std;
 import nlohmann.json;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
 using Json = nlohmann::json;
 

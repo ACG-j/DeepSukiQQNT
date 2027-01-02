@@ -1,13 +1,10 @@
-#include <algorithm>
-#include <atomic>
-#include <chrono>
-#include <filesystem>
+module deepsuki.qqnt.cli.onebot;
 
-#include "options.hpp"
-#include "session_startup.hpp"
-#include "option_values.hpp"
-#include "process_stop.hpp"
-
+import std;
+import :options;
+import :session_startup;
+import :option_values;
+import :process_stop;
 import deepsuki.qqnt.logging.console_logger;
 
 namespace deepsuki::qqnt::cli::onebot {

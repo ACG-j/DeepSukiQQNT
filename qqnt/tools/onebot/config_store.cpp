@@ -1,16 +1,12 @@
-#include "config_store.hpp"
-
-#include <algorithm>
-#include <array>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <random>
-
+module;
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
+module deepsuki.qqnt.cli.onebot;
+
+import std;
+import :config_store;
 import deepsuki.qqnt.management.config;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.onebot11.config;

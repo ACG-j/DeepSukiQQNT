@@ -1,17 +1,15 @@
-#include <atomic>
-#include <filesystem>
+module deepsuki.qqnt.cli.onebot;
 
-#include "options.hpp"
-#include "run_server.hpp"
-#include "session_startup.hpp"
-#include "management_listener.hpp"
-#include "console_events.hpp"
-#include "process_stop.hpp"
-#include "server_lifecycle.hpp"
-
+import std;
+import :options;
+import :run_server;
+import :session_startup;
+import :management_listener;
+import :console_events;
+import :process_stop;
+import :server_lifecycle;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.logging.event_log;
-
 import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::cli::onebot {

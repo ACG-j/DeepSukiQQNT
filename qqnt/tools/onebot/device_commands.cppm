@@ -1,8 +1,8 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:device_commands;
 
 import mcpplibs.cmdline;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
 int cmdDeviceShow(const mcpplibs::cmdline::ParsedArgs& p);
 int cmdDeviceRegenGuid(const mcpplibs::cmdline::ParsedArgs& p);

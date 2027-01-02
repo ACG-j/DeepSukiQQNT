@@ -1,12 +1,8 @@
-#include "arguments.hpp"
-#include "run_probe.hpp"
+module deepsuki.qqnt.cli.probe;
 
-#include <charconv>
-#include <iostream>
-#include <limits>
-#include <random>
-#include <string_view>
-
+import std;
+import :arguments;
+import :run_probe;
 import deepsuki.qqnt.cli.probe_tree;
 import mcpplibs.cmdline;
 

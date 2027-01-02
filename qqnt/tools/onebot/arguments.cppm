@@ -1,6 +1,6 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:arguments;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
 int runCli(int argc, char** argv, bool consoleTty);
 

@@ -1,20 +1,14 @@
-#include <algorithm>
-#include <cstdlib>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <stdexcept>
+module deepsuki.qqnt.cli.onebot;
 
-#include "options.hpp"
-#include "management_listener.hpp"
-
-
+import std;
+import :options;
+import :management_listener;
 import deepsuki.qqnt.management.config;
 import deepsuki.qqnt.net.http;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.logging.event_log;
-
 import deepsuki.qqnt;
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::cli::onebot {
 
@@ -128,7 +122,7 @@ std::expected<std::shared_ptr<onebot11::OneBot11Server>, int> createManagementLi
                     return std::unexpected("QR code is not available");
                 std::ifstream in(qrFile, std::ios::binary);
                 if (!in) return std::unexpected("QR code is not available");
-                std::vector<uint8_t> image((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+                std::vector<std::uint8_t> image((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
                 if (image.empty() || image.size() > 2 * 1024 * 1024)
                     return std::unexpected("QR code is invalid");
                 return Json{{"png_base64", net::base64Encode(image)}};

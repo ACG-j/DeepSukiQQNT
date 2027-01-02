@@ -1,14 +1,11 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:session_startup;
 
-#include <atomic>
-#include <optional>
-
+import std;
+import :options;
 import deepsuki.qqnt.session.bot_session;
 import deepsuki.qqnt.session.keystore_file;
 
-namespace deepsuki::qqnt::cli::onebot {
-
-struct ServerCliOptions;
+export namespace deepsuki::qqnt::cli::onebot {
 
 // Prepared credentials remain on the startup thread until handed to BotSession.
 struct PreparedSession {

@@ -1,11 +1,9 @@
-#pragma once
+export module deepsuki.qqnt.cli.probe:arguments;
 
-#include "deepsuki/qqnt/platform/profile.hpp"
+import std;
+import deepsuki.qqnt.platform.profile;
 
-#include <cstdint>
-#include <string>
-
-namespace deepsuki::qqnt::cli::probe {
+export namespace deepsuki::qqnt::cli::probe {
 
 struct Args {
     std::string host{std::string(platform::kMsfHost)};

@@ -1,15 +1,10 @@
-#include <algorithm>
-#include <atomic>
-#include <chrono>
-#include <optional>
-#include <utility>
-#include <variant>
+module deepsuki.qqnt.cli.onebot;
 
-#include "options.hpp"
-#include "console_events.hpp"
-#include "qr_output.hpp"
-#include "process_stop.hpp"
-
+import std;
+import :options;
+import :console_events;
+import :qr_output;
+import :process_stop;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.logging.event_log;
 import deepsuki.qqnt.util.qr_code;
@@ -254,7 +249,7 @@ runtime::BotClientCallbacks makeConsoleCallbacks(
         managementLog->append(level, message, "security");
     };
 
-    cbs.onMessage = [](const protocol::BotMessage& msg, int64_t messageId) {
+    cbs.onMessage = [](const protocol::BotMessage& msg, std::int64_t messageId) {
         const std::string text = sanitizeForLog(onebot11::segmentsToCqString(msg.segments), 100);
         const std::string name = sanitizeForLog(
             !msg.senderName.empty() ? msg.senderName : msg.senderCard, 32);

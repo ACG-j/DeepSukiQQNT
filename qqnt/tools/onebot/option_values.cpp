@@ -1,4 +1,7 @@
-#include "option_values.hpp"
+module deepsuki.qqnt.cli.onebot;
+
+import std;
+import :option_values;
 
 namespace deepsuki::qqnt::cli::onebot {
 

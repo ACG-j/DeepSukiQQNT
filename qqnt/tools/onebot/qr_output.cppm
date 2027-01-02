@@ -1,12 +1,9 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:qr_output;
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
-#include "deepsuki/qqnt/util/qr_code.hpp"
+import std;
+import deepsuki.qqnt.util.qr_code;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
 void removeQrFileIfNeeded(const std::string& qrFile, bool keepQr);
 void writeQrImageFile(const std::string& path,

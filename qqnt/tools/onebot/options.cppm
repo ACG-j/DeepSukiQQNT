@@ -1,16 +1,10 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:options;
 
-#include <cstdint>
-#include <expected>
-#include <string>
-#include <string_view>
-#include <vector>
-#include <nlohmann/json.hpp>
-
+import std;
 import deepsuki.qqnt.onebot11.config;
 import deepsuki.qqnt.platform.profile;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
 struct ServerCliOptions {
     onebot11::OneBot11Config ob11;

@@ -1,24 +1,13 @@
-#pragma once
-
+module;
 #include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 
-#include <chrono>
-#include <condition_variable>
-#include <cstddef>
-#include <cstdint>
-#include <deque>
-#include <functional>
-#include <memory>
-#include <mutex>
-#include <optional>
-#include <string>
-#include <vector>
+export module deepsuki.qqnt.cli.probe:msf_link;
 
+import std;
+import :arguments;
 import deepsuki.qqnt.msf.msf_client;
 
-namespace deepsuki::qqnt::cli::probe {
-
-struct Args;
+export namespace deepsuki::qqnt::cli::probe {
 
 // The probe thread owns this link; the MSF client's loop callbacks publish
 // readiness and frames under the mutex. The running loop must outlive the link.

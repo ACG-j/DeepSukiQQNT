@@ -1,12 +1,10 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:config_file;
 
-#include <string>
-
+import std;
+import :options;
 import nlohmann.json;
 
-namespace deepsuki::qqnt::cli::onebot {
-
-struct ServerCliOptions;
+export namespace deepsuki::qqnt::cli::onebot {
 
 nlohmann::json buildConfigJson(const ServerCliOptions& opt);
 bool applyConfigJson(const std::string& path, ServerCliOptions& opt, std::string& error);

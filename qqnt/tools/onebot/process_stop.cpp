@@ -1,10 +1,5 @@
-#include "process_stop.hpp"
-
-#include <atomic>
-#include <chrono>
+module;
 #include <csignal>
-#include <thread>
-
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -14,6 +9,11 @@
 #endif
 #include <windows.h>
 #endif
+
+module deepsuki.qqnt.cli.onebot;
+
+import std;
+import :process_stop;
 
 namespace deepsuki::qqnt::cli::onebot {
 

@@ -1,11 +1,10 @@
-#include "heartbeat.hpp"
-#include "arguments.hpp"
-#include "frame_inspection.hpp"
-#include "msf_link.hpp"
+module deepsuki.qqnt.cli.probe;
 
-#include <chrono>
-#include <iostream>
-
+import std;
+import :heartbeat;
+import :arguments;
+import :frame_inspection;
+import :msf_link;
 import deepsuki.qqnt.crypto.tea;
 
 namespace deepsuki::qqnt::cli::probe {

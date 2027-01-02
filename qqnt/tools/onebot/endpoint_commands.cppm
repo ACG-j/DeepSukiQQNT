@@ -1,8 +1,8 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:endpoint_commands;
 
 import mcpplibs.cmdline;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
 int cmdEndpointList(const mcpplibs::cmdline::ParsedArgs& p);
 int cmdEndpointAdd(const mcpplibs::cmdline::ParsedArgs& p);

@@ -1,13 +1,8 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:option_values;
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
 bool parseHostPort(std::string_view text, std::string& host, std::uint16_t& port);
 std::optional<std::array<std::uint8_t, 16>> parseGuidHex(std::string_view hex);

@@ -1,18 +1,16 @@
-#pragma once
-
+module;
 #include "deepsuki/qqnt/net/event_loop_fwd.hpp"
 
-#include <cstdint>
-#include <memory>
-#include <vector>
+export module deepsuki.qqnt.cli.onebot:server_lifecycle;
 
+import std;
+import :options;
 import deepsuki.qqnt.session.bot_session;
 import deepsuki.qqnt.runtime.bot_client;
 import deepsuki.qqnt.onebot11.server;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
-struct ServerCliOptions;
 using Servers = std::vector<std::shared_ptr<onebot11::OneBot11Server>>;
 
 void startServers(trantor::EventLoop* loop, const ServerCliOptions& opt,

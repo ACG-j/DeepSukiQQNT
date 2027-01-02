@@ -1,9 +1,8 @@
-#include "endpoint_commands.hpp"
-#include "config_store.hpp"
+module deepsuki.qqnt.cli.onebot;
 
-#include <cstdint>
-#include <iostream>
-
+import std;
+import :endpoint_commands;
+import :config_store;
 import deepsuki.qqnt.logging.console_logger;
 import mcpplibs.cmdline;
 

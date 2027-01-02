@@ -1,13 +1,11 @@
-#include "config_commands.hpp"
-#include "config_file.hpp"
-#include "config_store.hpp"
-#include "options.hpp"
-#include "option_values.hpp"
+module deepsuki.qqnt.cli.onebot;
 
-#include <charconv>
-#include <filesystem>
-#include <iostream>
-
+import std;
+import :config_commands;
+import :config_file;
+import :config_store;
+import :options;
+import :option_values;
 import deepsuki.qqnt.device_identity;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.management.config;
@@ -221,14 +219,16 @@ int cmdConfigShow(const ParsedArgs& p) {
     std::cout << "Config: " << path << '\n';
     if (redacted.contains("qq") && redacted["qq"].is_object()) {
         std::cout << "\n[qq]\n";
-        for (const auto& [k, v] : redacted["qq"].items()) {
-            std::cout << "  " << k << " = " << (v.is_string() ? v.get<std::string>() : v.dump()) << '\n';
+        for (const auto& item : redacted["qq"].items()) {
+            const auto& v = item.value();
+            std::cout << "  " << item.key() << " = " << (v.is_string() ? v.get<std::string>() : v.dump()) << '\n';
         }
     }
     if (redacted.contains("qr") && redacted["qr"].is_object()) {
         std::cout << "\n[qr]\n";
-        for (const auto& [k, v] : redacted["qr"].items()) {
-            std::cout << "  " << k << " = " << (v.is_string() ? v.get<std::string>() : v.dump()) << '\n';
+        for (const auto& item : redacted["qr"].items()) {
+            const auto& v = item.value();
+            std::cout << "  " << item.key() << " = " << (v.is_string() ? v.get<std::string>() : v.dump()) << '\n';
         }
     }
     if (redacted.contains("onebot") && redacted["onebot"].is_object() &&

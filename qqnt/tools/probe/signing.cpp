@@ -1,9 +1,8 @@
-#include <chrono>
-#include <iostream>
-#include <utility>
+module deepsuki.qqnt.cli.probe;
 
-#include "signing.hpp"
-#include "arguments.hpp"
+import std;
+import :signing;
+import :arguments;
 
 namespace deepsuki::qqnt::cli::probe {
 

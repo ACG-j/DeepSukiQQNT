@@ -1,19 +1,10 @@
-#include "control_commands.hpp"
+module deepsuki.qqnt.cli.onebot;
 
-#include <cstdint>
-#include <cstdlib>
-#include <expected>
-#include <fstream>
-#include <future>
-#include <iostream>
-#include <memory>
-#include <unordered_map>
-#include <vector>
-
+import std;
+import :control_commands;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.net.async_http;
 import deepsuki.qqnt.net.http;
-
 import mcpplibs.mwrap.trantor;
 import nlohmann.json;
 import mcpplibs.cmdline;

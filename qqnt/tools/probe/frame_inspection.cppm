@@ -1,17 +1,10 @@
-#pragma once
+export module deepsuki.qqnt.cli.probe:frame_inspection;
 
-#include "deepsuki/qqnt/codec/service_frame.hpp"
-#include "deepsuki/qqnt/codec/sso.hpp"
+import std;
+import deepsuki.qqnt.codec.service_frame;
+import deepsuki.qqnt.codec.sso;
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
-#include <vector>
-
-namespace deepsuki::qqnt::cli::probe {
+export namespace deepsuki::qqnt::cli::probe {
 
 struct ParsedReply {
     codec::ServiceFrame service;

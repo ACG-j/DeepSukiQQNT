@@ -1,5 +1,7 @@
-#include "frame_inspection.hpp"
+module deepsuki.qqnt.cli.probe;
 
+import std;
+import :frame_inspection;
 import deepsuki.qqnt.crypto.tea;
 
 namespace deepsuki::qqnt::cli::probe {

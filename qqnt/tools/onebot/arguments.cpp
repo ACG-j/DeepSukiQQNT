@@ -1,19 +1,17 @@
-#include "arguments.hpp"
-#include "config_commands.hpp"
-#include "config_file.hpp"
-#include "config_store.hpp"
-#include "control_commands.hpp"
-#include "device_commands.hpp"
-#include "endpoint_commands.hpp"
-#include "options.hpp"
-#include "option_values.hpp"
-#include "run_server.hpp"
+module deepsuki.qqnt.cli.onebot;
 
-#include <cstdlib>
-#include <iostream>
-
-#include "deepsuki/qqnt/version.hpp"
-
+import std;
+import :arguments;
+import :config_commands;
+import :config_file;
+import :config_store;
+import :control_commands;
+import :device_commands;
+import :endpoint_commands;
+import :options;
+import :option_values;
+import :run_server;
+import deepsuki.qqnt;
 import deepsuki.qqnt.cli.onebot_tree;
 import deepsuki.qqnt.logging.console_logger;
 import mcpplibs.cmdline;

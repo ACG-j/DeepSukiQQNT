@@ -1,6 +1,4 @@
-#include "onebot/arguments.hpp"
-#include "onebot/process_stop.hpp"
-
+import deepsuki.qqnt.cli.onebot;
 import deepsuki.qqnt.logging.console_logger;
 
 int main(int argc, char** argv) {

@@ -1,10 +1,9 @@
-#include "device_commands.hpp"
-#include "config_store.hpp"
-#include "option_values.hpp"
+module deepsuki.qqnt.cli.onebot;
 
-#include <filesystem>
-#include <iostream>
-
+import std;
+import :device_commands;
+import :config_store;
+import :option_values;
 import deepsuki.qqnt.device_identity;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.session.keystore_file;

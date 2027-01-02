@@ -1,6 +1,6 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:process_stop;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
 // The process owns the persistent signal flag. Install handlers before parsing.
 void installStopHandlers();

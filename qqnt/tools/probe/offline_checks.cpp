@@ -1,16 +1,12 @@
-#include "offline_checks.hpp"
-#include "arguments.hpp"
-#include "frame_inspection.hpp"
+module deepsuki.qqnt.cli.probe;
 
-#include <algorithm>
-#include <array>
-#include <iostream>
-
+import std;
+import :offline_checks;
+import :arguments;
+import :frame_inspection;
 import deepsuki.qqnt.wtlogin.trans_emp;
-
 import deepsuki.qqnt.codec.wire;
 import deepsuki.qqnt.crypto.tea;
-
 import mcpplibs.mwrap.openssl;
 
 using namespace mcpplibs::mwrap::openssl::macros;

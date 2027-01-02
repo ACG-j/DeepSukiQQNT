@@ -1,13 +1,13 @@
-#include "run_probe.hpp"
-#include "arguments.hpp"
-#include "offline_checks.hpp"
-#include "msf_link.hpp"
-#include "signing.hpp"
-#include "heartbeat.hpp"
-#include "qr_observation.hpp"
+module deepsuki.qqnt.cli.probe;
 
-#include <iostream>
-
+import std;
+import :run_probe;
+import :arguments;
+import :offline_checks;
+import :msf_link;
+import :signing;
+import :heartbeat;
+import :qr_observation;
 import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::cli::probe {

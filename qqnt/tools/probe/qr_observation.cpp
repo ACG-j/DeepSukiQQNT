@@ -1,19 +1,14 @@
-#include "qr_observation.hpp"
-#include "arguments.hpp"
-#include "frame_inspection.hpp"
-#include "msf_link.hpp"
-#include "signing.hpp"
+module deepsuki.qqnt.cli.probe;
 
-#include <chrono>
-#include <cstdio>
-#include <iostream>
-#include <thread>
-
+import std;
+import :qr_observation;
+import :arguments;
+import :frame_inspection;
+import :msf_link;
+import :signing;
 import deepsuki.qqnt.session.qr_login_flow;
 import deepsuki.qqnt.wtlogin.trans_emp;
-
 import deepsuki.qqnt.crypto.tea;
-
 import mcpplibs.mwrap.openssl;
 
 using namespace mcpplibs::mwrap::openssl::macros;

@@ -1,8 +1,9 @@
-#include "msf_link.hpp"
-#include "arguments.hpp"
+module deepsuki.qqnt.cli.probe;
 
-#include <iostream>
-#include <utility>
+import std;
+import :msf_link;
+import :arguments;
+import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::cli::probe {
 

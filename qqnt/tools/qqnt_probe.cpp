@@ -1,11 +1,8 @@
-// Offline-first protocol probe.
-//
-// Safety: uses only a placeholder uin, random ephemeral ECDH keys and the
+// Offline packet verification and read-only QR probe against live MSF and a
 // local qsign harness. No account credentials, no password login.
 
-#include "probe/arguments.hpp"
-
-#include <iostream>
+import std;
+import deepsuki.qqnt.cli.probe;
 
 int main(int argc, char** argv) {
     std::cout << std::unitbuf;

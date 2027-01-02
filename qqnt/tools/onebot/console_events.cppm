@@ -1,17 +1,13 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:console_events;
 
-#include <atomic>
-#include <memory>
-#include <string>
-
+import std;
+import :options;
 import deepsuki.qqnt.logging.event_log;
 import deepsuki.qqnt.runtime.bot_client_callbacks;
 import deepsuki.qqnt.session.bot_session;
 import deepsuki.qqnt.runtime.bot_client;
 
-namespace deepsuki::qqnt::cli::onebot {
-
-struct ServerCliOptions;
+export namespace deepsuki::qqnt::cli::onebot {
 
 // Owned by the server runner and borrowed by its listener until shutdown.
 struct LoginProgress {

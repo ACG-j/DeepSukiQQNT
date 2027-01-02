@@ -1,7 +1,7 @@
-#include <filesystem>
-#include <fstream>
-#include "qr_output.hpp"
+module deepsuki.qqnt.cli.onebot;
 
+import std;
+import :qr_output;
 import deepsuki.qqnt.logging.console_logger;
 
 namespace deepsuki::qqnt::cli::onebot {

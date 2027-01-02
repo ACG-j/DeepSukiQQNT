@@ -1,14 +1,11 @@
-#include <atomic>
-#include <chrono>
-#include <future>
+module deepsuki.qqnt.cli.onebot;
 
-#include "options.hpp"
-#include "server_lifecycle.hpp"
-#include "qr_output.hpp"
-
+import std;
+import :options;
+import :server_lifecycle;
+import :qr_output;
 import deepsuki.qqnt.logging.console_logger;
 import deepsuki.qqnt.runtime.bot_client_callbacks;
-
 import mcpplibs.mwrap.trantor;
 
 namespace deepsuki::qqnt::cli::onebot {

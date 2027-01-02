@@ -1,8 +1,8 @@
-#pragma once
+export module deepsuki.qqnt.cli.onebot:config_commands;
 
 import mcpplibs.cmdline;
 
-namespace deepsuki::qqnt::cli::onebot {
+export namespace deepsuki::qqnt::cli::onebot {
 
 int cmdConfigInit(const mcpplibs::cmdline::ParsedArgs& p);
 int cmdConfigCheck(const mcpplibs::cmdline::ParsedArgs& p);
