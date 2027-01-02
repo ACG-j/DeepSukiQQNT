@@ -16,6 +16,7 @@ struct AddressPlan {
     std::uint16_t port{};
     bool useProxy{};
     std::string backupDnsServers;
+    std::vector<std::string> backupDohEndpoints;
     bool usingPublicBackup{};
     std::vector<trantor::InetAddress> candidates;
 

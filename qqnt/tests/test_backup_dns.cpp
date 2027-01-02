@@ -31,6 +31,9 @@ import mcpplibs.mwrap.trantor;
 
 import deepsuki.qqnt.msf.address_policy;
 import deepsuki.qqnt.msf.msf_client;
+import deepsuki.qqnt.net.backup_dns;
+import deepsuki.qqnt.net.doh_dns;
+import deepsuki.qqnt.net.http;
 
 using namespace deepsuki::qqnt;
 using namespace std::chrono_literals;
@@ -154,18 +157,34 @@ TEST_CASE("MSF limits backup DNS to eligible direct hostnames", "[msf][dns]") {
     REQUIRE(builtIn);
     CHECK(builtIn->usingPublicBackup);
     CHECK(builtIn->backupDnsServers == "223.5.5.5,119.29.29.29");
+    REQUIRE(builtIn->backupDohEndpoints.size() == 4);
+    for (const auto& url : builtIn->backupDohEndpoints) {
+        const auto parsed = net::parseSimpleUrl(url);
+        REQUIRE(parsed);
+        CHECK(parsed->scheme == "https");
+        CHECK_FALSE(trantor::InetAddress(parsed->host, parsed->port,
+                                         parsed->host.find(':') != std::string::npos).isUnspecified());
+    }
+
+    const auto customBackup = planAddresses(defaults.host, defaults.port, {}, 0, "127.0.0.1:53");
+    REQUIRE(customBackup);
+    CHECK_FALSE(customBackup->usingPublicBackup);
+    CHECK(customBackup->backupDohEndpoints.empty());
 
     const auto custom = planAddresses("msf.example.test", 8080, {}, 0, {});
     REQUIRE(custom);
     CHECK(custom->backupDnsServers.empty());
+    CHECK(custom->backupDohEndpoints.empty());
     for (const auto* host : {"intranet", "LOCALHOST", "msf.LocalHost", "msf.LOCAL", "127.0.0.1"}) {
         const auto local = planAddresses(host, 8080, {}, 0, "127.0.0.1:53");
         REQUIRE(local);
         CHECK(local->backupDnsServers.empty());
+        CHECK(local->backupDohEndpoints.empty());
     }
     auto proxy = planAddresses(defaults.host, defaults.port, "proxy.example.test", 3128, "127.0.0.1:53");
     REQUIRE(proxy);
     CHECK(proxy->backupDnsServers.empty());
+    CHECK(proxy->backupDohEndpoints.empty());
     CHECK_FALSE(proxy->appendAddresses({trantor::InetAddress("198.18.0.1", 80)}, false));
     REQUIRE(proxy->candidates.size() == 1);
     CHECK(proxy->candidates.front().toPort() == 3128);
@@ -261,4 +280,78 @@ TEST_CASE("MsfClient uses numeric backup DNS when system DNS cannot resolve the 
     auto stoppedFuture = stopped.get_future();
     loop->runInLoop([&] { dnsTcp->stop(); msfServer.stop(); stopped.set_value(); });
     stoppedFuture.wait();
+}
+
+TEST_CASE("DoH DNS wire codec encodes queries and parses A/AAAA responses safely", "[msf][dns][doh]") {
+    const auto queryA = net::encodeDnsQuery("msfwifi.3g.qq.com", net::kDnsTypeA);
+    REQUIRE(queryA);
+    REQUIRE(queryA->size() == 12 + 19 + 4);
+    CHECK(static_cast<unsigned char>((*queryA)[0]) == 0);
+    CHECK(static_cast<unsigned char>((*queryA)[1]) == 0);
+    CHECK(static_cast<unsigned char>((*queryA)[2]) == 0x01);
+    CHECK(static_cast<unsigned char>((*queryA)[5]) == 1);
+    CHECK(static_cast<unsigned char>((*queryA)[queryA->size() - 3]) == net::kDnsTypeA);
+    CHECK_FALSE(net::encodeDnsQuery("", net::kDnsTypeA));
+    CHECK_FALSE(net::encodeDnsQuery("bad..example", net::kDnsTypeA));
+    CHECK_FALSE(net::encodeDnsQuery(std::string(64, 'a') + ".test", net::kDnsTypeA));
+    CHECK_FALSE(net::encodeDnsQuery("msfwifi.3g.qq.com", 16));
+
+    // Build a response with CNAME + compressed A + compressed AAAA.
+    std::string response = *queryA;
+    response[2] = static_cast<char>(0x81);
+    response[3] = static_cast<char>(0x80);
+    response[7] = 3;
+    const std::string cname{
+        static_cast<char>(0xc0), 0x0c, 0, 5, 0, 1, 0, 0, 0, 60, 0, 5, 3, 'c', 'd', 'n', 0};
+    const std::string recA{
+        static_cast<char>(0xc0), 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 42, 81, static_cast<char>(184), 82};
+    const std::string recAAAA{
+        static_cast<char>(0xc0), 0x0c, 0, 28, 0, 1, 0, 0, 0, 60, 0, 16,
+        0x20, 0x01, 0x0d, static_cast<char>(0xb8), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    response += cname + recA + recAAAA;
+
+    const auto decoded = net::decodeDnsResponse(response);
+    REQUIRE(decoded);
+    REQUIRE(decoded->size() == 2);
+    CHECK((*decoded)[0].toIp() == "42.81.184.82");
+    CHECK((*decoded)[1].isIpV6());
+    CHECK((*decoded)[1].toIp() == "2001:db8::1");
+
+    // Reject non-zero TXID, non-response QR, non-zero RCODE, truncated record, and pointer loop.
+    auto badTxid = response;
+    badTxid[1] = 1;
+    CHECK_FALSE(net::decodeDnsResponse(badTxid));
+    auto badQr = response;
+    badQr[2] = 0x01;
+    CHECK_FALSE(net::decodeDnsResponse(badQr));
+    auto badRcode = response;
+    badRcode[3] = static_cast<char>(0x83);
+    CHECK_FALSE(net::decodeDnsResponse(badRcode));
+    CHECK_FALSE(net::decodeDnsResponse(std::string_view(response).substr(0, response.size() - 4)));
+
+    std::string loopPacket(12, '\0');
+    loopPacket[2] = static_cast<char>(0x81);
+    loopPacket[5] = 1;
+    loopPacket.push_back(static_cast<char>(0xc0));
+    loopPacket.push_back(static_cast<char>(0x0c));
+    loopPacket.append(4, '\0');
+    CHECK_FALSE(net::decodeDnsResponse(loopPacket));
+}
+
+TEST_CASE("resolveWithDoh rejects hostname and non-HTTPS endpoints", "[msf][dns][doh]") {
+    trantor::EventLoopThread thread("doh-validation-test");
+    thread.run();
+    auto* loop = thread.getLoop();
+    for (const auto* url : {
+             "http://223.5.5.5/dns-query",
+             "https://dns.alidns.com/dns-query",
+             "https://0.0.0.0/dns-query",
+         }) {
+        std::promise<net::DnsResult> done;
+        auto fut = done.get_future();
+        net::resolveWithDoh(loop, "msfwifi.3g.qq.com", url,
+                            [&](net::DnsResult r) { done.set_value(std::move(r)); });
+        REQUIRE(fut.wait_for(2s) == std::future_status::ready);
+        CHECK_FALSE(fut.get().has_value());
+    }
 }

@@ -9,6 +9,7 @@ import deepsuki.qqnt.net.async_http;
 import deepsuki.qqnt.net.http_response_reader;
 import deepsuki.qqnt.net.resource_loader;
 import deepsuki.qqnt.net.backup_dns;
+import deepsuki.qqnt.net.doh_dns;
 import deepsuki.qqnt.crypto.hash;
 import deepsuki.qqnt.crypto.tea;
 import deepsuki.qqnt.crypto.secp192k1;
@@ -81,6 +82,9 @@ static_assert(std::constructible_from<net::detail::HttpResponseReader, std::size
 static_assert(requires {
     { net::asyncHttp(nullptr, {}, {}, {}, {}, 0, {}) } -> std::same_as<void>;
     { net::resolveWithBackupDns(nullptr, {}, {}, {}) } -> std::same_as<void>;
+    { net::encodeDnsQuery({}, net::kDnsTypeA) } -> std::same_as<std::expected<std::string, std::string>>;
+    { net::decodeDnsResponse({}) } -> std::same_as<net::DnsResult>;
+    { net::resolveWithDoh(nullptr, {}, {}, {}) } -> std::same_as<void>;
 });
 static_assert(std::same_as<decltype(net::decodeResourceBase64({})), net::ResourceResult>);
 

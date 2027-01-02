@@ -54,6 +54,13 @@ bool isLocalHostname(std::string_view host) {
 // Do not send custom endpoints to public DNS: they may be internal names.
 constexpr std::string_view kPublicMsfHost = "msfwifi.3g.qq.com";
 constexpr std::string_view kBackupDnsServers = "223.5.5.5,119.29.29.29";
+// Numeric-IP DoH fallback (RFC 8484) when port 53 is hijacked (e.g. fake-IP TUN) or blocked.
+constexpr std::array<std::string_view, 4> kBackupDohEndpoints{
+    "https://223.5.5.5/dns-query",
+    "https://1.12.12.12/dns-query",
+    "https://223.6.6.6/dns-query",
+    "https://120.53.53.53/dns-query",
+};
 
 bool validEndpoint(const std::string& host, std::uint16_t port) {
     return !host.empty() && port != 0 && host.find_first_of("\r\n \t/?#&@") == std::string::npos;
@@ -83,6 +90,7 @@ std::optional<AddressPlan> planAddresses(
         plan.backupDnsServers = backupDnsServers;
         if (plan.backupDnsServers.empty() && plan.host == kPublicMsfHost) {
             plan.backupDnsServers = kBackupDnsServers;
+            plan.backupDohEndpoints.assign(kBackupDohEndpoints.begin(), kBackupDohEndpoints.end());
             plan.usingPublicBackup = true;
         }
     }
