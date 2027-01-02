@@ -27,8 +27,7 @@ struct Args {
     int signWaitSeconds{120};
 };
 
-void printUsage();
-bool parseArgs(int argc, char** argv, Args& args);
+int runCli(int argc, char** argv);
 bool initializeSequence(Args& args);
 
 } // namespace deepsuki::qqnt::cli::probe

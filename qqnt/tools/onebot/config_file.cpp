@@ -11,8 +11,6 @@ import nlohmann.json;
 
 namespace deepsuki::qqnt::cli::onebot {
 
-namespace {
-
 nlohmann::json buildConfigJson(const ServerCliOptions& opt) {
     return {
         {"onebot", {{"endpoints", nlohmann::json::array({
@@ -55,8 +53,6 @@ nlohmann::json buildConfigJson(const ServerCliOptions& opt) {
         }},
     };
 }
-
-} // namespace
 
 bool applyConfigJson(const std::string& path, ServerCliOptions& opt, std::string& error) {
     std::ifstream in(path, std::ios::binary);

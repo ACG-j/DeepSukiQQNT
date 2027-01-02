@@ -25,8 +25,13 @@ std::expected<std::shared_ptr<onebot11::OneBot11Server>, int> createManagementLi
     const std::shared_ptr<logging::EventLog>& managementLog) {
     // A separate HTTP-only listener is enabled only with an independent management token.
     std::shared_ptr<onebot11::OneBot11Server> managementServer;
-    if (const char* token = std::getenv("DEEPSUKI_QQNT_MANAGEMENT_TOKEN"); token && *token) {
-        const std::string managementToken(token);
+    std::string managementToken = opt.mgmtToken;
+    if (managementToken.empty()) {
+        if (const char* token = std::getenv("DEEPSUKI_QQNT_MANAGEMENT_TOKEN"); token && *token) {
+            managementToken = token;
+        }
+    }
+    if (!managementToken.empty()) {
         if (managementToken.size() < 16 || managementToken.size() > 512 ||
             std::any_of(managementToken.begin(), managementToken.end(), [](unsigned char c) { return c < 0x21 || c > 0x7e; })) {
             logging::console().error("management", "Invalid management token");
@@ -38,16 +43,22 @@ std::expected<std::shared_ptr<onebot11::OneBot11Server>, int> createManagementLi
         cfg.enableHttp = true;
         cfg.enableWs = false;
         cfg.enableHeartbeats = false;
-        cfg.httpPort = 6098;
-        if (const char* host = std::getenv("DEEPSUKI_QQNT_MANAGEMENT_HOST"); host && *host) cfg.host = host;
-        if (const char* port = std::getenv("DEEPSUKI_QQNT_MANAGEMENT_PORT"); port && *port) {
-            try {
-                const auto parsed = std::stoul(port);
-                if (parsed == 0 || parsed > 65535) throw std::out_of_range("port");
-                cfg.httpPort = static_cast<std::uint16_t>(parsed);
-            } catch (...) {
-                logging::console().error("management", "Invalid management port");
-                return std::unexpected(2);
+        cfg.httpPort = opt.mgmtPort != 0 ? opt.mgmtPort : 6098;
+        if (!opt.mgmtHost.empty()) {
+            cfg.host = opt.mgmtHost;
+        } else if (const char* host = std::getenv("DEEPSUKI_QQNT_MANAGEMENT_HOST"); host && *host) {
+            cfg.host = host;
+        }
+        if (opt.mgmtPort == 0) {
+            if (const char* port = std::getenv("DEEPSUKI_QQNT_MANAGEMENT_PORT"); port && *port) {
+                try {
+                    const auto parsed = std::stoul(port);
+                    if (parsed == 0 || parsed > 65535) throw std::out_of_range("port");
+                    cfg.httpPort = static_cast<std::uint16_t>(parsed);
+                } catch (...) {
+                    logging::console().error("management", "Invalid management port");
+                    return std::unexpected(2);
+                }
             }
         }
         cfg.managementHandler = [botSession, botClient, managementLog, configPath = opt.configPath, qrFile = opt.qrFile,

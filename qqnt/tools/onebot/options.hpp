@@ -36,16 +36,23 @@ struct ServerCliOptions {
     bool autoLogin{true};
     bool deferLogin{false};
     bool sukiCommand{true};
+    bool sukiCommandExplicit{false};
     bool sukiCommandForcedOff{false};
     bool autoSaveFlash{true};
+    bool autoSaveFlashExplicit{false};
     std::string flashSaveDir;
     std::string qrFile{"qrcode.png"};
     bool keepQr{false};
     bool qrAscii{false};
     bool qrNoColor{false};
     bool qrColorExplicit{false};
+    bool qrStyleExplicit{false};
     bool autoRefresh{true};
     int maxRefresh{5};
+
+    std::string mgmtHost;
+    std::uint16_t mgmtPort{0};
+    std::string mgmtToken;
 
     std::string configPath;
     std::string initConfigPath;
