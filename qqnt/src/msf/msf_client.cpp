@@ -5,6 +5,7 @@ import std;
 import deepsuki.qqnt.codec.wire;
 import deepsuki.qqnt.msf.address_policy;
 import deepsuki.qqnt.net.backup_dns;
+import deepsuki.qqnt.net.doh_dns;
 
 import mcpplibs.mwrap.trantor;
 
@@ -36,7 +37,9 @@ struct MsfClient::Impl : std::enable_shared_from_this<MsfClient::Impl> {
     std::size_t nextCandidate{0};
     bool systemDnsPending{false};
     bool usingBackupDns{false};
+    std::size_t nextDohEndpoint{0};
     std::string systemDnsFailure;
+    std::string backupDnsFailure;
     trantor::TimerId dnsTimer{trantor::InvalidTimerId};
 
     void tryNextAddress() {
@@ -78,6 +81,30 @@ struct MsfClient::Impl : std::enable_shared_from_this<MsfClient::Impl> {
         }
     }
 
+    void startDohFallback(std::string lastError) {
+        if (nextDohEndpoint == plan.backupDohEndpoints.size()) {
+            fail("msf: DNS failed for " + plan.host + " (" +
+                 systemDnsFailure + "; backup DNS: " + backupDnsFailure +
+                 "; DoH: " + lastError + ")");
+            return;
+        }
+        const auto endpoint = plan.backupDohEndpoints[nextDohEndpoint++];
+        const std::weak_ptr<Impl> weak = shared_from_this();
+        net::resolveWithDoh(loop, plan.host, endpoint, [weak](net::DnsResult result) {
+            auto self = weak.lock();
+            if (!self || self->state == LinkState::Closed) return;
+            if (result) {
+                const bool fake = self->plan.appendAddresses(*result, self->usingBackupDns);
+                if (!self->plan.candidates.empty()) {
+                    self->tryNextAddress();
+                    return;
+                }
+                result = std::unexpected(fake ? "only returned fake-IPs" : "no usable addresses");
+            }
+            self->startDohFallback(result.error());
+        });
+    }
+
     void startBackupDns(std::string reason) {
         systemDnsPending = false;
         cancelDnsTimer();
@@ -98,6 +125,11 @@ struct MsfClient::Impl : std::enable_shared_from_this<MsfClient::Impl> {
                     return;
                 }
                 result = std::unexpected(fake ? "only returned fake-IPs" : "no usable addresses");
+            }
+            if (!self->plan.backupDohEndpoints.empty()) {
+                self->backupDnsFailure = result.error();
+                self->startDohFallback({});
+                return;
             }
             self->fail("msf: DNS failed for " + self->plan.host + " (" +
                        self->systemDnsFailure + "; backup DNS: " + result.error() + ")");
