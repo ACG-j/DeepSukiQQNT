@@ -10,7 +10,9 @@ sources = [
     "qqnt/include/**/*.cppm", "qqnt/src/**/*.cppm", "qqnt/src/**/*.cpp",
     # Include entry points in the editor model; targets below own their main().
     "qqnt/tools/qqnt_*.cpp",
+    "qqnt/tools/onebot/*.cppm",
     "qqnt/tools/onebot/*.cpp",
+    "qqnt/tools/probe/*.cppm",
     "qqnt/tools/probe/*.cpp",
 ]
 include_dirs = ["qqnt/include"]
@@ -49,6 +51,7 @@ programs = "package"
 
 [dependencies]
 nlohmann.json = "^3"
+mcpplibs.cmdline = { version = "0.8.0", features = ["agent-skills"] }
 mcpplibs.mwrap = { version = "2026.12.26.1", features = ["trantor-openssl", "openssl", "zlib", "c_ares", "silk_codec"] }
 
 [dev-dependencies]

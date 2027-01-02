@@ -1,5 +1,6 @@
 import std;
 import mcpp;
+import mcpplibs.mplugin.cmdline;
 
 namespace {
 
@@ -28,6 +29,14 @@ void add_linux_system_paths() {
 } // namespace
 
 int main() {
+    mcpplibs::mplugin::cmdline::options skill_opts;
+    skill_opts.app = "qqnt_onebot";
+    skill_opts.module_name = "qqnt_onebot.skills";
+    skill_opts.name_space = "qqnt_onebot::skills";
+    if (!mcpplibs::mplugin::cmdline::embed(skill_opts)) {
+        return 1;
+    }
+
     const std::string_view os = mcpp::target_os();
     const std::string_view abi = mcpp::target_env();
     const bool windows = os == "windows";
